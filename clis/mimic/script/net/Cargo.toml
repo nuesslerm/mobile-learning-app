@@ -1,6 +1,6 @@
 [package]
 name = "mimic-script-net"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 publish = false
 description = "The wire adapters of the `wf mimic` step interpreter: an HTTP/1.1 client that keeps raw status, repeated headers and chunked bodies, a WebSocket on a worker thread, and the system clock"
@@ -11,7 +11,7 @@ include = ["src/**", "Cargo.toml"]
 doctest = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 mimic-script-core = { version = "0.1.6", registry = "mla" }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 flate2 = "1"

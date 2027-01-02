@@ -14,7 +14,7 @@
     ],
     "browser": [
       {
-        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/nx/chromium-build.ts"
+        "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/chromium-build.ts"
       }
     ],
     "nativeToolchain": [
@@ -28,12 +28,42 @@
       }
     ],
     "native": [],
+    "everyFile": [
+      "{workspaceRoot}/**/*"
+    ],
+    "everyScript": [
+      "{workspaceRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+      "!{workspaceRoot}/frontend/**"
+    ],
+    "envDefaults": [
+      "{workspaceRoot}/**/.env.defaults"
+    ],
+    "buildGraph": [
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/.nxignore",
+      "{workspaceRoot}/tooling/build-engine/**/*",
+      "{workspaceRoot}/**/Cargo.toml",
+      "{workspaceRoot}/**/package.json",
+      "{workspaceRoot}/**/project.json",
+      "{workspaceRoot}/e2e/*.lua",
+      "{workspaceRoot}/clis/arch-rules/cached-test-module-owns-only-its-tests.yml",
+      "{workspaceRoot}/clis/pipeline/data/package-types.json",
+      "{workspaceRoot}/clis/wf/src/infrastructure/external-binaries.json"
+    ],
     "sharedGlobals": [
-      "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/mise.toml",
       "toolchain"
+    ],
+    "expoExport": [
+      "toolchain",
+      "platform",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/patches/**/*",
+      "{workspaceRoot}/tooling/build-engine/expo-env.ts",
+      { "runtime": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tooling/build-engine/expo-env.ts" }
     ],
     "archRules": [
       "{workspaceRoot}/frontend/.oxlintrc.json",
@@ -66,21 +96,27 @@
       "!{projectRoot}/**/__tests__/**",
       "!{projectRoot}/tests/**",
       "!{projectRoot}/src/testing/**",
+      "!{projectRoot}/figma/**",
       "!{projectRoot}/**/*.stories.*",
       "!{projectRoot}/**/*.md",
       "!{projectRoot}/vitest*.ts",
-      "!{projectRoot}/.dependency-cruiser.cjs",
+      "!{projectRoot}/.dependency-cruiser.cts",
       "!{projectRoot}/.flow-goldens*/**"
     ],
     "contract": [
+      "production"
+    ],
+    "outerRings": [
       "production"
     ],
     "rust": [
       "{projectRoot}/**/*",
       "!{projectRoot}/target/**",
       "!{projectRoot}/**/*.md",
+      "embedded",
       "nativeToolchain"
     ],
+    "embedded": [],
     "rustProduction": [
       "rust",
       "!{projectRoot}/tests/**",
@@ -88,15 +124,15 @@
     ]
   },
   "plugins": [
-    "./tooling/nx/lua.ts",
-    "./tooling/nx/rust.ts"
+    "./tooling/build-engine/lua.ts",
+    "./tooling/build-engine/feature-flow.ts",
+    "./tooling/build-engine/rust.ts",
+    "./tooling/build-engine/vite.ts"
   ],
   "targetDefaults": {
     "lint": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "archRules"
@@ -104,9 +140,7 @@
     },
     "typecheck": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "typecheck", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "^contract"
@@ -120,46 +154,29 @@
       "inputs": [
         "production",
         "^production",
-        "{workspaceRoot}/tsconfig.json",
-        "{workspaceRoot}/pnpm-workspace.yaml",
-        { "env": "EXPO_PUBLIC_BETTERSTACK_TOKEN" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_HOST" },
-        { "env": "EXPO_PUBLIC_DEVICE_LAB" },
-        { "env": "EXPO_PUBLIC_NATIVE_SUITE" },
-        { "env": "EXPO_PUBLIC_TAMIL_CANVAS" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN" },
-        { "env": "EXPO_PUBLIC_LEETCODE_AI_EDIT" },
-        { "env": "EXPO_PUBLIC_AGENT_BASE_URL" },
-        { "env": "EXPO_PUBLIC_VM_OPS_API_BASE_URL" },
-        { "env": "EXPO_EXPORT_FLAGS" }
+        "expoExport"
       ],
       "outputs": [
         "{projectRoot}/dist"
       ]
     },
+    "export:dashboards": {
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "expoExport"
+      ],
+      "outputs": [
+        "{projectRoot}/dist-dashboards"
+      ]
+    },
     "export:eas": {
       "cache": true,
       "inputs": [
-        "default",
+        "production",
         "^production",
-        { "env": "EXPO_PUBLIC_DEVICE_LAB" },
-        { "env": "EXPO_PUBLIC_NATIVE_SUITE" },
-        { "env": "EXPO_PUBLIC_TAMIL_CANVAS" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL" },
-        { "env": "EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN" },
-        { "env": "EXPO_PUBLIC_LEETCODE_AI_EDIT" },
-        { "env": "EXPO_PUBLIC_AGENT_BASE_URL" },
-        { "env": "EXPO_PUBLIC_VM_OPS_API_BASE_URL" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_TOKEN" },
-        { "env": "EXPO_PUBLIC_BETTERSTACK_HOST" },
-        { "env": "EXPO_EXPORT_FLAGS" },
-        { "env": "EXPO_EXPORT_PLATFORM_FLAGS" },
-        { "env": "EXPO_PUBLIC_INITIAL_ROUTE" },
-        { "env": "EXPO_PUBLIC_APP_ENV" },
-        { "env": "EXPO_PUBLIC_BUOY" },
-        { "env": "EXPO_PUBLIC_BUOY_KEY" },
-        { "env": "TAMAGUI_COMPILER" }
+        "expoExport"
       ],
       "outputs": [
         "{projectRoot}/dist"
@@ -167,9 +184,7 @@
     },
     "test:unit": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "unit", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
         "^contract"
@@ -177,64 +192,17 @@
     },
     "test:flow": {
       "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
+      "metadata": { "suite": "flow", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:orca": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:rn": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:shadcn": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
-        "^native"
-      ]
-    },
-    "test:flow:leetcode": {
-      "cache": true,
-      "metadata": {
-        "lane": "node-flow"
-      },
-      "inputs": [
-        "default",
-        "^contract",
+        "^outerRings",
         "^native"
       ]
     },
     "test:integration": {
       "cache": true,
-      "metadata": {
-        "lane": "integration"
-      },
+      "metadata": { "suite": "integration", "tools": [], "tags": ["language:typescript"] },
+      "parallelism": false,
       "inputs": [
         "default",
         "^production",
@@ -243,25 +211,65 @@
     },
     "check:editor-bundle": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/editor/cm6/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**"
         },
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**/__tests__/**",
         {
-          "fileset": "{projectRoot}/features/leetcode/domain/editor/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/domain/editor/**"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/code-editor-api/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
         },
+        "!{workspaceRoot}/libraries/logging/ts/src/**/__tests__/**",
+        {
+          "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
+        },
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild"
+          ]
+        }
+      ]
+    },
+    "build:editor-bundle": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:editor-bundle runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/editor/cm6/cm6Bundle.ts"],
+      "inputs": [
+        {
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**"
+        },
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/editor/cm6/cm6Bundle.ts",
+        {
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/domain/editor/**"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/code-editor-api/src/**"
+        },
+        "!{workspaceRoot}/frontend/libraries/code-editor-api/src/**/__tests__/**",
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
+        {
+          "fileset": "{workspaceRoot}/libraries/logging/ts/src/**"
+        },
+        "!{workspaceRoot}/libraries/logging/ts/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/cm6-bundle.mts"
         },
@@ -277,19 +285,48 @@
     },
     "check:pyodide": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/pyodide/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**"
         },
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild",
+            "pyodide"
+          ]
+        }
+      ]
+    },
+    "build:pyodide": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:pyodide runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/pyodide/pyodidePage.ts", "{projectRoot}/features/leetcode/data/pyodide/assets"],
+      "inputs": [
+        {
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**"
+        },
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/**/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/pyodidePage.ts",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/pyodide/assets/**",
+        {
+          "fileset": "{projectRoot}/scripts/pyodide-bundle.mts"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/package.json"
         },
@@ -303,20 +340,19 @@
     },
     "check:js-runner": {
       "cache": true,
-      "metadata": {
-        "lane": "node-checks"
-      },
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] },
       "inputs": [
         {
-          "fileset": "{projectRoot}/features/leetcode/data/javascript/**"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/**"
         },
-        "!{projectRoot}/features/leetcode/data/javascript/__tests__/**",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/**",
         {
-          "fileset": "{projectRoot}/features/leetcode/data/runner/judgeProtocol.ts"
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
         },
         {
           "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
         },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
         {
           "fileset": "{projectRoot}/scripts/js-runner-build.mts"
         },
@@ -333,25 +369,41 @@
         }
       ]
     },
-    "lint:*": {
-      "metadata": {
-        "lane": "node-checks"
-      }
-    },
-    "test:unit:*": {
-      "metadata": {
-        "lane": "node-checks"
-      }
-    },
-    "test:layer-coverage": {
-      "metadata": {
-        "lane": "node-checks"
-      }
+    "build:js-runner": {
+      "cache": true,
+      "metadata": { "local": "writes a committed file; its check:js-runner runs in CI" },
+      "outputs": ["{projectRoot}/features/leetcode/data/javascript/jsPage.ts"],
+      "inputs": [
+        {
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/**"
+        },
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/jsPage.ts",
+        "!{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/javascript/__tests__/**",
+        {
+          "fileset": "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/data/runner/judgeProtocol.ts"
+        },
+        {
+          "fileset": "{workspaceRoot}/frontend/libraries/webview-rpc/src/**"
+        },
+        "!{workspaceRoot}/frontend/libraries/webview-rpc/src/**/__tests__/**",
+        {
+          "fileset": "{projectRoot}/scripts/js-runner-build.mts"
+        },
+        {
+          "fileset": "{projectRoot}/scripts/js-runner-bundle.mts"
+        },
+        {
+          "fileset": "{projectRoot}/package.json"
+        },
+        {
+          "externalDependencies": [
+            "esbuild"
+          ]
+        }
+      ]
     },
     "check:*": {
-      "metadata": {
-        "lane": "node-checks"
-      }
+      "metadata": { "suite": "lint", "tools": [], "tags": ["language:typescript"] }
     }
   },
   "pluginsConfig": {

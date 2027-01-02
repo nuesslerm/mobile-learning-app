@@ -1,11 +1,11 @@
 //! The telemetry lines of the CI comment: the run's parallelism, the queue waits, what each runner did, where the fixed cost went and what the repository's
-//! runner pool looked like. The comment is built before `wf ci db merge` (the sealed database does not hold this run yet), so everything is recomputed here
+//! runner pool looked like. The comment is built before `wf ci db merge` (the shared CI database does not hold this run yet), so everything is recomputed here
 //! from the same raw inputs the `wf ci timings|resources|concurrency` verbs read: the jobs, the sampler's `stats-<job>.jsonl` files and the job databases.
-use crate::infrastructure::ci_comment::{cell, json_of, send, text, var, Env};
+use crate::infrastructure::ci_comment::{cell, text, var, Env};
 use crate::ci_insights::span;
 use serde_json::Value;
 use std::path::PathBuf;
-use wf_bucket::ci_db::{JobResources, RunProfile, StepResources, StepRow, TaskResources};
+use ci_database::ci_db::{JobResources, RunProfile, StepResources, StepRow, TaskResources};
 
 /// The composite steps every job spends before its own work.
 const FIXED_STEPS: [&str; 2] = ["Run ./.github/actions/setup-job", "Run ./.github/actions/install-test-deps"];
@@ -26,12 +26,12 @@ pub(crate) struct Telemetry {
     /// (job, its tasks, its cores)
     pub tasks: Vec<(String, Vec<TaskResources>, i64)>,
     pub concurrency: Option<String>,
-    /// The run's shard split against what the shards measured (`shard-weights --report`), from the jobs' unit spans.
-    pub shards: Vec<crate::infrastructure::shard_weights::StageReport>,
+    /// What each job was expected to take against what its targets took.
+    pub planned: Vec<crate::infrastructure::ci_plan_report::JobTime>,
     /// Every finished step of the run, and what the job's samples saw during each (the sampler columns of `CI_STEP`, recomputed here like the rows `wf ci resources` keeps).
     pub step_rows: Vec<StepRow>,
     pub steps: Vec<StepResources>,
-    /// (job, tasks that ran, tasks a cache replayed) from the jobs' Nx ledgers.
+    /// (job, tasks that ran, tasks a cache replayed) from the jobs' target ledgers.
     pub replay: Vec<(String, usize, usize)>,
     /// Sustained memory or I/O pressure per job from the sampler's files; the stored rows keep only peaks, so a previous run has none.
     pub pressure: Vec<crate::infrastructure::ci_resources::Pressure>,
@@ -83,7 +83,7 @@ pub(crate) fn ledger_files() -> Vec<(String, PathBuf)> {
 }
 
 fn base(job: &Value) -> String {
-    wf_bucket::job_name::job_name(&text(job, "name")).to_string()
+    ci_database::job_name::job_name(&text(job, "name")).to_string()
 }
 
 /// Reads what the report needs; `finished` is whether the run is over (the profile and the end reading of the pool are about a finished run).
@@ -94,7 +94,7 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
     t.resources = samples.iter().filter_map(|(job, s)| crate::infrastructure::ci_resources::job_resources(&env.run, job, &workflow, s)).collect();
     t.pressure = samples.iter().filter_map(|(job, s)| crate::infrastructure::ci_resources::sustained_pressure(job, s)).collect();
     let owned: Vec<Value> = jobs.iter().map(|j| (*j).clone()).collect();
-    let run = send(env, "GET", &format!("{}/repos/{}/actions/runs/{}", env.api, env.repo, env.run), None).and_then(|r| json_of(r, "reading the run")).unwrap_or(Value::Null);
+    let run = env.host.run(&env.run).unwrap_or(Value::Null);
     t.workflow = run["name"].as_str().unwrap_or_default().to_string();
     if finished {
         t.profile = Some(crate::infrastructure::ci_timings::profile(&run, &env.run, &owned)).filter(|p| p.jobs > 0);
@@ -119,17 +119,13 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
             continue;
         }
         let name = text(j, "name");
-        let key = crate::infrastructure::ci_timings::group_of(&crate::infrastructure::ci_timings::stage_name(&name), &crate::infrastructure::ci_timings::shard_of(&name));
-        t.waits.push(match key {
-            Some(key) => format!("{} queued {}; its concurrency group is `{key}`, so it waits while the same shard with identical inputs of another run holds it", cell(&name), span(queued)),
-            None => format!("{} waited {} for a runner", cell(&name), span(queued)),
-        });
+        t.waits.push(format!("{} waited {} for a runner", cell(&name), span(queued)));
     }
     let mut start = None;
-    let mut spans: Vec<wf_bucket::ci_db::UnitSpan> = Vec::new();
+    let mut spans: Vec<ci_database::ci_db::UnitSpan> = Vec::new();
     for (job, file) in ledger_files() {
-        spans.extend(wf_bucket::ci_db::units_of(&file, Some(&env.run)).unwrap_or_default().into_iter().filter(|u| u.outcome != "running"));
-        if let Ok(tasks) = wf_bucket::ci_db::tasks_of(&file) {
+        spans.extend(ci_database::ci_db::units_of(&file, Some(&env.run)).unwrap_or_default().into_iter().filter(|u| u.outcome != "running"));
+        if let Ok(tasks) = ci_database::ci_db::tasks_of(&file) {
             let (mine, other): (Vec<_>, Vec<_>) = tasks.into_iter().partition(|x| x.run == env.run);
             for x in &mine {
                 let at = match t.replay.iter().position(|r| r.0 == x.job) {
@@ -148,14 +144,14 @@ pub(crate) fn gather(env: &Env, jobs: &[&Value], finished: bool) -> Telemetry {
                 t.tasks.push((job.clone(), rows, machine(sampled).0.map_or(0, i64::from)));
             }
         }
-        if let Ok(rows) = wf_bucket::ci_db::concurrency_of(&file) {
+        if let Ok(rows) = ci_database::ci_db::concurrency_of(&file) {
             start = start.or_else(|| rows.into_iter().find(|r| r.run == env.run && r.phase == "start" && r.workflow == crate::infrastructure::ci_concurrency::TOTAL));
         }
     }
-    t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &samples);
+    let on_runner: Vec<(&str, Option<&str>)> = jobs.iter().map(|j| (j["name"].as_str().unwrap_or_default(), j["runner_name"].as_str())).collect();
+    t.steps = crate::infrastructure::ci_resources::step_resources(&steps, &crate::infrastructure::ci_resources::by_job(&samples, &on_runner));
     t.step_rows = steps;
-    let names: Vec<String> = jobs.iter().map(|j| text(j, "name")).collect();
-    t.shards = crate::infrastructure::shard_weights::report(&spans, &crate::infrastructure::shard_weights::shard_counts(names.iter().map(String::as_str)));
+    t.planned = var("WF_CI_PLAN").and_then(|path| crate::infrastructure::ci_plan_report::of_run(&path, &env.run).ok()).map(|plan| crate::infrastructure::ci_plan_report::times(&plan, &spans)).unwrap_or_default();
     let end = finished.then(|| crate::infrastructure::ci_concurrency::read(env).ok()).flatten().map(|runs| crate::infrastructure::ci_concurrency::count(&runs));
     let end = end.and_then(|c| c.get(crate::infrastructure::ci_concurrency::TOTAL).copied());
     t.concurrency = match (start, end) {
@@ -231,10 +227,10 @@ pub(crate) fn section(t: &Telemetry, failed: &[String]) -> Parts {
             let of = if *cores > 0 { format!(" of {cores}") } else { String::new() };
             rows.push_str(&format!("| {} | {concurrent} | {} | {cores_used:.1}{of} |\n", cell(job), if names.is_empty() { "-".to_string() } else { names.join(", ") }));
         }
-        parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (Nx tasks at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
+        parts.details.push_str(&format!("\n<details><summary>In-runner parallelism (targets at once per job, cores used)</summary>\n\n| Job | Tasks at once | Stages in parallel | Cores used |\n|---|---|---|---|\n{rows}\n</details>\n"));
     }
-    if !t.shards.is_empty() {
-        parts.details.push_str(&format!("\n<details><summary>Shard split: predicted vs actual seconds per shard</summary>\n\n{}\n</details>\n", crate::infrastructure::shard_weights::table(&t.shards)));
+    if !t.planned.is_empty() {
+        parts.details.push_str(&format!("\n<details><summary>Jobs: expected and actual seconds of their targets</summary>\n\n{}\n</details>\n", crate::infrastructure::ci_plan_report::table(&t.planned)));
     }
     parts
 }

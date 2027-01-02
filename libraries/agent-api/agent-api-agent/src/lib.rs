@@ -1,5 +1,5 @@
 //! The `agent.threads` sub-group of the agent API (`docs/plans/rca-parity/plan.md`, section 2, and the owner's method names in
-//! `docs/plans/rca-client/architecture.md`): threads and turns of the agent CLIs, the methods that start, read and follow them, and the
+//! `docs/solutions/architecture/rca-client-parts.md`): threads and turns of the agent CLIs, the methods that start, read and follow them, and the
 //! neutral events a turn emits. `thread.*` is answered by the service from its engine log, `turn.start` and `turn.interrupt` drive a CLI.
 //!
 //! The sub-groups of M4 are modules of this crate with their own params, results, codes, events and fixtures: `requests` (`agent.requests`),

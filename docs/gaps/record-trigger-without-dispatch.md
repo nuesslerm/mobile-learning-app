@@ -4,7 +4,7 @@ area: ci
 paths:
   - ".github/workflows/mimic-record.yml"
   - "clis/mimic/plan/src/domain/marker.rs"
-  - "clis/mimic/cli/src/capture_verb.rs"
+  - "clis/mimic/cli/src/infrastructure/verbs/capture_verb.rs"
 opened: 2026-11-07
 last_verified: 2026-11-07
 links: []
@@ -24,7 +24,7 @@ For the same reason the cassette set also travels through the verification-artif
   checkpoint artifact round trip (`mimic-checkpoint-<set>`, found with the artifacts API and restored with `actions/download-artifact` across runs), `nice -n 19` through `wf`, and a real
   provision of the Orca source and the pinned T3 release on the hosted runner (cold install and build time, disk under the work root `~/.cache/mimic-work`).
 - `wf mimic record --resume --max-minutes <n>` exists (it stops at a batch boundary after n minutes, a decimal is fine, with its state under `<set>/raw/checkpoint`, and prints `complete:false`; one flow test through the `wf-mimic` binary against the toy reference covers the stop, the resume to the uninterrupted set and the refusal of a changed corpus or rules), but no real T3 or Orca record has run it: the batch size of a real reference against `--max-minutes` is unmeasured.
-- The checkpoint artifact holds the unmasked raw capture for 3 days (a private Actions artifact, readable by anyone with read access to the repository). It is uploaded only after a clean out-of-budget exit and only when a scan for Bearer-token and JWT shapes finds nothing, which is a heuristic: other secrets in raw captures are not detected. Moving it to a private bucket path needs a private write path in `wf-bucket`.
+- The checkpoint artifact holds the unmasked raw capture for 3 days (a private Actions artifact, readable by anyone with read access to the repository). It is uploaded only after a clean out-of-budget exit and only when a scan for Bearer-token and JWT shapes finds nothing, which is a heuristic: other secrets in raw captures are not detected. Moving it to a private bucket path needs a private write path in `ci-database`.
 - Toolchain steps other than node (`actions/setup-python`, `actions/setup-go`, `rustup`) and the checkpoint deletion (`actions: write`) are checked by actionlint and the matrix-key contract test only.
 - Provisioning timeouts (`timeout_minutes`) are not covered by a test: the smallest value is a minute.
 - The `t3-v0.1.9-scenarios` set (needs the scripted CLI built, `T3_CLI_DIR`) declares no `[provision]` yet.

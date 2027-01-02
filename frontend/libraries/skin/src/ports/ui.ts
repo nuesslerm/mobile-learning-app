@@ -122,6 +122,8 @@ export declare const DenseActionRow: Skin['DenseActionRow'];
 export declare const FloatingBar: Skin['FloatingBar'];
 export declare const FloatingSurface: Skin['FloatingSurface'];
 export declare const MarqueeLabel: Skin['MarqueeLabel'];
+export declare const TabDock: Skin['TabDock'];
+export declare const CollectionHero: Skin['CollectionHero'];
 export declare const MenuPanel: Skin['MenuPanel'];
 export declare const MenuScreenHeader: Skin['MenuScreenHeader'];
 export declare const SearchPill: Skin['SearchPill'];

@@ -1,0 +1,817 @@
+[
+  {
+    "service": "43016214c",
+    "client": "ios",
+    "mode": "hybrid",
+    "run": "run-c30e8fdcb7ae9fc5",
+    "checkout": "b61cac47f409a37cd7dc08906828fd3c4c85cbb5",
+    "started": "2027-01-01T07:25:00.024Z",
+    "finished": "2027-01-01T07:33:04.764Z",
+    "videoHash": "0e7b6c9e0bbf097068dce6027adf3a2de046d935eb17efec1cf293224fbdc0ff",
+    "metricsPosted": false,
+    "chatHash": "bf38f458b7f017078cb1978d10abb4a0961a76ccabdab978591b27ffbdfef8ce",
+    "steps": [
+      {
+        "id": "D18E77CD-1C1A-4246-AED0-4D665B8EAE84",
+        "acquired": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "receipt": "D18E77CD-1C1A-4246-AED0-4D665B8EAE84",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "solverFinishedMs": 17275,
+        "observedMs": 30460,
+        "answer": "bf38f458b7f017078cb1978d10abb4a0961a76ccabdab978591b27ffbdfef8ce"
+      },
+      {
+        "id": "A8B32F46-0F0C-4848-8DD9-3B14E863325A",
+        "acquired": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+        "receipt": "D18E77CD-1C1A-4246-AED0-4D665B8EAE84",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "solverFinishedMs": null,
+        "observedMs": 8336,
+        "answer": "bf38f458b7f017078cb1978d10abb4a0961a76ccabdab978591b27ffbdfef8ce"
+      }
+    ]
+  },
+  {
+    "service": "43016214c",
+    "client": "ios",
+    "mode": "ax",
+    "run": "run-6136cda522fa68d5",
+    "checkout": "87a4dcdd0bac608b0e6cb9ec0dbba4e91afe6336",
+    "started": "2027-01-01T07:33:14.606Z",
+    "finished": "2027-01-01T07:40:26.712Z",
+    "videoHash": "a8d3f4e1dcbf22abd301ca9470aef1a5f591fa95f8c89026dae4e79b8e641b5a",
+    "metricsPosted": false,
+    "chatHash": "63604cf310fc97497c0e31c960408e8d4d3242dc611b8ffa5ed0e11a21bfab60",
+    "steps": [
+      {
+        "id": "0A15A26E-250C-4480-91B5-BBDEE4974D55",
+        "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "receipt": "0A15A26E-250C-4480-91B5-BBDEE4974D55",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "solverFinishedMs": 22339,
+        "observedMs": 22710,
+        "answer": "63604cf310fc97497c0e31c960408e8d4d3242dc611b8ffa5ed0e11a21bfab60"
+      },
+      {
+        "id": "3F0BF696-9567-4BC0-86EB-4C2E69DD3152",
+        "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+        "receipt": "0A15A26E-250C-4480-91B5-BBDEE4974D55",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "solverFinishedMs": null,
+        "observedMs": 1823,
+        "answer": "63604cf310fc97497c0e31c960408e8d4d3242dc611b8ffa5ed0e11a21bfab60"
+      }
+    ]
+  },
+  {
+    "service": "43016214c",
+    "client": "ios",
+    "mode": "screenshot",
+    "run": "run-0fad726bf444aced",
+    "checkout": "87a4dcdd0bac608b0e6cb9ec0dbba4e91afe6336",
+    "started": "2027-01-01T07:40:37.501Z",
+    "finished": "2027-01-01T07:47:18.261Z",
+    "videoHash": "15f9ff515e434f8b8daae559ca7d911b267da7a2d50e1df798e207ada53c2a58",
+    "metricsPosted": false,
+    "chatHash": "6baffbdf4f8d12754f0fdb4886ece6d5096fced7fdfa50014aa118ef13c96a65",
+    "steps": [
+      {
+        "id": "F7D128AA-C4AD-4E97-A07C-6F91C53E97EF",
+        "acquired": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "receipt": "F7D128AA-C4AD-4E97-A07C-6F91C53E97EF",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "solverFinishedMs": 18130,
+        "observedMs": 30465,
+        "answer": "a92fe0980c99c97d8d2be184c4ab1ff3b916f28aa535b01032c825d5650b195e"
+      },
+      {
+        "id": "3E72B9BF-3691-4325-8D10-6036F9857E61",
+        "acquired": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "receipt": "3E72B9BF-3691-4325-8D10-6036F9857E61",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "solverFinishedMs": 17140,
+        "observedMs": 30476,
+        "answer": "6baffbdf4f8d12754f0fdb4886ece6d5096fced7fdfa50014aa118ef13c96a65"
+      }
+    ],
+    "continued": "run-f4afd41424fdfc00"
+  },
+  {
+    "service": "31615d547",
+    "client": "ios",
+    "mode": "hybrid",
+    "run": "run-06345c57e0ae53a7",
+    "checkout": "31615d5475299e36e58151945562f556a1d4def2",
+    "started": "2027-01-01T07:53:59.758Z",
+    "finished": "2027-01-01T08:00:49.212Z",
+    "videoHash": "305d37bf149443fda444303db7a966044ac4f974ad1c00f4b163ff65d0379cdd",
+    "metricsPosted": false,
+    "chatHash": "af9da2ba774f88bde0cb7729f28e21e1e254f4a0025dd7244608c8db690bcde3",
+    "steps": [
+      {
+        "id": "B099C281-6420-40E0-BACF-04889C8F343D",
+        "acquired": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "receipt": "B099C281-6420-40E0-BACF-04889C8F343D",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 23501,
+        "observedMs": 30354,
+        "answer": "af9da2ba774f88bde0cb7729f28e21e1e254f4a0025dd7244608c8db690bcde3"
+      },
+      {
+        "id": "DBB328AE-B41C-40F5-A694-06ECA35153A0",
+        "acquired": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+        "receipt": "B099C281-6420-40E0-BACF-04889C8F343D",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "observedMs": 5601,
+        "answer": "af9da2ba774f88bde0cb7729f28e21e1e254f4a0025dd7244608c8db690bcde3"
+      }
+    ]
+  },
+  {
+    "service": "31615d547",
+    "client": "ios",
+    "mode": "ax",
+    "run": "run-ba6d4e5e9c2a2ca6",
+    "checkout": "31615d5475299e36e58151945562f556a1d4def2",
+    "started": "2027-01-01T08:00:59.279Z",
+    "finished": "2027-01-01T08:07:07.138Z",
+    "videoHash": "82c1c61211e5dd44ff3ac7bd0ea03106ea9fd96cefcf58a4627bb7923cfd716d",
+    "metricsPosted": false,
+    "chatHash": "1785bc16030d3403801dbae953848ceb9e9e0c5317378de8167117e13b91bda1",
+    "steps": [
+      {
+        "id": "65E55F19-D75D-4296-A97A-2AE3F0EA9381",
+        "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "receipt": "65E55F19-D75D-4296-A97A-2AE3F0EA9381",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 9305,
+        "observedMs": 9628,
+        "answer": "1785bc16030d3403801dbae953848ceb9e9e0c5317378de8167117e13b91bda1"
+      },
+      {
+        "id": "3C44ACB9-BF06-43F8-A84F-737C92AF4E1C",
+        "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+        "receipt": "65E55F19-D75D-4296-A97A-2AE3F0EA9381",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "observedMs": 960,
+        "answer": "1785bc16030d3403801dbae953848ceb9e9e0c5317378de8167117e13b91bda1"
+      }
+    ]
+  },
+  {
+    "service": "31615d547",
+    "client": "ios",
+    "mode": "screenshot",
+    "run": "run-40cbc4f4bcb388fd",
+    "checkout": "2d3b3bf0bf73a9b23c5989deffb0bd1eb7b62ce7",
+    "started": "2027-01-01T08:07:18.731Z",
+    "finished": "2027-01-01T08:12:41.922Z",
+    "videoHash": "17b944c301e0843c4a58a5db4a18be490c863eda764de82b00a7b6a20643c15c",
+    "metricsPosted": false,
+    "chatHash": "13d921d67997a2f0a2256e3efc362a4c3d0e0f797c80ec145dbc7639406d548e",
+    "steps": [
+      {
+        "id": "7C54BABD-8761-4DAF-9587-C0FA0476DF9C",
+        "acquired": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "receipt": "7C54BABD-8761-4DAF-9587-C0FA0476DF9C",
+        "repeat": false,
+        "status": "failed",
+        "programChecks": [
+          "no code"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "deadline",
+          "deadline"
+        ],
+        "solverFinishedMs": null,
+        "observedMs": 30530,
+        "answer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "26366A81-5A2E-47FD-A518-DB8B7A99E33D",
+        "acquired": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "receipt": "26366A81-5A2E-47FD-A518-DB8B7A99E33D",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 17851,
+        "observedMs": 30384,
+        "answer": "13d921d67997a2f0a2256e3efc362a4c3d0e0f797c80ec145dbc7639406d548e"
+      }
+    ]
+  },
+  {
+    "service": "31615d547",
+    "client": "web",
+    "mode": "hybrid",
+    "run": "run-c96128d7e4b6bc6e",
+    "checkout": "e1604dca1c1f851c8efb63ff91a657f6cd2be0af",
+    "started": "2027-01-01T08:13:50.035Z",
+    "finished": "2027-01-01T08:14:53.395Z",
+    "videoHash": "e19680cc93f30a8c5391f0c090e223653eb49c75282cd0a82eb73b0f327788c9",
+    "metricsPosted": true,
+    "chatHash": "b636a7c323c85af37002d066a3861be44c28510d9e1e92d68a704a1e531763d7",
+    "steps": [
+      {
+        "id": "59DF2A62-1485-4587-A471-9BB960FC59CE",
+        "acquired": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "receipt": "59DF2A62-1485-4587-A471-9BB960FC59CE",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 17053,
+        "observedMs": 30372,
+        "answer": "b636a7c323c85af37002d066a3861be44c28510d9e1e92d68a704a1e531763d7"
+      },
+      {
+        "id": "18692B74-3C82-4CA0-A0E6-31E2F3CFBB42",
+        "acquired": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+        "receipt": "59DF2A62-1485-4587-A471-9BB960FC59CE",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "observedMs": 7176,
+        "answer": "b636a7c323c85af37002d066a3861be44c28510d9e1e92d68a704a1e531763d7"
+      }
+    ]
+  },
+  {
+    "service": "31615d547",
+    "client": "web",
+    "mode": "ax",
+    "run": "run-4652c17c659efd68",
+    "checkout": "e1604dca1c1f851c8efb63ff91a657f6cd2be0af",
+    "started": "2027-01-01T08:15:03.798Z",
+    "finished": "2027-01-01T08:15:48.871Z",
+    "videoHash": "4d6ab88d2afcd25fc432885d39298a99aa00ac2c345dc113f8b12ef6e00a297d",
+    "metricsPosted": true,
+    "chatHash": "08e20148ec9ac37902c6c2686977d56478d85cac22075b70146d3de1e95eb999",
+    "steps": [
+      {
+        "id": "A6325BBB-ECFF-4DCE-B544-F54D262DF97D",
+        "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "receipt": "A6325BBB-ECFF-4DCE-B544-F54D262DF97D",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 10425,
+        "observedMs": 10681,
+        "answer": "08e20148ec9ac37902c6c2686977d56478d85cac22075b70146d3de1e95eb999"
+      },
+      {
+        "id": "A7E2E16D-8E24-4F7C-A441-3FDA328613DB",
+        "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+        "receipt": "A6325BBB-ECFF-4DCE-B544-F54D262DF97D",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "observedMs": 634,
+        "answer": "08e20148ec9ac37902c6c2686977d56478d85cac22075b70146d3de1e95eb999"
+      }
+    ]
+  },
+  {
+    "service": "31615d547",
+    "client": "web",
+    "mode": "screenshot",
+    "run": "run-e0b8f7e9d14aaec6",
+    "checkout": "e1604dca1c1f851c8efb63ff91a657f6cd2be0af",
+    "started": "2027-01-01T08:15:58.757Z",
+    "finished": "2027-01-01T08:17:23.145Z",
+    "videoHash": "94129e6af9c419ec7e41f610d4aa27a91c1c7c4628fa37b139b302e654e66489",
+    "metricsPosted": true,
+    "chatHash": "8453a80d1085d87f17e224e953425d1a26a4e10e8f003460e2b64920fa1ce012",
+    "steps": [
+      {
+        "id": "CF2043E3-AE67-4312-BB70-A7058EE77711",
+        "acquired": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "receipt": "CF2043E3-AE67-4312-BB70-A7058EE77711",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 13364,
+        "observedMs": 30399,
+        "answer": "72358cb6297e1aae6e6f459f4935e3c3826ebcecb79a60f6c497eeddd3b16683"
+      },
+      {
+        "id": "9E7F4679-FA6F-4518-8B00-5FD07526FF00",
+        "acquired": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "receipt": "9E7F4679-FA6F-4518-8B00-5FD07526FF00",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 20886,
+        "observedMs": 30422,
+        "answer": "8453a80d1085d87f17e224e953425d1a26a4e10e8f003460e2b64920fa1ce012"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "ios",
+    "mode": "hybrid",
+    "run": "run-9a3e63bbb38229da",
+    "checkout": "e1604dca1c1f851c8efb63ff91a657f6cd2be0af",
+    "started": "2027-01-01T08:34:15.737Z",
+    "finished": "2027-01-01T08:41:59.784Z",
+    "videoHash": "c3d18d5de0a4ba0f8fe03a8f420c079f2c38dd417022da929a724e79cfa2508f",
+    "metricsPosted": false,
+    "chatHash": "6ae28a96d8df4a7b52921a0cee4d099ef75482e6509f805fb20b932c3488b7c8",
+    "steps": [
+      {
+        "id": "5BE083B9-677C-45F7-B9E4-D9A78FD0211C",
+        "acquired": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "receipt": "5BE083B9-677C-45F7-B9E4-D9A78FD0211C",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 27808,
+        "missing": [],
+        "observedMs": 30444,
+        "answer": "6ae28a96d8df4a7b52921a0cee4d099ef75482e6509f805fb20b932c3488b7c8"
+      },
+      {
+        "id": "6078BBC1-3C40-47F0-93DF-646D66165715",
+        "acquired": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+        "receipt": "5BE083B9-677C-45F7-B9E4-D9A78FD0211C",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "missing": [],
+        "observedMs": 7391,
+        "answer": "6ae28a96d8df4a7b52921a0cee4d099ef75482e6509f805fb20b932c3488b7c8"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "ios",
+    "mode": "ax",
+    "run": "run-2d7942fd558cd318",
+    "checkout": "04d21c5556e10f71cd0b66cef61421b07092b13a",
+    "started": "2027-01-01T08:42:12.237Z",
+    "finished": "2027-01-01T08:48:53.889Z",
+    "videoHash": "3c7cb6444794d6aa4614392511a6e694faf4584b52736dc05acb58f465cf9352",
+    "metricsPosted": false,
+    "chatHash": "4b3a3b247ff355dfff9953053faa57adb0ba79d522a783bfcb25711e5c4a35ca",
+    "steps": [
+      {
+        "id": "8F8E8A4C-098D-466A-9583-43D21E271325",
+        "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "receipt": "8F8E8A4C-098D-466A-9583-43D21E271325",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 21196,
+        "missing": [],
+        "observedMs": 21690,
+        "answer": "4b3a3b247ff355dfff9953053faa57adb0ba79d522a783bfcb25711e5c4a35ca"
+      },
+      {
+        "id": "D43F6D00-F185-4FAB-87C2-D21E799977B2",
+        "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+        "receipt": "8F8E8A4C-098D-466A-9583-43D21E271325",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "missing": [],
+        "observedMs": 972,
+        "answer": "4b3a3b247ff355dfff9953053faa57adb0ba79d522a783bfcb25711e5c4a35ca"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "ios",
+    "mode": "screenshot",
+    "run": "run-33ac0529fe6bbed4",
+    "checkout": "fb139b25af0c63bc9aa365eade957b1bf71dd231",
+    "started": "2027-01-01T08:49:05.259Z",
+    "finished": "2027-01-01T08:57:02.993Z",
+    "videoHash": "9d9b2ee5413d84b58b53fdd6f209767b32481116bda28529ac8f6be185713763",
+    "metricsPosted": false,
+    "chatHash": "590dfcc1d6ab5bc2ebcb51305b3a28ea40f769e0ae1a51e43a075b2df1100f67",
+    "steps": [
+      {
+        "id": "92C60844-A6FB-45D6-927A-555E389A2C66",
+        "acquired": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "receipt": "92C60844-A6FB-45D6-927A-555E389A2C66",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 15993,
+        "missing": [],
+        "observedMs": 30456,
+        "answer": "b123e1a53568478490f7bd710fb2945a3b64cd6a30a13e28326935c2a7cce84d"
+      },
+      {
+        "id": "6DCBC080-2471-461B-8003-7D45BD2A2F7E",
+        "acquired": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "receipt": "6DCBC080-2471-461B-8003-7D45BD2A2F7E",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 22022,
+        "missing": [],
+        "observedMs": 30436,
+        "answer": "590dfcc1d6ab5bc2ebcb51305b3a28ea40f769e0ae1a51e43a075b2df1100f67"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "web",
+    "mode": "hybrid",
+    "run": "run-f913c15ca15c3bc1",
+    "checkout": "e4efe800067dd195be8c5b36615f829b13612595",
+    "started": "2027-01-01T09:00:29.125Z",
+    "finished": "2027-01-01T09:01:26.056Z",
+    "videoHash": "52dafe1b330bce8da046078b64fbc4a1dbfee529f90f0db68e80421b4077137f",
+    "metricsPosted": true,
+    "chatHash": "d6c9207b3bee6642d627b6ef63323705a7783531f63ae3b0a8b458e153fe1e20",
+    "steps": [
+      {
+        "id": "A2290906-B109-4588-95F8-6B989575597C",
+        "acquired": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "receipt": "A2290906-B109-4588-95F8-6B989575597C",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 19692,
+        "missing": [],
+        "observedMs": 30314,
+        "answer": "d6c9207b3bee6642d627b6ef63323705a7783531f63ae3b0a8b458e153fe1e20"
+      },
+      {
+        "id": "2C9F3D46-E723-4A1D-947F-724062495422",
+        "acquired": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+        "receipt": "A2290906-B109-4588-95F8-6B989575597C",
+        "repeat": true,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 0,
+        "outcomes": [],
+        "solverFinishedMs": null,
+        "missing": [],
+        "observedMs": 6181,
+        "answer": "d6c9207b3bee6642d627b6ef63323705a7783531f63ae3b0a8b458e153fe1e20"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "web",
+    "mode": "ax",
+    "run": "run-d32cbffcb0117b3f",
+    "checkout": "e4efe800067dd195be8c5b36615f829b13612595",
+    "started": "2027-01-01T09:01:37.868Z",
+    "finished": "2027-01-01T09:03:00.565Z",
+    "videoHash": "54d875141694a2540dcdcca718f270bf7a2683a163470975ad958f74ccc2ee1c",
+    "metricsPosted": true,
+    "chatHash": "ce6175953fe4def44de3a9ed85ca1eef8a6414fcef03ae57fd58cd77b11eb410",
+    "steps": [
+      {
+        "id": "A1117C62-1E67-4E00-A831-5ABBC918A022",
+        "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "receipt": "A1117C62-1E67-4E00-A831-5ABBC918A022",
+        "repeat": false,
+        "status": "failed",
+        "programChecks": [
+          "no code"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "deadline",
+          "deadline"
+        ],
+        "solverFinishedMs": null,
+        "missing": [
+          "Question",
+          "Answer",
+          "Code",
+          "Example",
+          "Takeaway",
+          "Walkthrough",
+          "Cost"
+        ],
+        "observedMs": 30442,
+        "answer": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "6953F727-71EF-4064-9A6B-20C13BB981F4",
+        "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+        "receipt": "6953F727-71EF-4064-9A6B-20C13BB981F4",
+        "repeat": false,
+        "status": "complete",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "finished"
+        ],
+        "solverFinishedMs": 24594,
+        "missing": [],
+        "observedMs": 24969,
+        "answer": "ce6175953fe4def44de3a9ed85ca1eef8a6414fcef03ae57fd58cd77b11eb410"
+      }
+    ]
+  },
+  {
+    "service": "04d21c555",
+    "client": "web",
+    "mode": "screenshot",
+    "run": "run-926ac579e3ab6083",
+    "checkout": "3e3606f9e7108247636a665f8b778feda70cdbe6",
+    "started": "2027-01-01T09:03:10.544Z",
+    "finished": "2027-01-01T09:04:29.554Z",
+    "videoHash": "25a5e8f4cfff39e85ebf316f32552e85b0d54185aa9cb21f5c74ca22123e4dc6",
+    "metricsPosted": true,
+    "chatHash": null,
+    "steps": [
+      {
+        "id": "B35EDF59-48FE-4411-BEB0-B1F38BB03256",
+        "acquired": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "receipt": "B35EDF59-48FE-4411-BEB0-B1F38BB03256",
+        "repeat": false,
+        "status": "failed",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "solutionCalls": 2,
+        "outcomes": [
+          "cancelled",
+          "deadline"
+        ],
+        "solverFinishedMs": null,
+        "missing": [
+          "Walkthrough"
+        ],
+        "observedMs": 30415,
+        "answer": "da4e05320b8309ce56710d4d36e234074621d27f6b01e050118c9e667f03489c"
+      },
+      {
+        "id": "178F4987-C063-40CD-A1DD-5AEC2D41B329",
+        "acquired": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "receipt": "178F4987-C063-40CD-A1DD-5AEC2D41B329",
+        "repeat": false,
+        "status": "failed",
+        "programChecks": [
+          "pass",
+          "pass",
+          "pass",
+          "wrong output"
+        ],
+        "solutionCalls": 3,
+        "outcomes": [
+          "cancelled",
+          "finished",
+          "deadline"
+        ],
+        "solverFinishedMs": 19328,
+        "missing": [
+          "Code"
+        ],
+        "observedMs": 30459,
+        "answer": "69b9539e43a377af9e1267d23aa6a9a3851c8750f3b313101ca95d7ccc846fa3"
+      }
+    ]
+  }
+]

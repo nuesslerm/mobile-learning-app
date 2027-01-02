@@ -3219,17 +3219,6 @@
       "page": "reports/solutions-ci-parallelism-telemetry/index.html"
     },
     {
-      "id": "solutions-ci-hosted-minutes",
-      "title": "Measuring hosted runner minutes",
-      "subject": "Engineering measurements",
-      "date": null,
-      "question": "What did the Measuring hosted runner minutes measurements show?",
-      "finding": "Decision (U3.5): the stop rule did not trigger (no run above 15 minutes, 3 minutes of 2000 used, arm64 not refused, billed at 1 minute for a sub-minute job). The VM runner was removed on 2026-11-13: arm64 builds run on the hosted arm64 runner (`ubuntu-24.04-arm`) and every other job on x64 hosted.",
-      "variants": [],
-      "record": "reports/solutions-ci-hosted-minutes/report.json",
-      "page": "reports/solutions-ci-hosted-minutes/index.html"
-    },
-    {
       "id": "rustwright-vs-wf-browser",
       "title": "rustwright 0.3.0 against the `wf browser` engine (`clis/cdp`)",
       "subject": "Engineering measurements",

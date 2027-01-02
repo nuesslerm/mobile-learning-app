@@ -1,0 +1,1 @@
+{ "writes": true, "prompt": "picture.png is a screenshot of a screen. Look at it and fill in the four empty colours of theme.css so that they are the colours in the picture, as #rrggbb. Change no other file." }

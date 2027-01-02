@@ -3,7 +3,8 @@
 //! the secrets, the build cache (links resolve, a probe object is written and read back), the ledger database, the services the run
 //! deploys through and reads from, and the GitHub token. Found at minute zero, none of them
 //! costs a run that discovers it at minute twenty (a refused cache write once cost every job of a run its cache).
-use crate::infrastructure::ci_comment::{json_of, send, var, Env};
+use crate::infrastructure::ci_comment::{var, Env};
+use ci_host::job;
 use blob_cache::stores::ConfigError;
 use blob_cache::Stores;
 use blob_cache::domain::{Budget, Kind};
@@ -50,9 +51,9 @@ fn workspace() -> Check {
 }
 
 fn toolchain() -> Check {
-    let pins = wf_bucket::pins::pins(&wf_kit::root::repo_root());
+    let pins = toolchain::pins::pins(&wf_kit::root::repo_root());
     let wrong: Vec<String> = pins.iter().filter(|p| !p.ok()).map(|p| format!("{} {} (pinned {})", p.tool, if p.actual.is_empty() { "missing" } else { &p.actual }, p.pinned)).collect();
-    if wrong.is_empty() { pass("toolchain", format!("{} pinned tools match", pins.len())) } else { fail("toolchain", wrong.join(", "), "install the versions mise.toml pins: Nx hashes them, so other versions never share a cache entry") }
+    if wrong.is_empty() { pass("toolchain", format!("{} pinned tools match", pins.len())) } else { fail("toolchain", wrong.join(", "), "install the versions mise.toml pins: the build engine hashes them, so other versions never share a cache entry") }
 }
 
 fn environment(env: &[&str]) -> Check {
@@ -75,14 +76,14 @@ fn build_cache() -> Check {
     if let Some(why) = secrets::write_urls_refused() {
         return read_only_build_cache(&why);
     }
-    let stores = match wf_bucket::cache::open_stores(true) {
+    let stores = match build_cache::cache::open_stores(true) {
         Ok(Some(stores)) => stores,
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
     };
-    let Some(stores) = reachable(stores) else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
+    let Some(stores) = stores.signed_in() else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::Allowed);
-    let name = format!("preflight-{}", var("GITHUB_RUN_ID").unwrap_or_else(|| "local".into()));
+    let name = format!("preflight-{}", job::run().unwrap_or_else(|| "local".into()));
     let Ok(key) = cache.key(Kind::Probe, &name) else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
     let body = format!("preflight {}", wf_kit::time::now_ms());
     let (mut answered, mut unavailable) = (Vec::new(), Vec::new());
@@ -103,14 +104,6 @@ fn build_cache() -> Check {
     warn(fail("build-cache", format!("{} of {} stores answered ({}); unavailable: {}", answered.len(), answered.len() + unavailable.len(), answered.join(", "), unavailable.join("; ")), "the named store's credential is expired, revoked or over its provider's cap; the run uses the others"))
 }
 
-/// The stores a probe can reach: an `azure://` entry is signed with the `az` CLI, which only the jobs that log in have, so the plan job leaves it out
-/// (the shards that use it sign in first). `None` when nothing is left.
-fn reachable(stores: Stores) -> Option<Stores> {
-    let signed_in = std::process::Command::new("az").args(["account", "get-access-token", "--resource", "https://storage.azure.com/", "--only-show-errors"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success());
-    let stores = if signed_in { stores } else { stores.without("azure://") };
-    (!stores.is_empty()).then_some(stores)
-}
-
 fn unresolved(error: ConfigError) -> Check {
     match error {
         ConfigError::Missing(keys) => fail("build-cache", format!("{} in the environment or the vault", ConfigError::Missing(keys)), "wf secret get BUILD_CACHE_READ_STORES BUILD_CACHE_WRITE_STORES (or the legacy BUILD_CACHE_*_PAR_URL); mint a new link if it expired"),
@@ -120,12 +113,12 @@ fn unresolved(error: ConfigError) -> Check {
 
 /// An event that may not resolve the write side reads only, so the probe is a read of an object that need not exist.
 fn read_only_build_cache(why: &str) -> Check {
-    let stores: Stores = match wf_bucket::cache::open_stores(false) {
+    let stores: Stores = match build_cache::cache::open_stores(false) {
         Ok(Some(stores)) => stores,
         Ok(None) => return pass("build-cache", "no store declared (every entry of the store list is disabled): the run has no shared cache"),
         Err(error) => return unresolved(error),
     };
-    let Some(stores) = reachable(stores) else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
+    let Some(stores) = stores.signed_in() else { return pass("build-cache", "every declared store needs a sign-in this job does not have") };
     let cache = Cache::open(stores.clone(), Budget::committed().clone(), Writes::ReadOnly(why.to_string()));
     let Ok(key) = cache.key(Kind::Probe, "preflight-read") else { return fail("build-cache", "the probe key was refused", "a bug in the cache's key rules") };
     let (mut answered, mut unavailable) = (0, Vec::new());
@@ -145,9 +138,10 @@ fn read_only_build_cache(why: &str) -> Check {
 }
 
 fn ledger() -> Check {
-    match crate::infrastructure::ci_ledger::open().and_then(|l| l.ensure()) {
-        Ok(()) => pass("ledger", "the database answers and its tables exist"),
-        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the sealed ledger key (`CI_DB_KEY`) is missing or the state ref cannot be read: budget checks of tasks are skipped meanwhile")),
+    match ci_database::state::read_bytes(ci_database::ci_store::FILE) {
+        Ok(Some(sealed)) => pass("ledger", format!("the shared CI database answers ({} MB sealed)", sealed.len() >> 20)),
+        Ok(None) => warn(fail("ledger", "the state ref holds no CI database yet", "the first `ci-report` run writes it: budget checks of tasks are skipped meanwhile")),
+        Err(why) => warn(fail("ledger", crate::infrastructure::ci_comment::cut(&why, 200), "the state ref (`refs/wf/state`) is not reachable: budget checks of tasks are skipped meanwhile")),
     }
 }
 
@@ -174,15 +168,12 @@ fn services() -> Vec<Check> {
     out
 }
 
-fn github(env: &Env) -> Check {
-    let url = format!("{}/rate_limit", env.api);
-    match send(env, "GET", &url, None).and_then(|r| json_of(r, "reading the rate limit")) {
-        Ok(v) => match v["resources"]["core"]["remaining"].as_i64() {
-            Some(left) if left >= MIN_API_CALLS => pass("github", format!("token valid, {left} API calls left")),
-            Some(left) => fail("github", format!("{left} API calls left, {MIN_API_CALLS} needed"), "wait for the rate limit window to reset"),
-            None => pass("github", "token valid"),
-        },
-        Err(why) => fail("github", crate::infrastructure::ci_comment::cut(&why, 200), "GITHUB_TOKEN is missing, expired or lacks actions: read"),
+fn ci_host(env: &Env) -> Check {
+    match env.host.calls_left() {
+        Ok(Some(left)) if left < MIN_API_CALLS => fail("ci-host", format!("{left} API calls left, {MIN_API_CALLS} needed"), "wait for the rate limit window to reset"),
+        Ok(Some(left)) => pass("ci-host", format!("token valid, {left} API calls left")),
+        Ok(None) => pass("ci-host", "token valid"),
+        Err(why) => fail("ci-host", crate::infrastructure::ci_comment::cut(&why, 200), "the job's token is missing, expired or may not read the run"),
     }
 }
 
@@ -193,12 +184,12 @@ fn run_checks(skip: &[&str]) -> Result<Vec<Check>, String> {
     let probes: Vec<(&str, Probe)> = vec![
         ("workspace", Box::new(|| vec![workspace()])),
         ("toolchain", Box::new(|| vec![toolchain()])),
-        ("env", Box::new(|| vec![environment(&["GITHUB_TOKEN", "GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_SHA"])])),
+        ("env", Box::new(|| vec![environment(&job::REQUIRED)])),
         ("secrets", Box::new(|| vec![secrets()])),
         ("build-cache", Box::new(|| vec![build_cache()])),
         ("ledger", Box::new(|| vec![ledger()])),
         ("services", Box::new(services)),
-        ("github", Box::new(|| vec![github(&env)])),
+        ("ci-host", Box::new(|| vec![ci_host(&env)])),
     ];
     let mut checks: Vec<Check> = Vec::new();
     std::thread::scope(|scope| {
@@ -229,9 +220,8 @@ pub fn run(args: &[String]) -> Option<i32> {
     let failed: Vec<&Check> = checks.iter().filter(|c| !c.ok && c.required).collect();
     let list: Vec<Value> = checks.iter().map(|c| json!({ "check": c.name.as_str(), "ok": c.ok, "required": c.required, "detail": c.detail, "next": c.next })).collect();
     let report = block(&checks);
-    if let Some(path) = var("GITHUB_STEP_SUMMARY") {
-        use std::io::Write;
-        let _ = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| writeln!(f, "{report}"));
+    if let Err(why) = job::summarize(&report) {
+        wf_kit::wf_err!("wf: {why}");
     }
     println!("{}", json!({ "ok": failed.is_empty(), "failed": failed.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), "checks": list }));
     Some(i32::from(!failed.is_empty()))

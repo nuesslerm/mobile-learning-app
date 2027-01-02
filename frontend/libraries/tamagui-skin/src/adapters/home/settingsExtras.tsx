@@ -36,7 +36,7 @@ export function ChatTextPreview(props: ChatTextPreviewProps) {
 
 export function OptionSheet(props: OptionSheetProps) {
   return (
-    <ScreenSheet onClose={props.onClose} handleLabel={props.dismissLabel} testID="skin-option-sheet">
+    <ScreenSheet onClose={props.onClose} handleLabel={props.dismissLabel} testID={props.testID ?? 'skin-option-sheet'}>
       <View gap="3" pb={props.bottomInset}>
         <Text variant="muted" role="heading" mx="4">
           {props.title}
@@ -55,7 +55,7 @@ export function OptionSheet(props: OptionSheetProps) {
               }}
               testID={`skin-option-${option.id}`}
             >
-              <View flexDirection="row" items="center" gap="3" flex={1}>
+              <View flexDirection="row" items="center" gap="3">
                 <View flex={1} gap="1">
                   <Text variant="strong">{option.label}</Text>
                   {option.subtitle ? <Text variant="muted">{option.subtitle}</Text> : null}

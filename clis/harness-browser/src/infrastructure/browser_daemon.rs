@@ -92,6 +92,8 @@ struct Browser {
     /// The id of the last input action (tap, type, press, ...): input-log lines carry it, debug hits record it.
     actions: Arc<AtomicU64>,
     hierarchy_baselines: [Option<Vec<Value>>; 2],
+    /// Whether taps and swipes leave their dot and arrow on the page.
+    markers: bool,
 }
 
 /// Commands that act on the page like a user; each gets the next action id.
@@ -199,7 +201,7 @@ impl Daemon {
             if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
                 summary.insert("owner".into(), json!(owner));
             }
-            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
+            self.browsers.push(Browser { name: name.clone(), page: None, session: Some(session), summary, recording, input_log, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default(), markers: args["markers"] != false });
             self.active = Some(name);
             return Ok(self.summaries().pop().unwrap_or(Value::Null));
         }
@@ -232,7 +234,7 @@ impl Daemon {
         if let Some(owner) = args.get("owner").and_then(Value::as_u64) {
             summary.insert("owner".into(), json!(owner));
         }
-        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default() });
+        self.browsers.push(Browser { name: name.clone(), page: Some(page), session: None, summary, recording: None, input_log: None, debugger: None, actions: Arc::default(), hierarchy_baselines: Default::default(), markers: args["markers"] != false });
         self.active = Some(name);
         Ok(self.summaries().pop().unwrap_or(Value::Null))
     }
@@ -324,7 +326,13 @@ impl Daemon {
         let full = args.get("fullPage").and_then(Value::as_bool).unwrap_or(false);
         let index = self.shots.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = self.screenshot_dir.clone();
-        let png = self.find(args)?.page().screenshot_png(full)?;
+        let page = self.find(args)?.page();
+        let of: Option<Vec<f64>> = args.get("of").and_then(Value::as_array).map(|sides| sides.iter().filter_map(Value::as_f64).collect());
+        let png = match (of.as_deref(), args.get("height").and_then(Value::as_f64)) {
+            (Some([x, y, width, height]), _) => page.screenshot_png_of([*x, *y, *width, *height])?,
+            (_, Some(height)) => page.screenshot_png_tall(height.ceil() as i64)?,
+            _ => page.screenshot_png(full)?,
+        };
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let stamp = rca_core::time::iso(wf_kit::time::now_ms()).replace([':', '.'], "-");
         let path = dir.join(format!("app-{index:04}-{stamp}.png"));
@@ -433,9 +441,9 @@ impl Daemon {
     fn dispatch_inner(&mut self, method: &str, args: &Value) -> Res<Value> {
         // `--indicator <colour>` tints the on-page markers, `--no-indicator` (sent as `false`) turns them off.
         if matches!(method, "tap" | "drag" | "stroke" | "trace" | "swipe" | "type") {
-            let off = args.get("indicator") == Some(&Value::Bool(false));
             let color = args.get("indicator").and_then(Value::as_str).map(str::to_string);
             if let Ok(b) = self.find(args) {
+                let off = !b.markers || args.get("indicator") == Some(&Value::Bool(false));
                 b.page().set_indicator(color, off);
             }
         }
@@ -456,33 +464,7 @@ impl Daemon {
             }
             "screenshot" => self.screenshot(args),
             "browserActivity" => Ok(json!(self.find(args)?.page().activity())),
-            "inspectHierarchy" => {
-                let paired = args["paired"] == true;
-                let interactive = !paired && args["interactive"] == true;
-                let b = self.find_app(args, true)?;
-                let (scope, elements) = if interactive {
-                    ("interactive", b.page().interactive_controls()?)
-                } else {
-                    let expression = if paired || args["markup"] == true {
-                        crate::infrastructure::driver::visible_hierarchy_with_markup()
-                    } else {
-                        crate::infrastructure::driver::visible_hierarchy()
-                    };
-                    let elements = b.page().eval(&expression)?;
-                    ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
-                };
-                if paired {
-                    let accessibility = b.page().interactive_controls()?;
-                    return Ok(json!({ "platform": "browser", "scope": "paired", "dom": elements, "accessibility": accessibility }));
-                }
-                if args["diff"] != true {
-                    return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
-                }
-                let baseline = &mut b.hierarchy_baselines[usize::from(interactive)];
-                let answer = crate::domain::hierarchy::diff(scope, baseline.as_deref(), &elements);
-                *baseline = Some(elements);
-                Ok(answer)
-            }
+            "inspectHierarchy" => self.inspect_hierarchy(args),
             "memory" => self.memory(args),
             "coverage" => self.coverage(args),
             "snapshot" => {
@@ -492,269 +474,21 @@ impl Daemon {
                 let hints = args["controlHints"] == true;
                 Ok(json!({ "yaml": self.find_app(args, false)?.page().snapshot_with_control_hints(hints)? }))
             }
-            "tap" if text(args, "ref").is_none() && args.get("x").is_some() => {
-                let (mut x, mut y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
-                let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
-                let b = if args["tapTarget"].is_object() {
-                    self.find_app(args, true)?
-                } else {
-                    self.find(args)?
-                };
-                let touch = b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse;
-                let (ox, oy, scale) = screen_origin(b);
-                if args["tapTarget"].is_object() {
-                    let selector = text(args, "selector").unwrap_or("selector");
-                    let mut target = args["tapTarget"].clone();
-                    if b.session.as_ref().is_some_and(|s| s.framed()) {
-                        let screen = |x,y| [ox + x * scale, oy + y * scale];
-                        let center = target["center"]["x"].as_f64().zip(target["center"]["y"].as_f64());
-                        let fallback = center.map(|(x, y)| screen(x, y));
-                        let check = format!("{SHELL_TAP_POINT}({}, {})", json!(screen(x, y)), json!(fallback));
-                        let hit = b.page().eval_page(&check)?;
-                        if let Some(blocker) = text(&hit, "blocker") {
-                            return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
-                        }
-                        if let Some((cx, cy)) = center.filter(|_| hit["useCenter"] == true) {
-                            (x, y) = (cx, cy);
-                        }
-                    }
-                    target["tapPoint"] = json!({ "x": x, "y": y });
-                    let hit = b.page().eval(&crate::infrastructure::driver::finder(&target))?;
-                    if let Some(blocker) = text(&hit, "blocker") {
-                        let blocked = || format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}");
-                        let alternate = &hit["alternatePoint"];
-                        let (ax, ay) = alternate["x"].as_f64().zip(alternate["y"].as_f64()).ok_or_else(blocked)?;
-                        if b.session.as_ref().is_some_and(|s| s.framed()) {
-                            let point = [ox + ax * scale, oy + ay * scale];
-                            let check = format!("{SHELL_TAP_POINT}({}, null)", json!(point));
-                            if text(&b.page().eval_page(&check)?, "blocker").is_some() {
-                                return Err(blocked());
-                            }
-                        }
-                        (x, y) = (ax, ay);
-                    }
-                }
-                let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
-                Ok(json!({ "tapped": format!("{x},{y}"), "x": px, "y": py, "screen": { "x": x, "y": y }, "holdMs": hold, "pointer": if touch { "touch" } else { "mouse" } }))
-            }
-            "tap" => {
-                let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
-                let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
-                let b = self.find_app(args, outer)?;
-                if b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse {
-                    let (x, y, hold) = b.page().tap_touch(&reference)?;
-                    return Ok(json!({ "tapped": reference, "x": x, "y": y, "holdMs": hold, "pointer": "touch" }));
-                }
-                let (x, y) = b.page().tap(&reference)?;
-                Ok(json!({ "tapped": reference, "x": x, "y": y, "holdMs": 0, "pointer": "mouse" }))
-            }
-            "type" => {
-                if args.get("atCaret").and_then(Value::as_bool) == Some(true) {
-                    let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                    let typed = args.get("text").and_then(Value::as_str).ok_or("text is required")?.to_string();
-                    let human = args.get("human").and_then(Value::as_bool) == Some(true);
-                    // the run's speed (WF_TEST_SPEED): a thumb's pause at that many times a user's pace
-                    let speed = args.get("speed").and_then(Value::as_f64).filter(|s| *s >= 1.0).unwrap_or(1.0);
-                    let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
-                    let b = self.find_app(args, outer)?;
-                    let platform = b.session.as_ref().map_or_else(|| "ios".to_string(), |s| s.platform());
-                    let page = b.page();
-                    page.emulate_focus()?;
-                    let focused = if reference == ":focus" {
-                        page.focused_editable()?
-                    } else {
-                        page.ref_has_focus(&reference)?
-                    };
-                    if !focused {
-                        return Err(format!("type --at-caret: focus is not in \"{reference}\" -- tap where the caret should go first"));
-                    }
-                    let mut starts: Vec<std::time::Instant> = Vec::new();
-                    let mut previous = '\0';
-                    for ch in typed.chars() {
-                        if !starts.is_empty() {
-                            let gap = if human { cdp::attached::human_key_gap_ms(previous) / speed } else { 35.0 };
-                            waits::pace("a thumb's gap between keys", Duration::from_secs_f64(gap / 1000.0));
-                        }
-                        starts.push(std::time::Instant::now());
-                        page.key_tint(ch);
-                        page.type_char(ch, &platform)?;
-                        previous = ch;
-                    }
-                    let mut gaps: Vec<f64> = starts.windows(2).map(|w| (w[1] - w[0]).as_secs_f64() * 1000.0).collect();
-                    gaps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-                    let median = match gaps.len() {
-                        0 => 0.0,
-                        n if n % 2 == 1 => gaps[n / 2],
-                        n => (gaps[n / 2 - 1] + gaps[n / 2]) / 2.0,
-                    };
-                    return Ok(json!({ "typed": reference, "perKey": false, "mode": "caret", "keys": starts.len(), "interKeyP50Ms": median.round() as i64 }));
-                }
-                let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                let typed = args.get("text").and_then(Value::as_str).ok_or("text is required")?.to_string();
-                let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(false);
-                let value_after = self.find_app(args, args.get("outer").and_then(Value::as_bool) == Some(true))?.page().type_text(&reference, &typed, submit)?;
-                Ok(json!({ "typed": reference, "perKey": false, "mode": "field", "valueAfter": value_after }))
-            }
-            "press" => {
-                let key = text(args, "key").ok_or("key is required")?.to_string();
-                let repeat = args.get("repeat").and_then(Value::as_u64).unwrap_or(1);
-                let b = self.find_app(args, false)?;
-                if !matches!(key.as_str(), "Escape" | "Control+Meta+2" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
-                    return Err("press: nothing editable has focus -- tap a field first".into());
-                }
-                for _ in 0..repeat {
-                    b.page().press_key(&key)?;
-                }
-                Ok(json!({ "key": key, "repeat": repeat }))
-            }
-            "drag" => {
-                let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
-                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
-                if args.get("from").is_some() || args.get("to").is_some() {
-                    let point = |key| args[key]["x"].as_f64().zip(args[key]["y"].as_f64());
-                    let (Some(from), Some(to)) = (point("from"), point("to")) else { return Err("drag requires numeric from and to points".into()) };
-                    let b = self.find_app(args, true)?;
-                    let (ox, oy, scale) = screen_origin(b);
-                    let page = |(x, y)| (ox + x * scale, oy + y * scale);
-                    b.page().drag_points(page(from), page(to), steps, delay)?;
-                    return Ok(json!({ "from": args["from"], "to": args["to"] }));
-                }
-                let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                let (dx, dy) = (args.get("dx").and_then(Value::as_f64), args.get("dy").and_then(Value::as_f64));
-                let (Some(dx), Some(dy)) = (dx, dy) else { return Err("dx and dy are required numbers".into()) };
-                self.find_app(args, false)?.page().drag(&reference, dx, dy, steps, delay)?;
-                Ok(json!({ "dragged": reference, "dx": args["dx"], "dy": args["dy"] }))
-            }
-            "stroke" => {
-                let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                let human = args.get("human").and_then(Value::as_bool) == Some(true);
-                let transform = args.get("transform").filter(|t| t.is_object());
-                let mut points: Vec<(f64, f64)> = args
-                    .get("points")
-                    .and_then(Value::as_array)
-                    .ok_or("points is required")?
-                    .iter()
-                    .map(|p| Ok((p["x"].as_f64().ok_or("path point is not finite")?, p["y"].as_f64().ok_or("path point is not finite")?)))
-                    .collect::<Result<_, &str>>()?;
-                let count = points.len();
-                if let Some(t) = transform {
-                    let offset = t.get("offset").filter(|o| o.is_object()).map(|o| (o["x"].as_f64().unwrap_or(0.0), o["y"].as_f64().unwrap_or(0.0)));
-                    points = cdp::attached::transform_path(
-                        points,
-                        &cdp::attached::PathTransform {
-                            truncate: t.get("truncate").and_then(Value::as_f64),
-                            reverse: t.get("reverse").and_then(Value::as_bool) == Some(true),
-                            scale: t.get("scale").and_then(Value::as_f64),
-                            offset,
-                            wobble: t.get("wobble").and_then(Value::as_f64),
-                            wobble_seed: t.get("wobbleSeed").and_then(Value::as_u64).map(|s| s as u32),
-                        },
-                    )?;
-                }
-                let pixels = text(args, "units") == Some("px");
-                let curve = args.get("curve").and_then(Value::as_bool) == Some(true);
-                let per_segment = args.get("samplesPerSegment").and_then(Value::as_u64).unwrap_or(12) as u32;
-                let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(8);
-                let b = self.find_app(args, false)?;
-                let touch = b.session.as_ref().is_some_and(|s| s.touch()) && args.get("mouse").and_then(Value::as_bool) != Some(true);
-                let (samples, drawn) = b.page().stroke(&reference, &points, pixels, curve, per_segment, delay, human, touch)?;
-                Ok(json!({ "stroked": reference, "points": count, "samples": samples, "sent": drawn.sent, "coalesced": drawn.moves - drawn.sent, "maxMoveMs": drawn.max_move_ms, "ms": drawn.ms, "pointer": if touch { "touch" } else { "mouse" } }))
-            }
-            "audioInject" | "cameraInject" => {
-                let audio = method == "audioInject";
-                let noun = if audio { "audio-inject" } else { "camera-inject" };
-                let path = text(args, "path").ok_or("path is required")?.to_string();
-                if !std::path::Path::new(&path).exists() {
-                    return Err(format!("{noun} file not found: {path}"));
-                }
-                let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(|e| format!(".{}", e.to_ascii_lowercase())).unwrap_or_default();
-                let table: &[(&str, &str)] = if audio {
-                    &[(".wav", "audio/wav"), (".mp3", "audio/mpeg"), (".m4a", "audio/mp4"), (".mp4", "audio/mp4"), (".aac", "audio/aac"), (".ogg", "audio/ogg"), (".opus", "audio/ogg"), (".webm", "audio/webm"), (".flac", "audio/flac")]
-                } else {
-                    &[(".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".webp", "image/webp"), (".webm", "video/webm"), (".mp4", "video/mp4")]
-                };
-                let Some((_, mime)) = table.iter().find(|(e, _)| *e == ext) else {
-                    let supported = table.iter().map(|(e, _)| *e).collect::<Vec<_>>().join(", ");
-                    return Err(if audio {
-                        format!("audio-inject cannot guess a media type for \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext })
-                    } else {
-                        format!("camera-inject cannot show \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext })
-                    });
-                };
-                let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-                let clip = json!({ "base64": cdp::BASE64.encode(&bytes), "mimeType": mime, "label": path });
-                let page = self.find(args)?.page();
-                if audio {
-                    // A refusal set with `permission` stands only until this grants; the fake microphone needs the grant.
-                    let _ = page.set_permission("microphone", "granted");
-                }
-                // replace: one pending clip, as a phone's microphone has one input, and a fresh consumed list for it
-                let reset = if args.get("replace").and_then(Value::as_bool) == Some(true) { "const m = globalThis.__mcpFakeMic; if (m) { m.queue.length = 0; m.consumed.length = 0; }" } else { "" };
-                let expression = if audio {
-                    format!("(() => {{ const push = globalThis.__mcpFakeMicPush; if (typeof push !== 'function') return false; {reset} push({clip}); return true; }})()")
-                } else {
-                    format!("(async () => {{ const set = globalThis.__mcpFakeCameraSet; return typeof set === 'function' ? await set({clip}) : null; }})()")
-                };
-                let (mut frames, mut size) = (0, json!({ "width": 0, "height": 0 }));
-                for frame in page.frames()? {
-                    // A frame mid-navigation is skipped: the others still get the source.
-                    if let Ok(done) = page.eval_in_frame(&frame.id, &expression) {
-                        if audio && done == json!(true) {
-                            frames += 1;
-                        } else if !audio && done.is_object() {
-                            frames += 1;
-                            size = done;
-                        }
-                    }
-                }
-                if frames == 0 {
-                    return Err(if audio {
-                        "audio-inject found no frame with the fake microphone installed -- the init script lands on navigation, so navigate (or reload) after opening the browser".into()
-                    } else {
-                        "camera-inject: no frame has the fake camera installed -- is a page loaded?".into()
-                    });
-                }
-                Ok(if audio {
-                    json!({ "label": path, "mimeType": mime, "bytes": bytes.len(), "frames": frames })
-                } else {
-                    json!({ "path": path, "width": size["width"], "height": size["height"], "frames": frames })
-                })
-            }
-            "tailnetForward" => {
-                if args.get("middlewarePath").is_some() {
-                    return Err("tailnet-forward --middleware runs a JavaScript module and is not supported by the Rust browser daemon".into());
-                }
-                let host = text(args, "host").ok_or("host is required")?.to_string();
-                let port = args.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("port is required")?;
-                let local = args.get("localPort").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok());
-                let (local_port, reused) = crate::infrastructure::tailnet_forward::ensure(&host, port, local)?;
-                Ok(json!({ "url": format!("http://127.0.0.1:{local_port}"), "localPort": local_port, "reused": reused }))
-            }
+            "tap" if text(args, "ref").is_none() && args.get("x").is_some() => self.tap_point(args),
+            "tap" => self.tap(args),
+            "type" => self.type_text(args),
+            "press" => self.press(args),
+            "drag" => self.drag(args),
+            "stroke" => self.stroke(args),
+            "cameraInject" => self.inject_camera(args),
+            "tailnetForward" => self.tailnet_forward(args),
             "networkProxy" => {
                 let pattern = text(args, "pattern").ok_or("pattern is required")?.to_string();
                 let enable = args.get("enable").and_then(Value::as_bool).unwrap_or(true);
                 let active = self.find(args)?.page().network_proxy(&pattern, enable)?;
                 Ok(json!({ "active": active, "pattern": pattern }))
             }
-            "networkStub" => {
-                let pattern = text(args, "pattern").ok_or("pattern is required")?.replace("**", "*");
-                let method = text(args, "method").map(|m| m.to_ascii_uppercase()).filter(|m| m != "*" && m != "ANY");
-                let status = args.get("status").and_then(Value::as_i64).unwrap_or(200);
-                let mut headers: Vec<(String, String)> = args.get("headers").and_then(Value::as_object).map(|h| h.iter().map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect()).unwrap_or_default();
-                let body = match text(args, "bodyFile") {
-                    Some(f) => std::fs::read(f).map_err(|e| format!("cannot read the stub body {f}: {e}"))?,
-                    None => text(args, "body").unwrap_or_default().as_bytes().to_vec(),
-                };
-                if let Some(ct) = text(args, "contentType") {
-                    headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
-                    headers.push(("Content-Type".into(), ct.to_string()));
-                }
-                let delay_ms = args.get("delayMs").and_then(Value::as_u64).unwrap_or(0);
-                let bytes = body.len();
-                self.find(args)?.page().network_stub(cdp::attached::Stub { method: method.clone(), pattern: pattern.clone(), status, headers, body, delay_ms })?;
-                Ok(json!({ "pattern": pattern, "method": method, "status": status, "bytes": bytes, "delayMs": delay_ms }))
-            }
+            "networkStub" => self.network_stub(args),
             "networkUnstub" => {
                 let pattern = text(args, "pattern");
                 let removed = self.find(args)?.page().network_unstub(pattern)?;
@@ -773,38 +507,8 @@ impl Daemon {
                 let tolerance = args.get("tolerance").and_then(Value::as_f64).unwrap_or(0.98);
                 self.find(args)?.page().check_clipping(tolerance)
             }
-            "upload" => {
-                let paths: Vec<String> = args.get("paths").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
-                let (armed, delivered) = self.find_app(args, false)?.page().upload(&paths, clear)?;
-                Ok(json!({ "armed": armed, "delivered": delivered }))
-            }
-            "swipe" => {
-                let (dx, dy) = (args.get("dx").and_then(Value::as_f64).unwrap_or(0.0), args.get("dy").and_then(Value::as_f64).unwrap_or(0.0));
-                let duration = args.get("durationMs").and_then(Value::as_u64);
-                // a short move flings, as a finger that lifts while moving does
-                let fling = args.get("fling").and_then(Value::as_bool).unwrap_or_else(|| duration.is_some_and(|d| d < 250));
-                let reference = text(args, "ref").map(str::to_string);
-                let from = args.get("from").and_then(|f| Some((f["x"].as_f64()?, f["y"].as_f64()?)));
-                let on_screen = args.get("screen").and_then(Value::as_bool) == Some(true);
-                let b = self.find_app(args, true)?;
-                let touch = b.session.as_ref().is_some_and(|s| s.touch());
-                let (ox, oy, scale) = if on_screen { screen_origin(b) } else { (0.0, 0.0, 1.0) };
-                let (dx, dy) = (dx * scale, dy * scale);
-                let swiped = match (&reference, from) {
-                    (Some(r), _) => b.page().swipe(cdp::attached::SwipeStart::Ref(r), dx, dy, fling, touch, duration)?,
-                    (None, Some((x, y))) if on_screen => b.page().swipe(cdp::attached::SwipeStart::At { page: (ox + x * scale, oy + y * scale), frame: (x, y) }, dx, dy, fling, touch, duration)?,
-                    (None, Some((x, y))) => b.page().swipe(cdp::attached::SwipeStart::From(x, y), dx, dy, fling, touch, duration)?,
-                    (None, None) => return Err("swipe: pass --ref or --from".into()),
-                };
-                Ok(json!({
-                    "from": { "x": swiped.from.0, "y": swiped.from.1 },
-                    "to": { "x": swiped.to.0, "y": swiped.to.1 },
-                    "ms": swiped.ms,
-                    "scrolled": { "dx": swiped.scrolled.0, "dy": swiped.scrolled.1 },
-                    "pointer": if touch { "touch" } else { "mouse" },
-                }))
-            }
+            "upload" => self.upload(args),
+            "swipe" => self.swipe(args),
             "scroll" => {
                 let (x, y) = (args.get("x").and_then(Value::as_f64), args.get("y").and_then(Value::as_f64));
                 let (Some(x), Some(y)) = (x, y) else { return Err("x and y are required numbers".into()) };
@@ -826,15 +530,7 @@ impl Daemon {
                 page.set_target(None);
                 Ok(json!({ "result": page.eval_page(&expression)?.to_string() }))
             }
-            "debugSet" => {
-                let file = text(args, "file").ok_or("debug-set needs --file <source path>")?.to_string();
-                let line = args.get("line").and_then(Value::as_u64).filter(|l| *l > 0).ok_or("debug-set needs --line <1-based line>")? as u32;
-                let condition = text(args, "condition").map(str::to_string);
-                let capture: Vec<String> = text(args, "capture").map(|c| c.split(',').map(|e| e.trim().to_string()).filter(|e| !e.is_empty()).collect()).unwrap_or_default();
-                let defer = args.get("defer").and_then(Value::as_bool) == Some(true);
-                let pause = args.get("pause").and_then(Value::as_bool) == Some(true);
-                self.debugger(args)?.set(&file, line, condition, capture, defer, pause)
-            }
+            "debugSet" => self.debug_set(args),
             "debugHits" => {
                 let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
                 let b = self.find(args)?;
@@ -862,87 +558,16 @@ impl Daemon {
                 let expression = text(args, "expression").ok_or("debug-eval needs an expression")?.to_string();
                 self.debugger(args)?.eval(&expression)
             }
-            "waitObserve" => {
-                // The page script reports through a binding. Block here only while pumping the daemon's own tick, so focus
-                // events (the mock keyboard) keep flowing: a pending in-page promise would starve them.
-                let expression = text(args, "expression").ok_or("expression is required")?.to_string();
-                let ms = args.get("timeout").and_then(Value::as_u64).unwrap_or(10_000);
-                let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
-                let stopping = Arc::clone(&self.stopping);
-                let b = self.find_app(args, outer)?;
-                let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
-                session.device.wait_done = None;
-                session.page.eval(&expression)?;
-                let reported = waits::wait_until("the page script reports", Duration::from_millis(ms + 1500), || {
-                    if stopping.load(Ordering::SeqCst) {
-                        return Some(Err("wait-observe: daemon stopped".to_string()));
-                    }
-                    session.tick();
-                    session.device.wait_done.take().map(|payload| Ok(json!({ "result": payload })))
-                });
-                reported.unwrap_or_else(|_| Err("wait-observe: the page script never reported".into()))
-            }
+            "waitObserve" => self.wait_observe(args),
             "outerEval" => {
                 let expression = text(args, "expression").ok_or("expression is required")?.to_string();
                 Ok(json!({ "result": self.find_app(args, true)?.page().eval(&expression)?.to_string() }))
             }
-            "openedUrls" => {
-                let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
-                let b = self.find(args)?;
-                let Some(session) = b.session.as_mut() else { return Ok(json!({ "urls": [] })) };
-                session.tick();
-                let urls = session.device.opened_urls.clone();
-                if clear {
-                    session.device.opened_urls.clear();
-                }
-                Ok(json!({ "urls": urls }))
-            }
-            "permission" => {
-                const KINDS: [&str; 6] = ["microphone", "camera", "clipboard-read", "clipboard-write", "geolocation", "notifications"];
-                let kind = text(args, "kind").filter(|k| KINDS.contains(k)).ok_or("kind must be one of microphone, camera, clipboard-read, clipboard-write, geolocation, notifications")?.to_string();
-                let state = text(args, "state").filter(|s| ["granted", "denied", "prompt"].contains(s)).ok_or("state must be one of granted, denied, prompt")?.to_string();
-                self.find(args)?.page().set_permission(&kind, &state)?;
-                Ok(json!({ "kind": kind, "state": state }))
-            }
-            "clipboard" => {
-                let set = args.get("set").and_then(Value::as_str).map(str::to_string);
-                let page = self.find(args)?.page();
-                page.set_target(None);
-                // The clipboard API answers only a focused document.
-                page.bring_to_front()?;
-                if let Some(text) = &set {
-                    let literal = serde_json::to_string(text).map_err(|e| e.to_string())?;
-                    page.eval_page(&format!("navigator.clipboard.writeText({literal})"))?;
-                }
-                let read = page.eval_page("navigator.clipboard.readText()")?;
-                Ok(json!({ "text": read.as_str().unwrap_or("") }))
-            }
-            "indicateAppTap" => {
-                let b = self.find(args)?;
-                let (x, y) = (args["x"].as_f64().ok_or("indicateAppTap needs x")?, args["y"].as_f64().ok_or("indicateAppTap needs y")?);
-                match args.get("indicator") {
-                    Some(Value::Bool(false)) => {}
-                    other => {
-                        b.page().set_indicator(other.and_then(Value::as_str).map(str::to_string), false);
-                        b.page().indicate_app_tap(x, y);
-                        b.page().set_indicator(None, false);
-                    }
-                }
-                Ok(Value::Null)
-            }
-            "indicateKeyPress" => {
-                let b = self.find(args)?;
-                let ch = args["char"].as_str().and_then(|c| c.chars().next()).ok_or("indicateKeyPress needs char")?;
-                match args.get("indicator") {
-                    Some(Value::Bool(false)) => {}
-                    other => {
-                        b.page().set_indicator(other.and_then(Value::as_str).map(str::to_string), false);
-                        b.page().key_tint(ch);
-                        b.page().set_indicator(None, false);
-                    }
-                }
-                Ok(Value::Null)
-            }
+            "openedUrls" => self.opened_urls(args),
+            "permission" => self.permission(args),
+            "clipboard" => self.clipboard(args),
+            "indicateAppTap" => self.indicate_app_tap(args),
+            "indicateKeyPress" => self.indicate_key_press(args),
             "setDevice" => {
                 let device = text(args, "device").ok_or("device is required")?.to_string();
                 let orientation = text(args, "orientation").map(str::to_string);
@@ -951,126 +576,530 @@ impl Daemon {
                 let (device, orientation) = session.set_device(&device, orientation.as_deref())?;
                 Ok(json!({ "device": device, "orientation": orientation }))
             }
-            "consoleLogs" => {
-                const LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
-                let level = text(args, "level").unwrap_or("debug");
-                let floor = LEVELS.iter().position(|l| *l == level).ok_or("level must be one of debug, info, warn, error")?;
-                let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
-                let b = self.find(args)?;
-                // a device frame's own page is not the app: its lines are left out
-                let framed = b.session.as_ref().is_some_and(|s| s.framed());
-                let page = b.page();
-                let main = page.main_frame().to_string();
-                let cursor = args.get("cursor").and_then(Value::as_u64);
-                let (buffered, next_cursor, dropped) = match cursor {
-                    Some(cursor) => {
-                        let (lines, next, dropped) = page.console_logs_since(cursor)?;
-                        (lines, Some(next), dropped)
-                    }
-                    None => (page.console_logs(clear), None, 0),
-                };
-                let lines: Vec<String> = buffered.into_iter()
-                    .filter(|l| !(framed && l.frame.as_deref() == Some(main.as_str())))
-                    .filter(|l| LEVELS.iter().position(|x| *x == l.level).unwrap_or(0) >= floor)
-                    .map(|l| l.text)
-                    .collect();
-                match next_cursor {
-                    Some(cursor) => Ok(json!({ "lines": lines, "cursor": cursor, "dropped": dropped })),
-                    None => Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear })),
-                }
-            }
-            "recordStart" => {
-                let path = PathBuf::from(text(args, "path").ok_or("path is required")?);
-                let b = self.find(args)?;
-                if b.recording.is_some() {
-                    return Err("recordStart: this session is already recording -- recordStop first".into());
-                }
-                let (vw, vh) = match &b.session {
-                    Some(s) => s.viewport,
-                    None => {
-                        let v = b.page().eval_page("[innerWidth, innerHeight]")?;
-                        (v[0].as_i64().unwrap_or(0), v[1].as_i64().unwrap_or(0))
-                    }
-                };
-                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-                    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-                }
-                let recording = b.page().start_recording(path.clone(), vw, vh)?;
-                let log = PathBuf::from(harness_core::video_check::input_log_path_for(&path.to_string_lossy()));
-                recording.log_inputs_to(log.clone())?;
-                b.recording = Some(recording);
-                b.input_log = Some(log.clone());
-                b.summary.insert("video".into(), json!(true));
-                Ok(json!({ "path": path.to_string_lossy(), "inputLog": log.to_string_lossy() }))
-            }
-            "recordStop" => {
-                let b = self.find(args)?;
-                let Some(recording) = b.recording.take() else { return Ok(json!({ "video": null })) };
-                let path = recording.path.clone();
-                let bytes = b.page().stop_recording(recording)?;
-                b.summary.insert("video".into(), json!(false));
-                Ok(json!({ "video": { "path": path.to_string_lossy(), "format": "mp4", "bytes": bytes }, "inputLog": b.input_log.as_ref().map(|l| l.to_string_lossy()) }))
-            }
-            "trace" => {
-                let reference = text(args, "ref").ok_or("ref is required")?.to_string();
-                let source = text(args, "source").ok_or("source is required")?.to_string();
-                let human = args.get("human").and_then(Value::as_bool) == Some(true);
-                let b = self.find_app(args, args.get("outer").and_then(Value::as_bool) == Some(true))?;
-                let touch = b.session.as_ref().is_some_and(|s| s.touch());
-                let page = b.page();
-                let strokes: Vec<Vec<(f64, f64)>> = if source == "guide" {
-                    let guide = page.guide_of(&reference)?;
-                    let strokes = match guide {
-                        Some(g) => harness_core::trace::svg_path_strokes(&g)?,
-                        None => Vec::new(),
-                    };
-                    if strokes.is_empty() {
-                        return Err(format!("trace: \"{reference}\" publishes no guide (data-active-guide is empty)"));
-                    }
-                    strokes
-                } else {
-                    // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it).
-                    let still = waits::wait_until("the trace pad holds still", Duration::from_secs(3), || {
-                        let mut capture = || -> Res<Option<_>> {
-                            let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
-                            let (png, vw) = page.template_viewport_png()?;
-                            let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
-                            if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
-                                return harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h]).map(Some);
-                            }
-                            Ok(None)
-                        };
-                        capture().transpose()
-                    });
-                    let strokes = still.map_err(|_| format!("trace: \"{reference}\" kept moving for 3 s"))??;
-                    if strokes.is_empty() {
-                        return Err(format!("trace: no template shows on \"{reference}\""));
-                    }
-                    strokes
-                };
-                // Measured after the screenshot, in case the capture moved the page.
-                let ([bx, by, _, _], _) = page.element_box("trace", &reference)?;
-                let (mut samples, mut sent, mut coalesced, mut max_move_ms) = (0, 0, 0, 0);
-                for (index, stroke) in strokes.iter().enumerate() {
-                    if index > 0 {
-                        waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
-                    }
-                    let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
-                    let drawn = if human {
-                        cdp::attached::human_stroke_samples(&on_page)?
-                    } else if source == "guide" {
-                        cdp::attached::stroke_samples(&on_page, false, 12)?
-                    } else {
-                        template_samples(&on_page)?
-                    };
-                    let moved = page.draw_samples(&drawn, if human { cdp::attached::FRAME_MS } else { 8.0 }, touch, human)?;
-                    samples += drawn.len();
-                    (sent, coalesced, max_move_ms) = (sent + moved.sent, coalesced + moved.moves - moved.sent, max_move_ms.max(moved.max_move_ms));
-                }
-                Ok(json!({ "strokes": strokes.len(), "samples": samples, "sent": sent, "coalesced": coalesced, "maxMoveMs": max_move_ms }))
-            }
+            "consoleLogs" => self.console_logs(args),
+            "recordStart" => self.record_start(args),
+            "recordStop" => self.record_stop(args),
+            "trace" => self.trace(args),
             _ => Err(format!("Unknown command: {method}")),
         }
+    }
+
+    fn inspect_hierarchy(&mut self, args: &Value) -> Res<Value> {
+        let paired = args["paired"] == true;
+        let interactive = !paired && args["interactive"] == true;
+        let b = self.find_app(args, true)?;
+        let (scope, elements) = if interactive {
+            ("interactive", b.page().interactive_controls()?)
+        } else {
+            let expression = if paired || args["markup"] == true {
+                crate::infrastructure::driver::visible_hierarchy_with_markup()
+            } else {
+                crate::infrastructure::driver::visible_hierarchy()
+            };
+            let elements = b.page().eval(&expression)?;
+            ("visible", serde_json::from_value(elements).map_err(|e| e.to_string())?)
+        };
+        if paired {
+            let accessibility = b.page().interactive_controls()?;
+            return Ok(json!({ "platform": "browser", "scope": "paired", "dom": elements, "accessibility": accessibility }));
+        }
+        if args["diff"] != true {
+            return Ok(json!({ "platform": "browser", "scope": scope, "elements": elements }));
+        }
+        let baseline = &mut b.hierarchy_baselines[usize::from(interactive)];
+        let answer = crate::domain::hierarchy::diff(scope, baseline.as_deref(), &elements);
+        *baseline = Some(elements);
+        Ok(answer)
+    }
+
+    fn tap_point(&mut self, args: &Value) -> Res<Value> {
+        let (mut x, mut y) = (args["x"].as_f64().ok_or("tap: x must be a number")?, args["y"].as_f64().ok_or("tap: y must be a number")?);
+        let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
+        let b = if args["tapTarget"].is_object() {
+            self.find_app(args, true)?
+        } else {
+            self.find(args)?
+        };
+        let touch = b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse;
+        let (ox, oy, scale) = screen_origin(b);
+        if args["tapTarget"].is_object() {
+            let selector = text(args, "selector").unwrap_or("selector");
+            let mut target = args["tapTarget"].clone();
+            if b.session.as_ref().is_some_and(|s| s.framed()) {
+                let screen = |x,y| [ox + x * scale, oy + y * scale];
+                let center = target["center"]["x"].as_f64().zip(target["center"]["y"].as_f64());
+                let fallback = center.map(|(x, y)| screen(x, y));
+                let check = format!("{SHELL_TAP_POINT}({}, {})", json!(screen(x, y)), json!(fallback));
+                let hit = b.page().eval_page(&check)?;
+                if let Some(blocker) = text(&hit, "blocker") {
+                    return Err(format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}"));
+                }
+                if let Some((cx, cy)) = center.filter(|_| hit["useCenter"] == true) {
+                    (x, y) = (cx, cy);
+                }
+            }
+            target["tapPoint"] = json!({ "x": x, "y": y });
+            let hit = b.page().eval(&crate::infrastructure::driver::finder(&target))?;
+            if let Some(blocker) = text(&hit, "blocker") {
+                let blocked = || format!("tap-on: {selector} cannot receive the tap at ({x:.0}, {y:.0}): {blocker:.120}");
+                let alternate = &hit["alternatePoint"];
+                let (ax, ay) = alternate["x"].as_f64().zip(alternate["y"].as_f64()).ok_or_else(blocked)?;
+                if b.session.as_ref().is_some_and(|s| s.framed()) {
+                    let point = [ox + ax * scale, oy + ay * scale];
+                    let check = format!("{SHELL_TAP_POINT}({}, null)", json!(point));
+                    if text(&b.page().eval_page(&check)?, "blocker").is_some() {
+                        return Err(blocked());
+                    }
+                }
+                (x, y) = (ax, ay);
+            }
+        }
+        let (px, py, hold) = b.page().tap_point(ox + x * scale, oy + y * scale, touch)?;
+        Ok(json!({ "tapped": format!("{x},{y}"), "x": px, "y": py, "screen": { "x": x, "y": y }, "holdMs": hold, "pointer": if touch { "touch" } else { "mouse" } }))
+    }
+
+    fn tap(&mut self, args: &Value) -> Res<Value> {
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
+        let force_mouse = args.get("mouse").and_then(Value::as_bool) == Some(true);
+        let b = self.find_app(args, outer)?;
+        if b.session.as_ref().is_some_and(|s| s.touch()) && !force_mouse {
+            let (x, y, hold) = b.page().tap_touch(&reference)?;
+            return Ok(json!({ "tapped": reference, "x": x, "y": y, "holdMs": hold, "pointer": "touch" }));
+        }
+        let (x, y) = b.page().tap(&reference)?;
+        Ok(json!({ "tapped": reference, "x": x, "y": y, "holdMs": 0, "pointer": "mouse" }))
+    }
+
+    fn type_text(&mut self, args: &Value) -> Res<Value> {
+        if args.get("atCaret").and_then(Value::as_bool) == Some(true) {
+            return self.type_at_caret(args);
+        }
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let typed = args.get("text").and_then(Value::as_str).ok_or("text is required")?.to_string();
+        let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(false);
+        let value_after = self.find_app(args, args.get("outer").and_then(Value::as_bool) == Some(true))?.page().type_text(&reference, &typed, submit)?;
+        Ok(json!({ "typed": reference, "perKey": false, "mode": "field", "valueAfter": value_after }))
+    }
+
+    fn type_at_caret(&mut self, args: &Value) -> Res<Value> {
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let typed = args.get("text").and_then(Value::as_str).ok_or("text is required")?.to_string();
+        let human = args.get("human").and_then(Value::as_bool) == Some(true);
+        // the run's speed (WF_TEST_SPEED): a thumb's pause at that many times a user's pace
+        let speed = args.get("speed").and_then(Value::as_f64).filter(|s| *s >= 1.0).unwrap_or(1.0);
+        let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
+        let b = self.find_app(args, outer)?;
+        let platform = b.session.as_ref().map_or_else(|| "ios".to_string(), |s| s.platform());
+        let page = b.page();
+        page.emulate_focus()?;
+        let focused = if reference == ":focus" {
+            page.focused_editable()?
+        } else {
+            page.ref_has_focus(&reference)?
+        };
+        if !focused {
+            return Err(format!("type --at-caret: focus is not in \"{reference}\" -- tap where the caret should go first"));
+        }
+        let mut starts: Vec<std::time::Instant> = Vec::new();
+        let mut previous = '\0';
+        for ch in typed.chars() {
+            if !starts.is_empty() {
+                let gap = if human { cdp::attached::human_key_gap_ms(previous) / speed } else { 35.0 };
+                waits::pace("a thumb's gap between keys", Duration::from_secs_f64(gap / 1000.0));
+            }
+            starts.push(std::time::Instant::now());
+            page.key_tint(ch);
+            page.type_char(ch, &platform)?;
+            previous = ch;
+        }
+        let mut gaps: Vec<f64> = starts.windows(2).map(|w| (w[1] - w[0]).as_secs_f64() * 1000.0).collect();
+        gaps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let median = match gaps.len() {
+            0 => 0.0,
+            n if n % 2 == 1 => gaps[n / 2],
+            n => (gaps[n / 2 - 1] + gaps[n / 2]) / 2.0,
+        };
+        Ok(json!({ "typed": reference, "perKey": false, "mode": "caret", "keys": starts.len(), "interKeyP50Ms": median.round() as i64 }))
+    }
+
+    fn press(&mut self, args: &Value) -> Res<Value> {
+        let key = text(args, "key").ok_or("key is required")?.to_string();
+        let repeat = args.get("repeat").and_then(Value::as_u64).unwrap_or(1);
+        let b = self.find_app(args, false)?;
+        if !matches!(key.as_str(), "Escape" | "Control+Meta+2" | "Meta+f" | "Meta+g" | "Meta+Shift+g" | "Meta+l") && !b.page().editable_has_focus()? {
+            return Err("press: nothing editable has focus -- tap a field first".into());
+        }
+        for _ in 0..repeat {
+            b.page().press_key(&key)?;
+        }
+        Ok(json!({ "key": key, "repeat": repeat }))
+    }
+
+    fn drag(&mut self, args: &Value) -> Res<Value> {
+        let steps = args.get("steps").and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(12) as u32;
+        let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(0);
+        if args.get("from").is_some() || args.get("to").is_some() {
+            let point = |key| args[key]["x"].as_f64().zip(args[key]["y"].as_f64());
+            let (Some(from), Some(to)) = (point("from"), point("to")) else { return Err("drag requires numeric from and to points".into()) };
+            let b = self.find_app(args, true)?;
+            let (ox, oy, scale) = screen_origin(b);
+            let page = |(x, y)| (ox + x * scale, oy + y * scale);
+            b.page().drag_points(page(from), page(to), steps, delay)?;
+            return Ok(json!({ "from": args["from"], "to": args["to"] }));
+        }
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let (dx, dy) = (args.get("dx").and_then(Value::as_f64), args.get("dy").and_then(Value::as_f64));
+        let (Some(dx), Some(dy)) = (dx, dy) else { return Err("dx and dy are required numbers".into()) };
+        self.find_app(args, false)?.page().drag(&reference, dx, dy, steps, delay)?;
+        Ok(json!({ "dragged": reference, "dx": args["dx"], "dy": args["dy"] }))
+    }
+
+    fn stroke(&mut self, args: &Value) -> Res<Value> {
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let human = args.get("human").and_then(Value::as_bool) == Some(true);
+        let transform = args.get("transform").filter(|t| t.is_object());
+        let mut points: Vec<(f64, f64)> = args
+            .get("points")
+            .and_then(Value::as_array)
+            .ok_or("points is required")?
+            .iter()
+            .map(|p| Ok((p["x"].as_f64().ok_or("path point is not finite")?, p["y"].as_f64().ok_or("path point is not finite")?)))
+            .collect::<Result<_, &str>>()?;
+        let count = points.len();
+        if let Some(t) = transform {
+            let offset = t.get("offset").filter(|o| o.is_object()).map(|o| (o["x"].as_f64().unwrap_or(0.0), o["y"].as_f64().unwrap_or(0.0)));
+            points = cdp::attached::transform_path(
+                points,
+                &cdp::attached::PathTransform {
+                    truncate: t.get("truncate").and_then(Value::as_f64),
+                    reverse: t.get("reverse").and_then(Value::as_bool) == Some(true),
+                    scale: t.get("scale").and_then(Value::as_f64),
+                    offset,
+                    wobble: t.get("wobble").and_then(Value::as_f64),
+                    wobble_seed: t.get("wobbleSeed").and_then(Value::as_u64).map(|s| s as u32),
+                },
+            )?;
+        }
+        let pixels = text(args, "units") == Some("px");
+        let curve = args.get("curve").and_then(Value::as_bool) == Some(true);
+        let per_segment = args.get("samplesPerSegment").and_then(Value::as_u64).unwrap_or(12) as u32;
+        let delay = args.get("stepDelayMs").and_then(Value::as_u64).unwrap_or(8);
+        let b = self.find_app(args, false)?;
+        let touch = b.session.as_ref().is_some_and(|s| s.touch()) && args.get("mouse").and_then(Value::as_bool) != Some(true);
+        let (samples, drawn) = b.page().stroke(&reference, &points, pixels, curve, per_segment, delay, human, touch)?;
+        Ok(json!({ "stroked": reference, "points": count, "samples": samples, "sent": drawn.sent, "coalesced": drawn.moves - drawn.sent, "maxMoveMs": drawn.max_move_ms, "ms": drawn.ms, "pointer": if touch { "touch" } else { "mouse" } }))
+    }
+
+    fn inject_camera(&mut self, args: &Value) -> Res<Value> {
+        let path = text(args, "path").ok_or("path is required")?.to_string();
+        if !std::path::Path::new(&path).exists() {
+            return Err(format!("camera-inject file not found: {path}"));
+        }
+        let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(|e| format!(".{}", e.to_ascii_lowercase())).unwrap_or_default();
+        let table = &[(".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".webp", "image/webp"), (".webm", "video/webm"), (".mp4", "video/mp4")];
+        let Some((_, mime)) = table.iter().find(|(e, _)| *e == ext) else {
+            let supported = table.iter().map(|(e, _)| *e).collect::<Vec<_>>().join(", ");
+            return Err(format!("camera-inject cannot show \"{}\" -- supported: {supported}", if ext.is_empty() { &path } else { &ext }));
+        };
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        let clip = json!({ "base64": cdp::BASE64.encode(&bytes), "mimeType": mime, "label": path });
+        let page = self.find(args)?.page();
+        let expression = format!("(async () => {{ const set = globalThis.__mcpFakeCameraSet; return typeof set === 'function' ? await set({clip}) : null; }})()");
+        let (mut frames, mut size) = (0, json!({ "width": 0, "height": 0 }));
+        for frame in page.frames()? {
+            // A frame mid-navigation is skipped: the others still get the source.
+            if let Ok(done) = page.eval_in_frame(&frame.id, &expression) {
+                if done.is_object() {
+                    frames += 1;
+                    size = done;
+                }
+            }
+        }
+        if frames == 0 {
+            return Err("camera-inject: no frame has the fake camera installed -- is a page loaded?".into());
+        }
+        Ok(json!({ "path": path, "width": size["width"], "height": size["height"], "frames": frames }))
+    }
+
+    fn tailnet_forward(&mut self, args: &Value) -> Res<Value> {
+        if args.get("middlewarePath").is_some() {
+            return Err("tailnet-forward --middleware runs a JavaScript module and is not supported by the Rust browser daemon".into());
+        }
+        let host = text(args, "host").ok_or("host is required")?.to_string();
+        let port = args.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("port is required")?;
+        let local = args.get("localPort").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok());
+        let (local_port, reused) = crate::infrastructure::tailnet_forward::ensure(&host, port, local)?;
+        Ok(json!({ "url": format!("http://127.0.0.1:{local_port}"), "localPort": local_port, "reused": reused }))
+    }
+
+    fn network_stub(&mut self, args: &Value) -> Res<Value> {
+        let pattern = text(args, "pattern").ok_or("pattern is required")?.replace("**", "*");
+        let method = text(args, "method").map(|m| m.to_ascii_uppercase()).filter(|m| m != "*" && m != "ANY");
+        let status = args.get("status").and_then(Value::as_i64).unwrap_or(200);
+        let mut headers: Vec<(String, String)> = args.get("headers").and_then(Value::as_object).map(|h| h.iter().map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.to_string(), str::to_string))).collect()).unwrap_or_default();
+        let body = match text(args, "bodyFile") {
+            Some(f) => std::fs::read(f).map_err(|e| format!("cannot read the stub body {f}: {e}"))?,
+            None => text(args, "body").unwrap_or_default().as_bytes().to_vec(),
+        };
+        if let Some(ct) = text(args, "contentType") {
+            headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
+            headers.push(("Content-Type".into(), ct.to_string()));
+        }
+        let delay_ms = args.get("delayMs").and_then(Value::as_u64).unwrap_or(0);
+        let bytes = body.len();
+        self.find(args)?.page().network_stub(cdp::attached::Stub { method: method.clone(), pattern: pattern.clone(), status, headers, body, delay_ms })?;
+        Ok(json!({ "pattern": pattern, "method": method, "status": status, "bytes": bytes, "delayMs": delay_ms }))
+    }
+
+    fn upload(&mut self, args: &Value) -> Res<Value> {
+        let paths: Vec<String> = args.get("paths").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
+        let (armed, delivered) = self.find_app(args, false)?.page().upload(&paths, clear)?;
+        Ok(json!({ "armed": armed, "delivered": delivered }))
+    }
+
+    fn swipe(&mut self, args: &Value) -> Res<Value> {
+        let (dx, dy) = (args.get("dx").and_then(Value::as_f64).unwrap_or(0.0), args.get("dy").and_then(Value::as_f64).unwrap_or(0.0));
+        let duration = args.get("durationMs").and_then(Value::as_u64);
+        // a short move flings, as a finger that lifts while moving does
+        let fling = args.get("fling").and_then(Value::as_bool).unwrap_or_else(|| duration.is_some_and(|d| d < 250));
+        let reference = text(args, "ref").map(str::to_string);
+        let from = args.get("from").and_then(|f| Some((f["x"].as_f64()?, f["y"].as_f64()?)));
+        let on_screen = args.get("screen").and_then(Value::as_bool) == Some(true);
+        let b = self.find_app(args, true)?;
+        let touch = b.session.as_ref().is_some_and(|s| s.touch());
+        let (ox, oy, scale) = if on_screen { screen_origin(b) } else { (0.0, 0.0, 1.0) };
+        let (dx, dy) = (dx * scale, dy * scale);
+        let swiped = match (&reference, from) {
+            (Some(r), _) => b.page().swipe(cdp::attached::SwipeStart::Ref(r), dx, dy, fling, touch, duration)?,
+            (None, Some((x, y))) if on_screen => b.page().swipe(cdp::attached::SwipeStart::At { page: (ox + x * scale, oy + y * scale), frame: (x, y) }, dx, dy, fling, touch, duration)?,
+            (None, Some((x, y))) => b.page().swipe(cdp::attached::SwipeStart::From(x, y), dx, dy, fling, touch, duration)?,
+            (None, None) => return Err("swipe: pass --ref or --from".into()),
+        };
+        Ok(json!({
+            "from": { "x": swiped.from.0, "y": swiped.from.1 },
+            "to": { "x": swiped.to.0, "y": swiped.to.1 },
+            "ms": swiped.ms,
+            "scrolled": { "dx": swiped.scrolled.0, "dy": swiped.scrolled.1 },
+            "pointer": if touch { "touch" } else { "mouse" },
+        }))
+    }
+
+    fn debug_set(&mut self, args: &Value) -> Res<Value> {
+        let file = text(args, "file").ok_or("debug-set needs --file <source path>")?.to_string();
+        let line = args.get("line").and_then(Value::as_u64).filter(|l| *l > 0).ok_or("debug-set needs --line <1-based line>")? as u32;
+        let condition = text(args, "condition").map(str::to_string);
+        let capture: Vec<String> = text(args, "capture").map(|c| c.split(',').map(|e| e.trim().to_string()).filter(|e| !e.is_empty()).collect()).unwrap_or_default();
+        let defer = args.get("defer").and_then(Value::as_bool) == Some(true);
+        let pause = args.get("pause").and_then(Value::as_bool) == Some(true);
+        self.debugger(args)?.set(&file, line, condition, capture, defer, pause)
+    }
+
+    fn wait_observe(&mut self, args: &Value) -> Res<Value> {
+        // The page script reports through a binding. Block here only while pumping the daemon's own tick, so focus
+        // events (the mock keyboard) keep flowing: a pending in-page promise would starve them.
+        let expression = text(args, "expression").ok_or("expression is required")?.to_string();
+        let ms = args.get("timeout").and_then(Value::as_u64).unwrap_or(10_000);
+        let outer = args.get("outer").and_then(Value::as_bool) == Some(true);
+        let stopping = Arc::clone(&self.stopping);
+        let b = self.find_app(args, outer)?;
+        let session = b.session.as_mut().ok_or("Shell not loaded, open first")?;
+        session.device.wait_done = None;
+        session.page.eval(&expression)?;
+        let reported = waits::wait_until("the page script reports", Duration::from_millis(ms + 1500), || {
+            if stopping.load(Ordering::SeqCst) {
+                return Some(Err("wait-observe: daemon stopped".to_string()));
+            }
+            session.tick();
+            session.device.wait_done.take().map(|payload| Ok(json!({ "result": payload })))
+        });
+        reported.unwrap_or_else(|_| Err("wait-observe: the page script never reported".into()))
+    }
+
+    fn opened_urls(&mut self, args: &Value) -> Res<Value> {
+        let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
+        let b = self.find(args)?;
+        let Some(session) = b.session.as_mut() else { return Ok(json!({ "urls": [] })) };
+        session.tick();
+        let urls = session.device.opened_urls.clone();
+        if clear {
+            session.device.opened_urls.clear();
+        }
+        Ok(json!({ "urls": urls }))
+    }
+
+    fn permission(&mut self, args: &Value) -> Res<Value> {
+        const KINDS: [&str; 6] = ["microphone", "camera", "clipboard-read", "clipboard-write", "geolocation", "notifications"];
+        let kind = text(args, "kind").filter(|k| KINDS.contains(k)).ok_or("kind must be one of microphone, camera, clipboard-read, clipboard-write, geolocation, notifications")?.to_string();
+        let state = text(args, "state").filter(|s| ["granted", "denied", "prompt"].contains(s)).ok_or("state must be one of granted, denied, prompt")?.to_string();
+        self.find(args)?.page().set_permission(&kind, &state)?;
+        Ok(json!({ "kind": kind, "state": state }))
+    }
+
+    fn clipboard(&mut self, args: &Value) -> Res<Value> {
+        let set = args.get("set").and_then(Value::as_str).map(str::to_string);
+        let page = self.find(args)?.page();
+        page.set_target(None);
+        // The clipboard API answers only a focused document.
+        page.bring_to_front()?;
+        if let Some(text) = &set {
+            let literal = serde_json::to_string(text).map_err(|e| e.to_string())?;
+            page.eval_page(&format!("navigator.clipboard.writeText({literal})"))?;
+        }
+        let read = page.eval_page("navigator.clipboard.readText()")?;
+        Ok(json!({ "text": read.as_str().unwrap_or("") }))
+    }
+
+    fn indicate_app_tap(&mut self, args: &Value) -> Res<Value> {
+        let b = self.find(args)?;
+        let (x, y) = (args["x"].as_f64().ok_or("indicateAppTap needs x")?, args["y"].as_f64().ok_or("indicateAppTap needs y")?);
+        match args.get("indicator") {
+            Some(Value::Bool(false)) => {}
+            other => {
+                b.page().set_indicator(other.and_then(Value::as_str).map(str::to_string), false);
+                b.page().indicate_app_tap(x, y);
+                b.page().set_indicator(None, false);
+            }
+        }
+        Ok(Value::Null)
+    }
+
+    fn indicate_key_press(&mut self, args: &Value) -> Res<Value> {
+        let b = self.find(args)?;
+        let ch = args["char"].as_str().and_then(|c| c.chars().next()).ok_or("indicateKeyPress needs char")?;
+        match args.get("indicator") {
+            Some(Value::Bool(false)) => {}
+            other => {
+                b.page().set_indicator(other.and_then(Value::as_str).map(str::to_string), false);
+                b.page().key_tint(ch);
+                b.page().set_indicator(None, false);
+            }
+        }
+        Ok(Value::Null)
+    }
+
+    fn console_logs(&mut self, args: &Value) -> Res<Value> {
+        const LEVELS: [&str; 4] = ["debug", "info", "warn", "error"];
+        let level = text(args, "level").unwrap_or("debug");
+        let floor = LEVELS.iter().position(|l| *l == level).ok_or("level must be one of debug, info, warn, error")?;
+        let clear = args.get("clear").and_then(Value::as_bool) == Some(true);
+        let b = self.find(args)?;
+        // a device frame's own page is not the app: its lines are left out
+        let framed = b.session.as_ref().is_some_and(|s| s.framed());
+        let page = b.page();
+        let main = page.main_frame().to_string();
+        let cursor = args.get("cursor").and_then(Value::as_u64);
+        let (buffered, next_cursor, dropped) = match cursor {
+            Some(cursor) => {
+                let (lines, next, dropped) = page.console_logs_since(cursor)?;
+                (lines, Some(next), dropped)
+            }
+            None => (page.console_logs(clear), None, 0),
+        };
+        let lines: Vec<String> = buffered.into_iter()
+            .filter(|l| !(framed && l.frame.as_deref() == Some(main.as_str())))
+            .filter(|l| LEVELS.iter().position(|x| *x == l.level).unwrap_or(0) >= floor)
+            .map(|l| l.text)
+            .collect();
+        match next_cursor {
+            Some(cursor) => Ok(json!({ "lines": lines, "cursor": cursor, "dropped": dropped })),
+            None => Ok(json!({ "count": lines.len(), "lines": lines, "cleared": clear })),
+        }
+    }
+
+    fn record_start(&mut self, args: &Value) -> Res<Value> {
+        let path = PathBuf::from(text(args, "path").ok_or("path is required")?);
+        let b = self.find(args)?;
+        if b.recording.is_some() {
+            return Err("recordStart: this session is already recording -- recordStop first".into());
+        }
+        let (vw, vh) = match &b.session {
+            Some(s) => s.viewport,
+            None => {
+                let v = b.page().eval_page("[innerWidth, innerHeight]")?;
+                (v[0].as_i64().unwrap_or(0), v[1].as_i64().unwrap_or(0))
+            }
+        };
+        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let recording = b.page().start_recording(path.clone(), vw, vh)?;
+        let log = PathBuf::from(harness_core::video_check::input_log_path_for(&path.to_string_lossy()));
+        recording.log_inputs_to(log.clone())?;
+        b.recording = Some(recording);
+        b.input_log = Some(log.clone());
+        b.summary.insert("video".into(), json!(true));
+        Ok(json!({ "path": path.to_string_lossy(), "inputLog": log.to_string_lossy() }))
+    }
+
+    fn record_stop(&mut self, args: &Value) -> Res<Value> {
+        let b = self.find(args)?;
+        let Some(recording) = b.recording.take() else { return Ok(json!({ "video": null })) };
+        let path = recording.path.clone();
+        let bytes = b.page().stop_recording(recording)?;
+        b.summary.insert("video".into(), json!(false));
+        Ok(json!({ "video": { "path": path.to_string_lossy(), "format": "mp4", "bytes": bytes }, "inputLog": b.input_log.as_ref().map(|l| l.to_string_lossy()) }))
+    }
+
+    fn trace(&mut self, args: &Value) -> Res<Value> {
+        let reference = text(args, "ref").ok_or("ref is required")?.to_string();
+        let source = text(args, "source").ok_or("source is required")?.to_string();
+        let human = args.get("human").and_then(Value::as_bool) == Some(true);
+        let b = self.find_app(args, args.get("outer").and_then(Value::as_bool) == Some(true))?;
+        let touch = b.session.as_ref().is_some_and(|s| s.touch());
+        let page = b.page();
+        let strokes: Vec<Vec<(f64, f64)>> = if source == "guide" {
+            let guide = page.guide_of(&reference)?;
+            let strokes = match guide {
+                Some(g) => harness_core::trace::svg_path_strokes(&g)?,
+                None => Vec::new(),
+            };
+            if strokes.is_empty() {
+                return Err(format!("trace: \"{reference}\" publishes no guide (data-active-guide is empty)"));
+            }
+            strokes
+        } else {
+            // Cropped from a whole-viewport capture, once the pad holds still (a route transition moves it) and
+            // shows its template (a glyph paints only once its font has loaded).
+            let blank = std::cell::Cell::new(false);
+            let shown = waits::wait_until("the trace pad holds still and shows its template", Duration::from_secs(3), || {
+                let mut capture = || -> Res<Option<_>> {
+                    let ([x, y, w, h], _) = page.element_box("trace", &reference)?;
+                    let (png, vw) = page.template_viewport_png()?;
+                    let ([x2, y2, w2, h2], _) = page.element_box("trace", &reference)?;
+                    if (x - x2).abs() < 0.5 && (y - y2).abs() < 0.5 && (w - w2).abs() < 0.5 && (h - h2).abs() < 0.5 {
+                        let strokes = harness_core::trace::template_strokes_in_viewport(&png, vw, [x, y, w, h])?;
+                        blank.set(strokes.is_empty());
+                        return Ok(Some(strokes).filter(|found| !found.is_empty()));
+                    }
+                    Ok(None)
+                };
+                capture().transpose()
+            });
+            let missed = |_| if blank.get() { format!("trace: no template showed on \"{reference}\" within 3 s") } else { format!("trace: \"{reference}\" kept moving for 3 s") };
+            shown.map_err(missed)??
+        };
+        // Measured after the screenshot, in case the capture moved the page.
+        let ([bx, by, _, _], _) = page.element_box("trace", &reference)?;
+        let (mut samples, mut sent, mut coalesced, mut max_move_ms) = (0, 0, 0, 0);
+        for (index, stroke) in strokes.iter().enumerate() {
+            if index > 0 {
+                waits::pace("the pen lifts between strokes", Duration::from_millis(PEN_LIFT_MS));
+            }
+            let on_page: Vec<(f64, f64)> = stroke.iter().map(|(x, y)| (bx + x, by + y)).collect();
+            let drawn = if human {
+                cdp::attached::human_stroke_samples(&on_page)?
+            } else if source == "guide" {
+                cdp::attached::stroke_samples(&on_page, false, 12)?
+            } else {
+                template_samples(&on_page)?
+            };
+            let moved = page.draw_samples(&drawn, if human { cdp::attached::FRAME_MS } else { 8.0 }, touch, human)?;
+            samples += drawn.len();
+            (sent, coalesced, max_move_ms) = (sent + moved.sent, coalesced + moved.moves - moved.sent, max_move_ms.max(moved.max_move_ms));
+        }
+        Ok(json!({ "strokes": strokes.len(), "samples": samples, "sent": sent, "coalesced": coalesced, "maxMoveMs": max_move_ms }))
     }
 }
 

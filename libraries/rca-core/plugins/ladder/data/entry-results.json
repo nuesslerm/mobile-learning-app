@@ -1,0 +1,351 @@
+{
+  "anthropic/claude-haiku-5-5": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30",
+      "judge:vision": "broken-screens: screen-3: ok, not overlap"
+    }
+  },
+  "anthropic/claude-sonnet-5-5": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key"
+    }
+  },
+  "kimi-code-plan-global/k3.1-pro": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "runbook": "release-check: the record is [\"\"] ran"
+    }
+  },
+  "kimi-code-plan-global/k3.2-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {}
+  },
+  "kimi-code-plan-global/kimi-for-coding": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:visual",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts",
+      "implementer:unit": "page-window: pageWindow(5,10,4) is [3,4,5,6], not [4,5,6,7]",
+      "judge:text": "comments: average: true, not false threeTries: true, not false"
+    }
+  },
+  "minimax/DeepSeek-Flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual"
+    ],
+    "failed": {}
+  },
+  "minimax/MiniMax-M3": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:flow",
+      "implementer:unit"
+    ],
+    "failed": {}
+  },
+  "minimax/MiniMax-M3.1-Flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts",
+      "implementer:unit": "parse-duration: parseDuration('1 h 2') throws no RangeError that names it"
+    }
+  },
+  "minimax/MiniMax-M4": {
+    "testedAt": "2027-01-01",
+    "passed": [],
+    "failed": {
+      "implementer:contract": "key-value-store: node:internal/modules/esm/resolve:274 throw new ERR_MODULE_NOT_FOUND( ^ Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/private/var/folders/lk/w33l0r9926gbm_lkl5s5202h0000gn/T/.tmpLFzACD/store.cont",
+      "implementer:flow": "retry-worker: worker.flow.test.mts does not pass on the working code: worker.flow.test.mts holds no test",
+      "implementer:integration": "import-csv: a good file exits 1: node:internal/modules/cjs/loader:1386 throw err; ^ Error: Cannot find module '/private/var/folders/lk/w33l0r9926gbm_lkl5s5202h0000gn/T/.tmpdjmhUl/import.mts' at Function._resolveF",
+      "implementer:unit": "page-window: pageWindow(5,10,4) is [3,4,5,6], not [4,5,6,7]"
+    }
+  },
+  "openai/gpt-5.6-luna": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:40 Duration: 29 minutes",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts todo.e2e.test.mts passes although the code is broken: remove-takes-the-first-task.mts",
+      "implementer:flow": "checkout: checkout.flow.test.mts passes although the code is broken: discount-starts-above-the-limit.mts",
+      "judge:text": "comments: threeTries: true, not false",
+      "judge:vision": "broken-screens: screen-3: ok, not overlap"
+    }
+  },
+  "openai/gpt-6-luna": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts todo.e2e.test.mts passes although the code is broken: remove-takes-the-first-task.mts",
+      "implementer:flow": "checkout: checkout.flow.test.mts passes although the code is broken: discount-starts-above-the-limit.mts",
+      "judge:text": "comments: tidy: false, not true daysBetween: false, not true queryValue: false, not true",
+      "judge:vision": "broken-screens: screen-3: ok, not overlap"
+    }
+  },
+  "openai/gpt-6.1-terra": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: Unknown; requests all worked during 22:30–22:40. Duration: Unknown.",
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key"
+    }
+  },
+  "openai/gpt-6.2-sol": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "judge:text": "comments: daysBetween: false, not true"
+    }
+  },
+  "opencode-go/deepseek-v4.1-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30"
+    }
+  },
+  "opencode-go/glm-5.3-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30",
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts",
+      "judge:text": "comments: threeTries: true, not false",
+      "judge:vision": "broken-screens: screen-3: ok, not overlap screen-4: overlap, not cut"
+    }
+  },
+  "opencode-go/gpt-6-luna": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:visual",
+      "judge:text",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts",
+      "implementer:unit": "page-window: pageWindow(5,10,4) is [3,4,5,6], not [4,5,6,7]",
+      "judge:vision": "broken-screens: screen-3: cut, not overlap screen-4: overlap, not cut"
+    }
+  },
+  "opencode-go/hy4-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30"
+    }
+  },
+  "opencode-go/mimo-v2.6-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:unit": "page-window: pageWindow(5,10,4) is [3,4,5,6], not [4,5,6,7]",
+      "implementer:visual": "card-layout: .card border-radius is 8px, not 28px",
+      "judge:text": "comments: threeTries: true, not false",
+      "judge:vision": "two-pictures: pair-3: colour, not same"
+    }
+  },
+  "opencode-go/minimax-m3.1-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: End: 22:30",
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: numbers-are-given-again.mts"
+    }
+  },
+  "opencode-go/muse-ember-1.1": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:contract",
+      "implementer:e2e",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:text",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {}
+  },
+  "opencode-go/qwen3.8-flash": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "document": "incident: the labels are Start: End: Duration: Cause: Effect:",
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "todo-program: todo.e2e.test.mts passes although the code is broken: remove-takes-the-first-task.mts",
+      "judge:text": "comments: threeTries: true, not false"
+    }
+  },
+  "opencode-go/subq-savant-1.5": {
+    "testedAt": "2027-01-01",
+    "passed": [
+      "document",
+      "implementer:flow",
+      "implementer:integration",
+      "implementer:unit",
+      "implementer:visual",
+      "judge:vision",
+      "runbook"
+    ],
+    "failed": {
+      "implementer:contract": "key-value-store: the contract accepts a broken store: list matches anywhere in the key",
+      "implementer:e2e": "sign-in-steps: step 1 fails: no such step: {\"expect\":\"welcome-title\"} signs in as someone else never checks the title of the loaded conversation",
+      "judge:text": "comments: threeTries: true, not false"
+    }
+  }
+}

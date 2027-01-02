@@ -126,6 +126,7 @@ dependencies = [
  "serde_json",
  "tracing",
  "tungstenite",
+ "waits",
 ]
 
 [[package]]
@@ -180,6 +181,16 @@ name = "chunked_transfer"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
+
+[[package]]
+name = "ci-host"
+version = "0.1.0"
+dependencies = [
+ "cli-http",
+ "serde_json",
+ "waits",
+ "wf-kit",
+]
 
 [[package]]
 name = "cipher"
@@ -989,6 +1000,7 @@ name = "secrets"
 version = "0.1.0"
 dependencies = [
  "chacha20poly1305",
+ "ci-host",
  "cli-http",
  "getrandom 0.4.3",
  "hex",
@@ -996,6 +1008,8 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "toolchain",
+ "waits",
  "wf-kit",
  "yaml-rust2",
 ]
@@ -1301,6 +1315,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "toolchain"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "waits",
+ "yaml-rust2",
+]
+
+[[package]]
 name = "tracing"
 version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1487,6 +1510,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "waits"
+version = "0.3.3"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "038ede9c4ba09e8272d576bc6e52061035a6aae974c6dee0b1c1f5818065cb5a"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1578,6 +1610,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
+ "waits",
 ]
 
 [[package]]
@@ -1589,12 +1622,14 @@ dependencies = [
  "cli-http",
  "form_urlencoded",
  "getrandom 0.4.3",
+ "nix",
  "regex",
  "secrets",
  "serde_json",
  "telemetry",
  "tiny_http",
  "uuid",
+ "waits",
  "wf-kit",
  "wf-tailnet",
 ]

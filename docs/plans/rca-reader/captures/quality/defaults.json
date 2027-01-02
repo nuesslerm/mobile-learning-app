@@ -1,0 +1,586 @@
+[
+  {
+    "trial": "hydrationlive",
+    "client": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      10903,
+      18885
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'module'"
+    ],
+    "digest": [
+      "3acf2d9f75bac1d02aa402000e6edb75ebeff9244d4cb997ef5922f82ca6b648",
+      "371c48c09ec92e57b397bd1b19a5b3aa95e5d9e228bd9e12fab090dae5e20de2"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "run": "run-6691ab46ea005fa9"
+  },
+  {
+    "trial": "hydrationlive",
+    "client": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      13447,
+      14256
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "47abb99c67b6d6c0c57e99ff20446b99869cd4b223959a2b16f43ad6911b58d2",
+      "6c163cf9cb79fcc7c480dc359117ebe8b4cf6687a8e636a71a482bc1bd5590a5"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "run": "run-307e64c633896722"
+  },
+  {
+    "trial": "hydrationlive",
+    "client": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      12833,
+      11182
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'module'"
+    ],
+    "digest": [
+      "47f9005d6f28ba7fa8e1c9232cfa2ddf082727ac74827735f76ab1b65145cdcf",
+      "3346f1d54daac9d11382a8a1dbfc0f3db484ffb60bb2979054a38499a1a5b7ea"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "run": "run-b5b644f2e831f747"
+  },
+  {
+    "trial": "hydrationlive",
+    "client": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      17591,
+      11687
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'classic'"
+    ],
+    "digest": [
+      "f4c965be59c3e665ca1af1eb1cc43a2e2e8fc7e6ff417595555c045f54a124a5",
+      "86e060b8d9657d0b50d3e9ef43ec4c71e028d8683905467b12f2255333fae925"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "run": "run-d6a1edbff03bc100"
+  },
+  {
+    "trial": "evidence",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      10430,
+      12767
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "bd18940cbf560ec9ff2ee9c92a31ff483061281598575f7bdcf96097b083646c",
+      "bd6ea98af9b8f46ce48621aab284d11eac6613b0d22fa353ca3fcb8360745f21"
+    ],
+    "checks": null,
+    "executionExit": 1
+  },
+  {
+    "trial": "evidence",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      19310,
+      20920
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "ed54fad9c000331bae0aa1ef37bee2a306f9091d5c4e6e0bfc18d6ca8a492778",
+      "6ef6976cf1ea81c20d7f050bebfbbe6e9418eca22460caade1b3173b8bf672f1"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "evidencecheck",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      12663,
+      14341
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "54bd1c9106bf5d44b59b39f322e3186185e43cc3fbc5e57e7ecaca3eef709e65",
+      "d0634c11c37d2c56abc0de8acf4b57584dfa892a0bdb08f60f3fec1b77edbe35"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "evidencecheck",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      21079,
+      15709
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "13011a69923232eb0642a16c986f77242e5217ef917fd22639e558d4c1ad2fad",
+      "1eac6bf0d461210292045e4365ade478b0cc320a2b7a1229f2db5a9d51f03224"
+    ],
+    "checks": {
+      "classic": false,
+      "unnamed": false,
+      "same-origin": false,
+      "explicit-module": false,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": false,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "typenames",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      10440,
+      15728
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'module'"
+    ],
+    "digest": [
+      "17bb7dbd5ccb1cc297c5fb96183e42967fe4c0f2082b0d926c4f7795c67066bd",
+      "c3500abeccbed37227f67b15bc70a7aad1553634773c677cd79f41510651b3d6"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": false,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "typenames",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      17146,
+      14222
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "7be886196346294dda5e3953518cfe856a096a7e90d38cc8848ad3c043281ac2",
+      "9788b1646e9663e00dd7ba748c6323b1b899e477cefc2f50ed25ca01ac21015f"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "typenamescheck",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      13810,
+      13306
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'module'"
+    ],
+    "digest": [
+      "226211bd1f953f76795b3b415550612494a8e680ef6078ef770c9a249497e25f",
+      "d1aac33039e47fef3c6e0e16265bca267cbf906b59390055e933cc9267d88c3d"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "typenamescheck",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      15122,
+      14417
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "ccd6f84b456c2bab552dd87574700eecf25b963e86b9bdaa0930f5646edf8858",
+      "8ba055e43ad6543ac57e35b36f43cb4dbbeb8c7a80c25214aea75658b56ac92f"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "stagedesign",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      11836,
+      11728
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'classic'"
+    ],
+    "digest": [
+      "eb0801ccebf9b3bc6d830ec990038639465889ad2d330a8630c337a6cbbe9015",
+      "c1aeef5cd64d2d49c5e3f12a8d23eb35248286edc977590302e4b8cd6ed09227"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "stagedesign",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      13753,
+      13910
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "27a8dc02c2f8c0f6b40317fa86c6a9e55bb255b37f1640eb320e0dc76fee8b59",
+      "592d235fcf2f9c006b4a0b8e06b245fc75a926ef135610bf878a9b713c4311d1"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "stagedesigncheck",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      11317,
+      16367
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [
+      "'module'"
+    ],
+    "digest": [
+      "9abce4d79e4542755197d63c859e8772deb7bf98b2e6e951e5937ac3135643be",
+      "dd355c2c8d9078c388f0db07ba1e0e322c9ad352d6fed75a4c36b40ed890f598"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  },
+  {
+    "trial": "stagedesigncheck",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      14335,
+      16800
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "03623af65321f408152c8219ddc832ec0a17aabc43ceda7b4200fa8d56cf98f4",
+      "604cbaa21152de2fc6b57ab00e37e2727c3689cf9ca1aa4e489682373f10142c"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0
+  }
+]

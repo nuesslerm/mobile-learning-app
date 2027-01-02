@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Recorded comparison controls</title>
+<style>
+  body { margin: 0; background: #101923; color: white; font: 16px system-ui }
+  output { display: block; padding: 10px 24px }
+  iframe { width: 100%; height: calc(100vh - 48px); border: none }
+</style>
+<output>Loading Shared workers</output>
+<iframe title="Comparison"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe');
+const state=document.querySelector('output');
+const pin='7d5739dadd98d3232f24bd2747991c90ec82d3d64d611dc9f30a7da2a98d4858';
+const doc=selector=>frame.contentDocument.querySelector(selector);
+const loaded=()=>new Promise(resolve=>frame.addEventListener('load',()=>{
+  const ready=()=>doc('#side-B .pair-trace');
+  if(ready())return resolve();
+  const observer=new MutationObserver(()=>{
+    if(ready()){observer.disconnect();resolve()}
+  });
+  observer.observe(frame.contentDocument,{subtree:true,childList:true});
+},{once:true}));
+async function choose(field,label) {
+  const select=doc('#pair-'+field);
+  const option=[...select.options].find(o=>o.text===label);
+  if(!option) throw Error('Missing option '+label);
+  const changed=loaded();
+  option.selected=true;
+  select.dispatchEvent(new Event('change'));
+  await changed;
+  if (new URL(frame.contentWindow.location.href).searchParams.get('call')!==pin) throw Error('Pin lost');
+}
+async function check(){
+  // Given both actual recordings, when seeking past the shorter one, then it holds its own last frame.
+  const started=loaded();
+  frame.src='rca.html?call='+pin+'&reader=original&beside=nearest';
+  await started;
+  const clips=[...frame.contentDocument.querySelectorAll('.pair-media video')];
+  if(clips.length!==2)throw Error('Missing media');
+  await Promise.all(clips.map(c=>c.readyState?null:new Promise(done=>c.addEventListener('loadedmetadata',done,{once:true}))));
+  const scrub=doc('#pair-clip');
+  scrub.value=scrub.max;
+  scrub.dispatchEvent(new Event('input'));
+  await Promise.all(clips.map(c=>!c.seeking?null:new Promise(done=>c.addEventListener('seeked',done,{once:true}))));
+  if(clips.some(c=>Math.abs(c.currentTime-c.duration)>0.002))throw Error('Clip alignment');
+  // Given a pinned submission, when changing successive dropdowns, then retain it and never promote a preview.
+  await choose('layout','Unscored preview');
+  if(!doc('#side-B .pair-results').textContent.startsWith('ExplanationNot reviewed'))throw Error('Preview inherited a result');
+  await choose('model','Sol 6.2');
+  await choose('study','exploration');
+  if(doc('#side-B video') || !doc('#side-B .pair-media').textContent.includes('No recording'))throw Error('Wrong media');
+  await choose('reasoning','medium');
+  if(!doc('#side-B .pair-head').textContent.includes('Sonnet 5.5 · medium'))throw Error('Missing linked model');
+  state.id='checked';
+  state.textContent='Pin retained · both end frames, ungraded preview, model, study, reasoning and missing recording checked';
+}
+check().catch(error=>{state.textContent=error.message});
+</script>

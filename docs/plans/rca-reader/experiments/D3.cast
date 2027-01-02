@@ -1,0 +1,4 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798839967, "title": "Reader experiments D3"}
+[8e-05, "o", "$ clis/target/debug/wf rca experiment decision-check \"$t/private\"\r\n"]
+[1.18108, "o", "{\"live\":0,\"ok\":true,\"restored\":{\"model\":\"recorded\",\"prompt\":\"combined-v1\"},\"scenarios\":{\"lost\":[\"failed regression gate\",\"plateau\"],\"partial\":[\"insufficient matches\",\"budget\"],\"ranking\":[\"ineligible observation\",\"plateau\"],\"shorter\":[\"promote\",\"objectives\"],\"tie\":[\"no meaningful gain\",null],\"tie-again\":[\"no meaningful gain\",\"plateau\"],\"unknown\":[\"missing required score\",\"plateau\"]}}\r\n"]
+[1.18942, "o", "exit 0\r\n"]

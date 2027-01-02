@@ -264,8 +264,8 @@ fn a_recording_or_a_cassette_holding_a_declared_keys_value_is_held_back_naming_t
 #[test]
 fn a_set_may_declare_a_key_only_on_its_reference_by_an_upper_snake_name_and_never_a_vault_or_github_variable() {
     let cases = [
-        ("[reference]\nenv_from_vault = { OPENCODE_API_KEY = \"BWS_ACCESS_TOKEN\" }\ncommand = [\"true\"]\n", "never a BWS_* or GITHUB_*"),
-        ("[reference]\nenv_from_vault = { GITHUB_TOKEN = \"OPENCODE_GO_API_KEY\" }\ncommand = [\"true\"]\n", "never a BWS_* or GITHUB_*"),
+        ("[reference]\nenv_from_vault = { OPENCODE_API_KEY = \"BWS_ACCESS_TOKEN\" }\ncommand = [\"true\"]\n", "never one that opens the vault or that the CI host sets"),
+        ("[reference]\nenv_from_vault = { GITHUB_TOKEN = \"OPENCODE_GO_API_KEY\" }\ncommand = [\"true\"]\n", "never one that opens the vault or that the CI host sets"),
         ("[reference]\nenv_from_vault = { lower_case = \"OPENCODE_GO_API_KEY\" }\ncommand = [\"true\"]\n", "UPPER_SNAKE"),
         ("[reference]\nenv_from_vault = [\"OPENCODE_GO_API_KEY\"]\ncommand = [\"true\"]\n", "invalid type"),
         ("[reference]\ncommand = [\"true\"]\n[candidate.main]\nenv_from_vault = { OPENCODE_API_KEY = \"OPENCODE_GO_API_KEY\" }\ncommand = [\"true\"]\n", "only [reference] may declare a vault key"),

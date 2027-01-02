@@ -1,0 +1,147 @@
+Usage: wf rca experiment plan [file.json]
+
+Resolve a Reader experiment with the versioned prompt registry in
+backend/remote-chat-agent/service-core/experiments. Defaults to screen.json.
+Print one JSON manifest including stage settings and estimated work.
+Planning never opens a provider session.
+
+  register [private-input-directory]
+
+Resolve the fixed Reader comparison before any generation. Optionally
+verify all 12 private hybrid captures and the two sealed commitments.
+The returned digest pins the window, renderer, checks and stage prompts.
+
+  trial <inputs> <study> A|B|C|A2|B2|C2|A3|B3|D <case> <step> plan|live
+
+Preview or dispatch one registered submission. Live runs
+charge each stage separately. Use the same private study throughout.
+Each submission writes incremental Reader edits to <id>.stream and a
+completed trial under trials/. Repeating a finished submission returns
+its ID without new work.
+
+The 2 suffix adds a teaching instruction. Changed prompts and tuning
+families charge the tuning pool. Verification families remain sealed.
+
+  score <study> <trial-id>
+  grade <study> <frames> codex|claude <trial-id> <trial-id> [trial-id]
+
+Score the exact submitted program in the macOS sandbox. Design
+requirements remain unknown until reviewed. Grade matched compact
+and expanded screenshots under frames/<trial-id> in one blind call.
+
+  graph-check <private-input-directory> <new-study>
+
+Run recorded provider controls for both stage orders, a queued follow-up,
+dependencies, failure, conditional skip and reuse. Export the resulting
+study with dashboard. Keep it separate from live measurements.
+
+  smoke <hybrid.json> <answer.txt> <private-directory>
+  timing <hybrid.json> <answer.txt> <private-directory>
+
+Replay recorded Reader material through the local RCA debug host. Smoke
+exercises all five graphs. Timing checks a virtual 90-second answer,
+stall and cancellation. Both use recorded responses only.
+
+  budget-check <private-directory>
+  reuse <hybrid.json> <answer.txt> <private-directory>
+
+Test SQLite admission and restart with a simulated subscription. Reuse
+changes only the explanation guidance in a recorded three-stage trial.
+Each creates an isolated fixture directory. Neither starts a provider.
+
+  history
+
+Score archived Reader evidence. A null result is unmeasured. No model
+calls, untrusted code execution or access to private captures are needed.
+
+  dashboard <published-reader-catalog> [study [--include-answers]]
+
+Create experiments.json for trends.html#experiments. Resolves Reader
+invocations by ID. Keep private request files on loopback only.
+For a private catalog, --include-answers adds generated explanations,
+Python, review feedback and the matching prompt revision instructions.
+It excludes capture sources and raw request bodies.
+
+  decision-check <private-directory>
+  rollback <study-directory>
+
+Exercise automatic promotion and retention in an isolated study with
+zero inference. Rollback restores the prior selection in a study.
+
+  prepare <study> <inputs>
+  screen <study> pilot|all|finalists
+  results <study>
+  replay <study> <receipt> <new-home>
+  review <study> <workers-revision-receipt> <frames>
+
+Prepare pins hybrid captures, CLI support, stage settings and estimates.
+Screen and review use live calls in one exploration ledger. Pilot admits
+the first pair, all resumes the screen and finalists adds revisions and
+independent repetitions. Results runs local macOS sandbox checks.
+Replay writes an isolated RCA home. For review put answer.png and
+review-answer-fullscreen.png under <frames>/<receipt>/ for both steps.
+Keep the study private. Never serve that directory.
+
+  optimize <study> plan|run|judge <frames>|decide
+
+Plan previews the registered comparison. Run schedules matched fresh
+generations. Judge uses paired rendered screenshots. Decide applies
+the declared checks once and stores the outcome. Run and judge share
+one routine allowance. Use results to inspect it without fresh calls.
+
+  regression [answers.json]
+
+Replay the versioned Python holdout under the local macOS sandbox.
+With no arguments, verify references and mutation controls. An optional
+JSON object maps every held-out ID to Python source. Check passed for
+the verdict. No access to providers or the study directory is needed.
+
+  teach <study> plan|run|judge <frames>
+
+Compare two Sonnet prompts and Sol standard versus Fast on the same
+two hybrid inputs. Run admits at most eight generations. Judge takes
+four paired reviews of the compact and expanded screenshots, using
+the same receipt directories as review. Both share the teaching cap
+of 12 in the existing study. Plan and results require no inference.
+
+  refine <study> plan|run|judge <frames>
+  diagram <study> plan|run|judge <frames>|rerender <frames>
+
+Reproduce the Water explanation failure and compare prompt versions.
+Refine pairs the original with a pictogram on Sonnet and Sol Fast
+(four answers and two reviews). Diagram pairs the original with a
+Reader-drawn basin on Sol Fast (two answers and one review). Each
+uses fresh matched inputs and the same independent visual rubric.
+Rerender admits one separate visual review of the same two answers
+after a Reader change. Original prompt scores remain unchanged.
+
+  investigate <study> [design] plan|run|judge <frames>
+
+Test the current Reader instructions on the retained teaching inputs.
+The first run pins the new prompt hashes separately. Seven generations
+and five paired reviews cover Water, Oranges and both Workers steps.
+Include the matched teaching controls in the frame directory. Control
+scores stay with the original study. Plan makes no model calls.
+For a design-only change use design before the action. Its separate
+pin covers just the two Workers sequences and two paired reviews.
+Use investigate <study> design rerender <frames> for two separate
+layout reviews on those same answers. Keep the original frames.
+
+  validate <study> <trial-id> <trial-id> [up to four more IDs]
+
+Use one admitted consistency review of stored submissions. The output
+also reports the deterministic triggers for the conditional policy.
+Use trial A3 or B3 for the final teaching treatment, A or B for the
+matched control. Trial D supplies the solution to the explanation and
+reuses identical inputs. Reused stages cannot establish fresh latency.
+
+Verification trials accept only the frozen assignment for the registered
+family. The study keeps the original private checks under sealed and
+verifies the commitment again before scoring. A timeout without answer
+text requires the actual failure and retry screens for review.
+
+  confirm <paired-results.json>
+
+Check a frozen confirmation window against the registered latency and
+quality rules without dispatching models. This decision report never
+changes the running service. Missing matched times block promotion.

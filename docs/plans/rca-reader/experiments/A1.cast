@@ -1,0 +1,8 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798835676, "title": "Reader experiments A1"}
+[5e-05, "o", "$ python3 -u \"$t/verify.py\"\r\n"]
+[0.30986, "o", "Trace 6b850115dd0fdc0e9f03dacbfebaca7d reader.generate > llm.chat > reader.model_attempt\r\n"]
+[0.30995, "o", "Matched span 32d26f2a64826971 role route first text 1822 ms\r\n"]
+[0.30997, "o", "Private request resolved. Replay run-031230fb93f54551 from ae6553b59\r\n"]
+[0.31, "o", "Report and waterfall matched at 902 to 2908 ms\r\n"]
+[0.44464, "o", "Video decoded. No inference.\r\n"]
+[0.6002, "o", "exit 0\r\n"]

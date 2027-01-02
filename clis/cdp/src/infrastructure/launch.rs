@@ -4,6 +4,12 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+/// A stock container image that holds a Chromium, a virtual screen and Node, run as it is where a browser must not
+/// be on the machine's own screen.
+pub const CONTAINER_IMAGE: &str = "mcr.microsoft.com/playwright:v1.62.1-noble";
+/// Where that image keeps its browsers, laid out as `find_chromium` reads them.
+pub const CONTAINER_BROWSERS: &str = "/ms-playwright";
+
 pub struct Launched {
     pub child: Child,
     /// `http://127.0.0.1:<port>`, what `Attached::attach` takes.
@@ -69,7 +75,7 @@ pub fn launch(exe: &Path, args: &[String], env: &[(String, String)], headless: b
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", exe.display()))?;
+    let mut child = waits::spawn(&mut cmd).map_err(|e| format!("cannot start {}: {e}", exe.display()))?;
     let stderr = child.stderr.take().ok_or("no stderr from the browser")?;
     let mut lines = BufReader::new(stderr).lines();
     let endpoint = loop {

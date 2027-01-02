@@ -1,5 +1,9 @@
 # @cli/vnc-auth-capture
 
+**A web page needs a person to sign in, and its browser runs on this machine?** Use `wf secret login show`
+(`wf secret login show --help`): the same viewer and token gate, served from that one process. It needs no image and no
+deployed listener. The rest of this file is about the image, for logins whose browser runs elsewhere.
+
 One universal mechanism to perform an interactive browser login for an arbitrary
 coding CLI (claude, codex, opencode, gemini, gcloud) or site login (leetcode), capture
 the resulting credential, and, when the agent is headless on a VM, hand the interactive
@@ -20,11 +24,9 @@ capture|done|launch-url` (the control channel) and `wf secret login listener` (t
 The image does not carry `wf`. Its listener is `vnc-auth-listener` (`listener/`): a crate
 that depends on `clis/wf-login` and `clis/wf-kit` by path and so builds the crates of their cargo closure
 (`clis/secrets` for the vault, `clis/wf-tailnet` for the tailnet, `clis/cdp`, `clis/http`, `libraries/rca-core` and the
-shared `libraries/logging/rust`), with its own lockfile, in the Dockerfile's `listener` stage. A change to the rest of wf neither
-rebuilds nor redeploys this image: the vnc-auth-session leg in `clis/pipeline/src/infrastructure/legs.rs` triggers on this package
-and on exactly the directories that stage copies, and the flow test
-`ship::the_ship_plan_deploys_what_changed_since_each_service_s_running_commit` keeps the Dockerfile, that leg and
-the listener's cargo closure equal. Run the listener flow tests against this build with
+shared `libraries/logging/rust`), with its own lockfile, in the Dockerfile's `listener` stage. A change to the rest of wf does not
+rebuild this image: that stage copies exactly the directories of the listener's cargo closure, which the flow test
+`ship::every_image_that_copies_part_of_clis_copies_exactly_the_cargo_closure_of_what_it_builds` compares. Run the listener flow tests against this build with
 `VNC_AUTH_LISTENER_BIN=<path to vnc-auth-listener> cargo test -p wf-login --test flow auth::the_listener`.
 
 ## Layout (`clis/wf-login/src/infrastructure/vnc/`)
@@ -33,7 +35,9 @@ the listener's cargo closure equal. Run the listener flow tests against this bui
 |---|---|
 | `descriptor.rs` | The login descriptor schema a built-in and a spec both satisfy, the built-in tools, `${ENV}` interpolation, capture / deliver / verify |
 | `engine.rs` | Sessions, the per-tool idempotency rule, the reusable TTL link tokens |
-| `desktop.rs` | The browser: Chromium over CDP (`cdp::attached`), the login command run in the background, frames and input for the viewer |
+| `screen.rs` | The `Screen` port (a picture of the page, a tap or key back) and the feed all viewers of one screen share |
+| `show.rs` | `wf secret login show` and `wf_login::show`: a browser on this machine, or any `Screen`, behind the viewer for one sign-in |
+| `desktop.rs` | The login browser, a `Screen`: Chromium over CDP (`cdp::attached`), the login command run in the background, frames and input for the viewer |
 | `view.rs` | The token gate behind `tailscale serve` and the viewer: `GET /` (page), `GET /frame` (JPEG), `POST /input` |
 | `js/viewer.html` | The viewer page: canvas, tap and scroll mapping, a keyboard button for phones |
 | `relay.rs` | A captured credential FILE back to agent-shell through vm-ops-api |
@@ -63,7 +67,8 @@ when deploying the auth-session container:
       handed off mid-flow); an expired or unknown token is rejected. The
       token store is in-memory, so a listener restart invalidates every
       outstanding link regardless of TTL. The token is a **bearer secret** —
-      never logged, never printed to chat/PR/commit.
+      never logged, never put in an issue, a PR or a commit; it goes to the person it
+      is for, and to nobody else.
 - [ ] **Credential files `0600`** + dedicated ownership on the shared volume.
 - [ ] **CDP stays on loopback.** The desktop's Chromium exposes
       `--remote-debugging-port` so the listener can drive the window a human is

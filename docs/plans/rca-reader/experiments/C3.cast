@@ -1,0 +1,5 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798838747, "title": "Reader experiments C3"}
+[6e-05, "o", "$ sh \"$t/test-C3\"\r\n"]
+[2.56105, "o", "{\"cancelled\":\"cancelled\",\"checkpoints\":[[10,\"pending\",201],[20,\"pending\",201],[30,\"pending\",201],[45,\"pending\",201],[60,\"pending\",201],[90,\"final\",3001]],\"finalScore\":\"pass\",\"lateCorrection\":\"only at 60s\",\"live\":0,\"ok\":true,\"stalledAt45\":true}\r\n"]
+[10.31774, "o", "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.00s\r\n"]
+[10.31817, "o", "exit 0\r\n"]

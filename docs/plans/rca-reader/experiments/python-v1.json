@@ -1,0 +1,54 @@
+{
+  "version": "reader-python-1.0.0",
+  "split": "held-out",
+  "provenance": "Original tasks, Python references, expected values and deliberate defects authored for mobile-learning-app issue 145 after the paired prompt decision on 2027-01-01. No model outputs, optimization examples or third-party captures.",
+  "cases": [
+    {
+      "id": "window-admission",
+      "kind": "implementation",
+      "problem": "Implement admit(events, limit, width). The list contains (user, integer second) pairs in nondecreasing time. Return one Boolean per event. Admit up to limit accepted events per user in (now - width, now], including the current event. Denials consume no capacity. Both limits are positive.",
+      "reference": "def admit(events, limit, width):\n  times, answer = {}, []\n  for user, now in events:\n    recent = [t for t in times.get(user, []) if t > now - width]\n    ok = len(recent) < limit\n    if ok:\n      recent.append(now)\n    times[user] = recent\n    answer.append(ok)\n  return answer",
+      "checks": [
+        ["admit([], 2, 5)", []],
+        ["admit([('a',0),('a',0),('a',1),('a',5)], 2, 5)", [true,true,false,true]],
+        ["admit([('a',0),('b',0),('a',2),('a',3)], 1, 3)", [true,true,false,true]]
+      ],
+      "defects": [
+        ["expired event still counts", "t > now", "t >= now"],
+        ["denials extend the window", "if ok:", "if True:"],
+        ["keys share capacity", "times.get(user, [])", "times.get('a', [])"]
+      ]
+    },
+    {
+      "id": "resume-offsets",
+      "kind": "debugging",
+      "problem": "Fix resume(offset, arrivals). The offset is the next nonnegative integer ID required. Ignore stale IDs and duplicates. Advance through every consecutive ID available in this batch, even when arrivals are out of order. Return the first missing ID. The supplied implementation advances past gaps.",
+      "starter": "def resume(offset, arrivals):\n  return max([offset] + [n + 1 for n in arrivals])",
+      "reference": "def resume(offset, arrivals):\n  seen = set(arrivals)\n  while offset in seen:\n    offset += 1\n  return offset",
+      "checks": [
+        ["resume(5, [])",5],
+        ["resume(7, [1,2,6,6])",7],
+        ["resume(7, [8,7,8,7,10])",9],
+        ["resume(0, [2,3])",0]
+      ],
+      "defects": [
+        ["only consumes one ID", "while offset", "if offset"],
+        ["counts duplicates and stale IDs", "return offset", "return len(arrivals) + offset"]
+      ]
+    },
+    {
+      "id": "package-fees",
+      "kind": "test-writing",
+      "problem": "Write check(fee) using Python assertions. fee(grams, member) returns cents for a positive integer mass. The first 500 g cost 300 cents and each started additional 500 g costs 120 cents. Members pay half of only the first 300 cents. A good test must accept equivalent implementations and expose each boundary and discount error.",
+      "subject": "def fee(g, member):\n  return (150 if member else 300) + 120 * ((g - 1) // 500)",
+      "equivalent": "def fee(g, member):\n  return 300 - 150 * member + 120 * ((g + 499) // 500 - 1)",
+      "reference": "def check(fee):\n  assert fee(1, False) == 300\n  assert fee(500, True) == 150\n  assert fee(501, False) == 420\n  assert fee(1000, True) == 270\n  assert fee(1001, False) == 540",
+      "defects": [
+        ["charges exact multiples twice", "g - 1", "g"],
+        ["rounds additional packages down", "g - 1", "max(0, g - 500)"],
+        ["discounts the surcharge", "120 *", "(60 if member else 120) *"],
+        ["ignores membership", "150 if member", "300 if member"]
+      ]
+    }
+  ]
+}

@@ -2,10 +2,13 @@ pub mod breakdown;
 pub mod compiler_report;
 pub mod jobs;
 pub mod metrics;
+pub mod plan;
 pub mod records;
 pub mod report;
 pub mod rows;
+pub mod run_page;
 pub mod tests_report;
+pub mod traces;
 
 #[cfg(test)]
 mod tests {
@@ -18,3 +21,4 @@ mod tests {
         assert_eq!(back, c);
     }
 }
+pub mod budget;

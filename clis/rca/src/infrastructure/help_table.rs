@@ -2,6 +2,8 @@
 //! against the binary. `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("rca", true, include_str!("help/wf__rca.txt")),
+    ("rca experiment", true, include_str!("help/wf__rca__experiment.txt")),
+    ("rca capture", true, include_str!("help/wf__rca__capture.txt")),
     ("rca ask", false, include_str!("help/wf__rca__ask.txt")),
     ("rca stats", false, include_str!("help/wf__rca__stats.txt")),
     ("rca status", false, include_str!("help/wf__rca__status.txt")),
@@ -27,7 +29,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("rca login cancel", false, include_str!("help/wf__rca__login__cancel.txt")),
     ("rca login status", false, include_str!("help/wf__rca__login__status.txt")),
     ("rca login logout", false, include_str!("help/wf__rca__login__logout.txt")),
+    ("rca models", false, include_str!("help/wf__rca__models.txt")),
     ("rca ladder", true, include_str!("help/wf__rca__ladder.txt")),
     ("rca ladder clear-cooldown", false, include_str!("help/wf__rca__ladder__clear-cooldown.txt")),
-    ("rca ladder sync-pricing", false, include_str!("help/wf__rca__ladder__sync-pricing.txt")),
 ];

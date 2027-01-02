@@ -50,7 +50,7 @@
       "command": "git",
       "args_sequential": ["^push$"],
       "args_any_of": ["^--no-verify$"],
-      "reason": "git push --no-verify is not allowed - it skips the pre-push gate (`wf check --pushed`: the typecheck, lint, unit and flow tests CI would run, through the shared Nx cache). Run them and fix what is red; the documented kill-switch is for humans outside the agent."
+      "reason": "git push --no-verify is not allowed - it skips the repository's push checks. Fix what is red; the documented kill-switch is for humans outside the agent."
     },
     {
       "command": "gh",
@@ -219,6 +219,11 @@
       "command": "xcrun",
       "args_any_of": ["^(xcodebuild|instruments)$"],
       "reason": "Raw Xcode and simulator tools are blocked: the three platform harnesses own devices. Use `wf test prepare-ios` (simulators, Expo Go, the XCTest helper), `wf test run --platform ios` and the iOS verbs of `wf` instead of simctl or xcodebuild. A missing capability is added to the iOS harness in the style of its existing commands, never worked around with simctl or xcodebuild by hand."
+    },
+    {
+      "command": "nx|cargo|vitest|tsc|depcruise|oxlint|npx|pnpm",
+      "condition": "libraries/hook-runtime/src/guards/whole-suite.mts",
+      "reason": "Builds, tests and checks run through `wf run`: it replays what passed before and shares its results with CI. `wf run <package> [test|build|check]`, `wf run <package>:<target>`, or `wf run --changed` for what your edits reach. One test by its name or file, and `oxlint --fix`, still run directly."
     }
   ]
 }

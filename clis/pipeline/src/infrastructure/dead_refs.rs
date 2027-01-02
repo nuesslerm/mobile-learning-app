@@ -15,7 +15,7 @@ const TOP: [&str; 9] = ["clis", "libraries", "backend", "tooling", "frontend", "
 const OUTPUT_DIRS: [&str; 6] = ["target", "target-musl", "dist", "build", "node_modules", ".flow-report"];
 const SKIP: [&str; 14] = [
     "docs/archive/", "docs/audits/", "docs/benchmarks/", "docs/plans/", "docs/goals/", "references/", ".claude/", ".codex/", ".opencode/", "node_modules/",
-    "pnpm-lock.yaml", "docs/runbooks/.results/", "docs/gemini-context/", "clis/wf/tests/",
+    toolchain::packages::LOCK_FILE, "docs/runbooks/.results/", "docs/gemini-context/", "clis/wf/tests/",
 ];
 // prose that follows "wf" in a sentence, not a command
 const NOT_COMMANDS: [&str; 24] = [
@@ -174,7 +174,7 @@ fn link_target(target: &str, file: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// The names of every package.json and Nx project.json in the tree.
+/// The names of every package.json and project.json in the tree.
 fn workspace_packages(files: &[String], text: &dyn Fn(&str) -> Option<String>) -> HashSet<String> {
     files
         .iter()
@@ -227,7 +227,7 @@ impl Tree {
 /// The paths git ignores, of those given (generated outputs such as dist/ or a report directory).
 fn ignored(root: &Path, paths: &[String]) -> HashSet<String> {
     use std::io::Write;
-    let Ok(mut child) = Command::new("git").args(["check-ignore", "--stdin", "--no-index"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() else {
+    let Ok(mut child) = waits::spawn(Command::new("git").args(["check-ignore", "--stdin", "--no-index"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())) else {
         return HashSet::new();
     };
     if let Some(mut stdin) = child.stdin.take() {
@@ -258,7 +258,7 @@ fn command_spans(line: &str, file: &str, fenced: bool, cmd: &Regex, ticked: &Reg
 fn index_texts(root: &Path, files: &[&String]) -> HashMap<String, String> {
     use std::io::{BufRead, Read, Write};
     let mut out = HashMap::new();
-    let Ok(mut child) = Command::new("git").args(["cat-file", "--batch"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() else {
+    let Ok(mut child) = waits::spawn(Command::new("git").args(["cat-file", "--batch"]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped())) else {
         return out;
     };
     let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else { return out };
@@ -290,105 +290,181 @@ fn index_texts(root: &Path, files: &[&String]) -> HashMap<String, String> {
     out
 }
 
-/// The findings in the working tree, or with `staged` in the index.
-pub fn scan(root: &Path, staged: bool) -> Vec<Finding> {
-    let mut files = tracked(root);
-    files.sort();
+/// Every folder that holds one of `files`.
+fn folders(files: &[String]) -> HashSet<String> {
     let mut dirs = HashSet::new();
-    for f in &files {
+    for f in files {
         let mut at = 0;
         while let Some(i) = f[at..].find('/') {
             dirs.insert(f[..at + i].to_string());
             at += i + 1;
         }
     }
+    dirs
+}
+
+/// The spellings of a reference that a line is searched for.
+struct Patterns {
+    path: Regex,
+    package: Regex,
+    /// A command position: line start, after a separator or quote, or after `run:`/`then`/`do`/`exec`; prose after a space is not one.
+    command: Regex,
+    /// An argument vector: `spawnSync('wf', ['secret', ...])`, `Command::new("wf").args(["secret", ...])`.
+    arguments: Regex,
+    ticked: Regex,
+    pnpm_code: Regex,
+    pnpm_ticked: Regex,
+    link: Regex,
+    device: DeviceRes,
+}
+
+impl Patterns {
+    fn new() -> Patterns {
+        Patterns {
+            path: Regex::new(&format!(r"(?:^|[^A-Za-z0-9_./@-])((?:{})/[A-Za-z0-9_./@*+-]*[A-Za-z0-9_*/])([<{{$\\-]?)", TOP.join("|"))).unwrap(),
+            package: Regex::new(r"(?:^|[^A-Za-z0-9_./-])(@(?:cli|lib|app|feature|tooling)/[a-z0-9][a-z0-9-]*)").unwrap(),
+            command: Regex::new(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+)wf\s+([a-z][a-z0-9-]*)"#).unwrap(),
+            arguments: Regex::new(r#"['"]wf['"]\s*(?:,\s*\[|\)\s*\.args?\(\s*&?\[?)\s*['"]([a-z][a-z0-9-]*)['"]"#).unwrap(),
+            ticked: Regex::new(r"`wf\s+([a-z][a-z0-9-]*)").unwrap(),
+            pnpm_code: pnpm_re(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+|"[a-z:-]+":\s*")"#),
+            pnpm_ticked: pnpm_re("`"),
+            link: Regex::new(r"\]\(\s*<?([^)\s>#?]*)").unwrap(),
+            device: DeviceRes {
+                cmd: Regex::new(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+)wf\s+(browser|android)\s+([a-z][a-z0-9-]*)"#).unwrap(),
+                ticked: Regex::new(r"`wf\s+(browser|android)\s+([a-z][a-z0-9-]*)").unwrap(),
+                quoted: Regex::new(r#""wf\s+(browser|android)\s+([a-z][a-z0-9-]*)"#).unwrap(),
+                method: Regex::new(r"\bdevice:([a-z][a-z0-9_]*)").unwrap(),
+            },
+        }
+    }
+}
+
+/// One line of a scanned file.
+struct Line<'a> {
+    file: &'a str,
+    text: &'a str,
+    number: usize,
+    /// Inside a fenced block of a Markdown file.
+    fenced: bool,
+}
+
+impl Line<'_> {
+    fn finding(&self, kind: &'static str, reference: impl Into<String>) -> Finding {
+        Finding { file: self.file.to_string(), line: self.number, kind, reference: reference.into() }
+    }
+}
+
+/// What a line's references are checked against.
+struct Scan {
+    tree: Tree,
+    packages: HashSet<String>,
+    scripts: Scripts,
+    patterns: Patterns,
+}
+
+impl Scan {
+    fn links(&self, line: &Line, found: &mut Vec<Finding>) {
+        if !line.file.ends_with(".md") || line.fenced {
+            return;
+        }
+        for c in self.patterns.link.captures_iter(line.text) {
+            if link_target(&c[1], line.file).is_some_and(|target| !self.tree.has(&target)) {
+                found.push(line.finding("link", &c[1]));
+            }
+        }
+    }
+
+    fn paths(&self, line: &Line, unresolved: &mut Vec<Finding>) {
+        for c in self.patterns.path.captures_iter(line.text) {
+            let path = c[1].trim_end_matches('.');
+            let second = path.split('/').nth(1).unwrap_or("");
+            let placeholder = !c[2].is_empty() || path.contains("...") || path.ends_with('-') || path.contains("//") || TOP.contains(&second) || path.split('/').any(|p| p == "foo");
+            if !placeholder && !self.tree.resolves(path, line.file) {
+                unresolved.push(line.finding("path", path));
+            }
+        }
+    }
+
+    fn packages(&self, line: &Line, found: &mut Vec<Finding>) {
+        for c in self.patterns.package.captures_iter(line.text) {
+            let example = c[1].contains("/my-") || c[1].ends_with('-');
+            if !example && !self.packages.contains(&c[1]) {
+                found.push(line.finding("package", &c[1]));
+            }
+        }
+    }
+
+    fn commands(&self, line: &Line, found: &mut Vec<Finding>) {
+        let arguments = self.patterns.arguments.captures_iter(line.text).filter_map(|c| c.get(1).map(|m| m.as_str().to_string()));
+        for word in command_spans(line.text, line.file, line.fenced, &self.patterns.command, &self.patterns.ticked).into_iter().chain(arguments) {
+            if word != "help" && !NOT_COMMANDS.contains(&word.as_str()) && !is_command(&word) {
+                found.push(line.finding("command", format!("wf {word}")));
+            }
+        }
+    }
+
+    fn package_scripts(&self, line: &Line, found: &mut Vec<Finding>) {
+        let file = line.file;
+        if code_comment(line.text, file, line.fenced) {
+            return;
+        }
+        let pnpm = if prose(file) && !line.fenced && !file.ends_with("package.json") { &self.patterns.pnpm_ticked } else { &self.patterns.pnpm_code };
+        for c in pnpm.captures_iter(line.text) {
+            let (script, explicit) = (&c[3], c.get(2).is_some());
+            // in a JS/TS string a bare pnpm call of a colon script is usually fixture text; prose names no working directory, so the root counts
+            let named = explicit || (script.contains(':') && !JS.iter().any(|e| file.ends_with(e)));
+            let known = |set: &HashSet<String>| set.contains(script) || (prose(file) && self.scripts.by_dir.get("").is_some_and(|r| r.contains(script)));
+            if named && script != "run" && self.scripts.home(&c[1], file).is_some_and(|set| !known(set)) {
+                found.push(line.finding("script", format!("pnpm run {script}")));
+            }
+        }
+    }
+
+    /// Adds what `file` names that is gone to `found`, and the paths that may still be a build's output to `unresolved`.
+    fn file(&self, file: &str, text: &str, found: &mut Vec<Finding>, unresolved: &mut Vec<Finding>) {
+        let mut fenced = false;
+        for (n, text) in text.lines().enumerate() {
+            // a Rust file's own test module names made-up paths on purpose
+            if file.ends_with(".rs") && text.trim_start().starts_with("#[cfg(test)]") {
+                break;
+            }
+            if file.ends_with(".md") && text.trim_start().starts_with("```") {
+                fenced = !fenced;
+                continue;
+            }
+            let line = Line { file, text, number: n + 1, fenced };
+            found.extend(device_refs(text, file, fenced, &self.patterns.device).into_iter().map(|(kind, reference)| line.finding(kind, reference)));
+            if goal(file) {
+                continue;
+            }
+            self.links(&line, found);
+            self.paths(&line, unresolved);
+            self.packages(&line, found);
+            self.commands(&line, found);
+            self.package_scripts(&line, found);
+        }
+    }
+}
+
+/// The findings in the working tree, or with `staged` in the index.
+pub fn scan(root: &Path, staged: bool) -> Vec<Finding> {
+    let mut files = tracked(root);
+    files.sort();
+    let dirs = folders(&files);
     let tree = Tree { files, dirs };
     let wanted: Vec<&String> = tree.files.iter().filter(|f| scanned(f) || goal(f) || f.ends_with("package.json") || f.ends_with("project.json")).collect();
     let index = if staged { index_texts(root, &wanted) } else { HashMap::new() };
     let text = |f: &str| if staged { index.get(f).cloned() } else { std::fs::read_to_string(root.join(f)).ok() };
     let packages = workspace_packages(&tree.files, &text);
-    let path_re = Regex::new(&format!(r"(?:^|[^A-Za-z0-9_./@-])((?:{})/[A-Za-z0-9_./@*+-]*[A-Za-z0-9_*/])([<{{$\\-]?)", TOP.join("|"))).unwrap();
-    let pkg_re = Regex::new(r"(?:^|[^A-Za-z0-9_./-])(@(?:cli|lib|app|feature|tooling)/[a-z0-9][a-z0-9-]*)").unwrap();
-    // a command position: line start, after a separator or quote, or after `run:`/`then`/`do`/`exec`; prose after a space is not
-    let cmd_re = Regex::new(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+)wf\s+([a-z][a-z0-9-]*)"#).unwrap();
-    // an argument vector: spawnSync('wf', ['secret', ...]), Command::new("wf").args(["secret", ...])
-    let argv_re = Regex::new(r#"['"]wf['"]\s*(?:,\s*\[|\)\s*\.args?\(\s*&?\[?)\s*['"]([a-z][a-z0-9-]*)['"]"#).unwrap();
-    let ticked_re = Regex::new(r"`wf\s+([a-z][a-z0-9-]*)").unwrap();
-    let pnpm_code_re = pnpm_re(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+|"[a-z:-]+":\s*")"#);
-    let pnpm_ticked_re = pnpm_re("`");
-    let link_re = Regex::new(r"\]\(\s*<?([^)\s>#?]*)").unwrap();
-    let device = DeviceRes {
-        cmd: Regex::new(r#"(?:^\s*|[;|&(`'"]\s*|\$\(\s*|\b(?:run:|then|do|exec)\s+)wf\s+(browser|android)\s+([a-z][a-z0-9-]*)"#).unwrap(),
-        ticked: Regex::new(r"`wf\s+(browser|android)\s+([a-z][a-z0-9-]*)").unwrap(),
-        quoted: Regex::new(r#""wf\s+(browser|android)\s+([a-z][a-z0-9-]*)"#).unwrap(),
-        method: Regex::new(r"\bdevice:([a-z][a-z0-9_]*)").unwrap(),
-    };
     let scripts = Scripts::read(&tree.files, &text);
-    let mut findings = Vec::new();
-    let mut unresolved: Vec<Finding> = Vec::new();
-    for file in tree.files.iter().filter(|f| scanned(f) || goal(f)) {
-        let Some(text) = text(file) else { continue };
-        let md = file.ends_with(".md");
-        let mut fenced = false;
-        for (n, line) in text.lines().enumerate() {
-            // a Rust file's own test module names made-up paths on purpose
-            if file.ends_with(".rs") && line.trim_start().starts_with("#[cfg(test)]") {
-                break;
-            }
-            if md && line.trim_start().starts_with("```") {
-                fenced = !fenced;
-                continue;
-            }
-            for (kind, reference) in device_refs(line, file, fenced, &device) {
-                findings.push(Finding { file: file.clone(), line: n + 1, kind, reference });
-            }
-            if goal(file) {
-                continue;
-            }
-            if md && !fenced {
-                for c in link_re.captures_iter(line) {
-                    if let Some(target) = link_target(&c[1], file) {
-                        if !tree.has(&target) {
-                            findings.push(Finding { file: file.clone(), line: n + 1, kind: "link", reference: c[1].to_string() });
-                        }
-                    }
-                }
-            }
-            for c in path_re.captures_iter(line) {
-                let path = c[1].trim_end_matches('.');
-                let second = path.split('/').nth(1).unwrap_or("");
-                let placeholder = !c[2].is_empty() || path.contains("...") || path.ends_with('-') || path.contains("//") || TOP.contains(&second) || path.split('/').any(|p| p == "foo");
-                if !placeholder && !tree.resolves(path, file) {
-                    unresolved.push(Finding { file: file.clone(), line: n + 1, kind: "path", reference: path.to_string() });
-                }
-            }
-            for c in pkg_re.captures_iter(line) {
-                let example = c[1].contains("/my-") || c[1].ends_with('-');
-                if !example && !packages.contains(&c[1]) {
-                    findings.push(Finding { file: file.clone(), line: n + 1, kind: "package", reference: c[1].to_string() });
-                }
-            }
-            let argv = argv_re.captures_iter(line).filter_map(|c| c.get(1).map(|m| m.as_str().to_string()));
-            for word in command_spans(line, file, fenced, &cmd_re, &ticked_re).into_iter().chain(argv) {
-                if word != "help" && !NOT_COMMANDS.contains(&word.as_str()) && !is_command(&word) {
-                    findings.push(Finding { file: file.clone(), line: n + 1, kind: "command", reference: format!("wf {word}") });
-                }
-            }
-            let pnpm = if prose(file) && !fenced && !file.ends_with("package.json") { &pnpm_ticked_re } else { &pnpm_code_re };
-            if !code_comment(line, file, fenced) {
-                for c in pnpm.captures_iter(line) {
-                    let (script, explicit) = (&c[3], c.get(2).is_some());
-                    // in a JS/TS string a bare pnpm call of a colon script is usually fixture text; prose names no working directory, so the root counts
-                    let named = explicit || (script.contains(':') && !JS.iter().any(|e| file.ends_with(e)));
-                    let known = |set: &HashSet<String>| set.contains(script) || (prose(file) && scripts.by_dir.get("").is_some_and(|r| r.contains(script)));
-                    if named && script != "run" && scripts.home(&c[1], file).is_some_and(|set| !known(set)) {
-                        findings.push(Finding { file: file.clone(), line: n + 1, kind: "script", reference: format!("pnpm run {script}") });
-                    }
-                }
-            }
+    let scan = Scan { packages, scripts, patterns: Patterns::new(), tree };
+    let (mut findings, mut unresolved) = (Vec::new(), Vec::new());
+    for file in scan.tree.files.iter().filter(|f| scanned(f) || goal(f)) {
+        if let Some(text) = text(file) {
+            scan.file(file, &text, &mut findings, &mut unresolved);
         }
     }
-    let candidates: Vec<String> = unresolved.iter().filter(|f| tree.inside_live_dir(&f.reference)).map(|f| f.reference.trim_end_matches('/').to_string()).collect();
+    let candidates: Vec<String> = unresolved.iter().filter(|f| scan.tree.inside_live_dir(&f.reference)).map(|f| f.reference.trim_end_matches('/').to_string()).collect();
     let outputs = ignored(root, &candidates);
     findings.extend(unresolved.into_iter().filter(|f| !outputs.contains(f.reference.trim_end_matches('/'))));
     let rank = |k: &str| ["path", "link", "package", "command", "verb", "method", "script"].iter().position(|r| *r == k);

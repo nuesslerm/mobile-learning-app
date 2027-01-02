@@ -1,0 +1,2735 @@
+[
+  {
+    "tag": "improved-chrome-flight-image-1",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 1,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-1",
+    "receipt": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+    "route": "root",
+    "status": "failed",
+    "missing": [
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerSha256": "2852b11e83d5e4f129fb3cab65bbd9d8d97d0a7deb24385d9020c7af2548ccb9",
+    "codeSha256": "f0dd22ffbcd637dd0c03c81af534d040e0fba8b3895db406704e650200938615",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798735953415,
+      "receiptAt": 1798735953537,
+      "settledAt": 1798735984387
+    },
+    "ms": {
+      "receipt": 122,
+      "completion": 30972,
+      "firstDelta": 26384,
+      "firstContent": 30684,
+      "answer": 30684,
+      "code": 30684,
+      "firstCorrectUseful": null,
+      "firstUseful": 30684,
+      "baseSettled": 30277
+    },
+    "harness": {
+      "runId": "run-ea217964a1adda03",
+      "verdict": "pass",
+      "videoSha256": "300abf6139ebc60deb3673415f808e91c1a85685c4362d71c02c6dfebed5519e"
+    },
+    "capture": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+    "selected": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+    "thread": "aba49c15-3230-481a-b712-2693a8ac62c6",
+    "question": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+    "sources": [
+      "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798735979798,
+        "answer": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1035,
+        "end_ms": 26369,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798735983430,
+        "answer": "c328c66d-6e4e-4a71-8c36-2d5fc0cfe876",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 26370,
+        "end_ms": 30002,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798735983688,
+        "answer": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 30260,
+        "first_ms": 25221,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798735984194,
+        "answer": "eeeff609-4c76-4ac8-953f-74aae97f7edd",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 26370,
+        "end_ms": 30765,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/improved-chrome-flight-image-1.mp4",
+      "sha256": "f196e46329b8d5ffd32f6dfc6a02c79e177c3443862ba82755146b3f51408d3d"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "improved-chrome-flight-image-2",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 2,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-2",
+    "receipt": "a16cf64c-9da5-4959-8b3c-7cc172606b8b",
+    "route": "revision",
+    "status": "failed",
+    "missing": [
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "answerSha256": "b58e64898439033d029af7a4cf76bf7262d9879f67e78ee402cecf6f7668d5be",
+    "codeSha256": "1c3e3d9f53cb15049dca57c890270f007125c82c81d8000fc675da07f3e9643b",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798735992118,
+      "receiptAt": 1798735999889,
+      "settledAt": 1798736022847
+    },
+    "ms": {
+      "receipt": 7771,
+      "completion": 30729,
+      "firstDelta": 27033,
+      "firstContent": 31649,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": 30424
+    },
+    "harness": {
+      "runId": "run-ded7cbfad13d9290",
+      "verdict": "pass",
+      "videoSha256": "60b8c4c555ac39fa70139fd3583360c3945953147f729e7139ce7013e4a44419"
+    },
+    "capture": "a16cf64c-9da5-4959-8b3c-7cc172606b8b",
+    "selected": "a16cf64c-9da5-4959-8b3c-7cc172606b8b",
+    "thread": "aba49c15-3230-481a-b712-2693a8ac62c6",
+    "question": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+    "sources": [
+      "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+      "a16cf64c-9da5-4959-8b3c-7cc172606b8b"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798735999498,
+        "answer": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 7315,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798735999738,
+        "answer": "21ceb56e-4bb3-4dcc-9ee0-7ed422c8a93a",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 3379,
+        "end_ms": 7555,
+        "first_ms": 7314,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4242,
+        "output_tokens": 6,
+        "reported_cost": 0.000706485
+      },
+      {
+        "at": 1798736020244,
+        "answer": "a16cf64c-9da5-4959-8b3c-7cc172606b8b",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 9989,
+        "end_ms": 28061,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736022190,
+        "answer": "e3b2a5b2-93bf-4c0b-a723-c4865bd2bda7",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 28159,
+        "end_ms": 30007,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736022540,
+        "answer": "a16cf64c-9da5-4959-8b3c-7cc172606b8b",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 9988,
+        "end_ms": 30356,
+        "first_ms": 26967,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736022666,
+        "answer": "4cb45f19-f3ee-46e2-a7f6-7036c7ac6317",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 28158,
+        "end_ms": 30483,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/improved-chrome-flight-image-2.mp4",
+      "sha256": "3f415a3435d5a0d855a22888a7e981d9b98c7f8029dcf02b0cdec1c383baf7c7"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 220
+    },
+    "passed": false
+  },
+  {
+    "tag": "improved-chrome-ranges-hybrid-1",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-1",
+    "receipt": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "91b8bcb0d2079cf006b3d810187af429bbdf6429371636595b4f09c7c9526d34",
+    "codeSha256": "edab78e04511817c7190a0733516bc8f704a31747685d2022cc3050670360cee",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736027818,
+      "receiptAt": 1798736027946,
+      "settledAt": 1798736055611
+    },
+    "ms": {
+      "receipt": 128,
+      "completion": 27793,
+      "firstDelta": 12885,
+      "firstContent": 13465,
+      "answer": 16263,
+      "code": 16263,
+      "firstCorrectUseful": 16263,
+      "firstUseful": 16263,
+      "baseSettled": 21295
+    },
+    "harness": {
+      "runId": "run-74e5fc031bbb3482",
+      "verdict": "pass",
+      "videoSha256": "e1f091aedfda122c6e6639b5d4bf2ce247e03a8e9b4c46ff69c933931f1619e6"
+    },
+    "capture": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "selected": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "thread": "bd440936-c693-4f93-8cfd-9541ee3fef76",
+    "question": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "sources": [
+      "2e60bb29-2ad2-4043-8aa0-40f851f749bf"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736042985,
+        "answer": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 15156,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736048961,
+        "answer": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 990,
+        "end_ms": 21132,
+        "first_ms": 12874,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 3920,
+        "output_tokens": 1051,
+        "reported_cost": 0.00165948
+      },
+      {
+        "at": 1798736054605,
+        "answer": "0cffec9d-a20e-4090-a59c-5d051212777a",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 15157,
+        "end_ms": 26776,
+        "first_ms": 21136,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 1398,
+        "output_tokens": 1235,
+        "reported_cost": 0.001276215
+      },
+      {
+        "at": 1798736055319,
+        "answer": "b8155a08-e0c6-48a5-b37d-727efb5fe58e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 15157,
+        "end_ms": 27490,
+        "first_ms": 21793,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 1398,
+        "output_tokens": 1216,
+        "reported_cost": 0.00128403
+      }
+    ],
+    "acquisitionId": "ea06ffb0-b1b1-4a4b-b314-64e5d8bef404",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/improved-chrome-ranges-hybrid-1.mp4",
+      "sha256": "36f7e65a0238e80465b17b5de38c07ef57430dec7961711abd88d06f1318beec"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 464
+    },
+    "passed": true
+  },
+  {
+    "tag": "improved-chrome-ranges-hybrid-2",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-2",
+    "receipt": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "route": "repeat",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "91b8bcb0d2079cf006b3d810187af429bbdf6429371636595b4f09c7c9526d34",
+    "codeSha256": "edab78e04511817c7190a0733516bc8f704a31747685d2022cc3050670360cee",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736061106,
+      "receiptAt": 1798736070006,
+      "settledAt": 1798736070124
+    },
+    "ms": {
+      "receipt": 8900,
+      "completion": 9018,
+      "firstDelta": null,
+      "firstContent": null,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": null
+    },
+    "harness": {
+      "runId": "run-8283fe9220161f77",
+      "verdict": "pass",
+      "videoSha256": "932b8e819a9e332c864ef6e73438add091ba8d12dd79ee4679d6189fccac2b17"
+    },
+    "capture": "7e956cb0-5480-4b14-bea9-5e77f698a28a",
+    "selected": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "thread": "bd440936-c693-4f93-8cfd-9541ee3fef76",
+    "question": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+    "sources": [
+      "2e60bb29-2ad2-4043-8aa0-40f851f749bf"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736069613,
+        "answer": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 8493,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736069878,
+        "answer": "2e60bb29-2ad2-4043-8aa0-40f851f749bf",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 1930,
+        "end_ms": 8758,
+        "first_ms": 8479,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 6212,
+        "output_tokens": 5,
+        "reported_cost": 0.00100422
+      }
+    ],
+    "acquisitionId": "18e35f14-4108-4063-a33a-c4821d54253a",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/improved-chrome-ranges-hybrid-2.mp4",
+      "sha256": "e20bdfa3e2f90c829b68141886043a6f69ef45ef6b2956c6b7382922e6c3a21a"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 464
+    },
+    "passed": true
+  },
+  {
+    "tag": "improved-chrome-water-ax-1",
+    "browser": "chrome",
+    "case": "water",
+    "step": 1,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-1",
+    "receipt": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "e45c58dacd0ff9f9f254db122ca33c7424c5bc7acb0b98c4994cf42d112e6258",
+    "codeSha256": "5d6cd718f53c497c7cee4c54596d09cd4508f788fc65244dbf38424b8044f8da",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736075011,
+      "receiptAt": 1798736075123,
+      "settledAt": 1798736085251
+    },
+    "ms": {
+      "receipt": 112,
+      "completion": 10240,
+      "firstDelta": 5887,
+      "firstContent": 5927,
+      "answer": 7156,
+      "code": 7156,
+      "firstCorrectUseful": 7156,
+      "firstUseful": 7156,
+      "baseSettled": 10129
+    },
+    "harness": {
+      "runId": "run-2f0f6d505bc69999",
+      "verdict": "pass",
+      "videoSha256": "8d828c062474310784338a865a0402dbeab8122cb20e1f03bc89761f1b93a369"
+    },
+    "capture": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+    "selected": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+    "thread": "d5701836-711a-4be0-8de8-9b1072b7dddd",
+    "question": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+    "sources": [
+      "41b5f890-b574-40ac-b0b5-8732583c9c5f"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736081582,
+        "answer": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 6556,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736084998,
+        "answer": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 98,
+        "end_ms": 9973,
+        "first_ms": 5873,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2200,
+        "output_tokens": 1000,
+        "reported_cost": 0.001270155
+      }
+    ],
+    "acquisitionId": "c95de126-d9a4-47b0-8b9d-3e08b510c944",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/improved-chrome-water-ax-1.mp4",
+      "sha256": "c415dd2fa2125b0bc9d81ab89729685123f7960fe7622bc9fca56fd784a723bb"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 39
+    },
+    "passed": true
+  },
+  {
+    "tag": "improved-chrome-water-ax-2",
+    "browser": "chrome",
+    "case": "water",
+    "step": 2,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-2",
+    "receipt": "5d21435d-d49f-40b1-9f50-0e68f7c8424e",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "abd7a90fff63ce9a0c4045b6458292f7c84f42c615f1e20762cdd8fc076b555d",
+    "codeSha256": "5d6cd718f53c497c7cee4c54596d09cd4508f788fc65244dbf38424b8044f8da",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736090787,
+      "receiptAt": 1798736092633,
+      "settledAt": 1798736106156
+    },
+    "ms": {
+      "receipt": 1846,
+      "completion": 15369,
+      "firstDelta": 11519,
+      "firstContent": 15727,
+      "answer": 15727,
+      "code": 15727,
+      "firstCorrectUseful": 15727,
+      "firstUseful": 15727,
+      "baseSettled": 15257
+    },
+    "harness": {
+      "runId": "run-421851bb3e17d7a8",
+      "verdict": "pass",
+      "videoSha256": "86ec9b6dc22277e7cdf44fdf2ac0cfbb9fdd56d62707179bdc304f7020d0fe97"
+    },
+    "capture": "5d21435d-d49f-40b1-9f50-0e68f7c8424e",
+    "selected": "5d21435d-d49f-40b1-9f50-0e68f7c8424e",
+    "thread": "d5701836-711a-4be0-8de8-9b1072b7dddd",
+    "question": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+    "sources": [
+      "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+      "5d21435d-d49f-40b1-9f50-0e68f7c8424e"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736092527,
+        "answer": "41b5f890-b574-40ac-b0b5-8732583c9c5f",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 0,
+        "end_ms": 1728,
+        "first_ms": 1611,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14615,
+        "output_tokens": 6,
+        "reported_cost": 0.00224607
+      },
+      {
+        "at": 1798736103170,
+        "answer": "5d21435d-d49f-40b1-9f50-0e68f7c8424e",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5000,
+        "end_ms": 12371,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736105935,
+        "answer": "5d21435d-d49f-40b1-9f50-0e68f7c8424e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1835,
+        "end_ms": 15136,
+        "first_ms": 11507,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14560,
+        "output_tokens": 956,
+        "reported_cost": 0.003405405
+      }
+    ],
+    "acquisitionId": "fcdbf597-b769-4620-8a29-90a8436cfc2d",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/improved-chrome-water-ax-2.mp4",
+      "sha256": "17aedf3f6cbcfcecef37713418380c7af1197799dcaee1f283afef47157971dc"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 39
+    },
+    "passed": true
+  },
+  {
+    "tag": "improved-firefox-oranges-hybrid-1",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-1",
+    "receipt": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "dd4539a46a7261c1f6045050f46a4325e426b0e474d6cfb14b1592450e82b565",
+    "codeSha256": "5186b122f727c856901eac556d5aca744e12ff650c18eb7642f8af87719bb0c2",
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798736109918,
+      "receiptAt": 1798736110071,
+      "settledAt": 1798736132729
+    },
+    "ms": {
+      "receipt": 153,
+      "completion": 22811,
+      "firstDelta": 5587,
+      "firstContent": 5837,
+      "answer": 7034,
+      "code": 7308,
+      "firstCorrectUseful": null,
+      "firstUseful": 7034,
+      "baseSettled": 10822
+    },
+    "harness": {
+      "runId": "run-b2bbea6a676eda3c",
+      "verdict": "pass",
+      "videoSha256": "dbdc1c26e9ed066c59277ed4426c8fea1ad6b83ff77cff84552d79b7d18ca69b"
+    },
+    "capture": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "selected": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "thread": "5e54c95b-f473-46ec-bb2a-60aa839fc9f4",
+    "question": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "sources": [
+      "a2636bac-25b8-4354-b3d6-f47a11c73180"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736116254,
+        "answer": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 6313,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736120626,
+        "answer": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1142,
+        "end_ms": 10685,
+        "first_ms": 5563,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4305,
+        "output_tokens": 1155,
+        "reported_cost": 0.001452555
+      },
+      {
+        "at": 1798736130752,
+        "answer": "084c8810-f7eb-40bf-85fe-9f7274ba5df9",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 6965,
+        "end_ms": 20810,
+        "first_ms": 15717,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2751,
+        "output_tokens": 1259,
+        "reported_cost": 0.00169578
+      },
+      {
+        "at": 1798736132454,
+        "answer": "18cce04c-3ef5-498e-854b-dbd1fad50205",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 6965,
+        "end_ms": 22512,
+        "first_ms": 16659,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 3316,
+        "output_tokens": 1201,
+        "reported_cost": 0.00191964
+      }
+    ],
+    "acquisitionId": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/improved-firefox-oranges-hybrid-1.mp4",
+      "sha256": "b1d5e2c1fbcb1b728c797b05732099c0ea8114e9773e684b6f47e9de30464880"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "improved-firefox-oranges-hybrid-2",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-2",
+    "receipt": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "route": "repeat",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "dd4539a46a7261c1f6045050f46a4325e426b0e474d6cfb14b1592450e82b565",
+    "codeSha256": "5186b122f727c856901eac556d5aca744e12ff650c18eb7642f8af87719bb0c2",
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798736142484,
+      "receiptAt": 1798736149714,
+      "settledAt": 1798736149866
+    },
+    "ms": {
+      "receipt": 7230,
+      "completion": 7382,
+      "firstDelta": null,
+      "firstContent": null,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": null
+    },
+    "harness": {
+      "runId": "run-70a474114a2ad280",
+      "verdict": "pass",
+      "videoSha256": "76e96d07579d7d3ca9226f579f1d9af79d8063cf2b4ef8e72ad15b7211921401"
+    },
+    "capture": "130e4040-9836-48c6-a6a0-cd09166a26bd",
+    "selected": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "thread": "5e54c95b-f473-46ec-bb2a-60aa839fc9f4",
+    "question": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+    "sources": [
+      "a2636bac-25b8-4354-b3d6-f47a11c73180"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736149330,
+        "answer": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5004,
+        "end_ms": 6826,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736149535,
+        "answer": "a2636bac-25b8-4354-b3d6-f47a11c73180",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 2049,
+        "end_ms": 7032,
+        "first_ms": 6826,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 8977,
+        "output_tokens": 5,
+        "reported_cost": 0.00147357
+      }
+    ],
+    "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/improved-firefox-oranges-hybrid-2.mp4",
+      "sha256": "afdb86551febe8d563a04a831eba743e0f5290cc7644efe97e1534c9efb7ed1e"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "compact-chrome-flight-image-1",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 1,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-1",
+    "receipt": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "72e91d79c3469c03254979ef463b18725f810055f2dd22ec94479414f233734c",
+    "codeSha256": "1a401bb5c7a53206fdfe18a39f046c5e29c2b8d93879ae07a64e89b10023116d",
+    "checks": [
+      "wrong output",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736634705,
+      "receiptAt": 1798736634819,
+      "settledAt": 1798736662968
+    },
+    "ms": {
+      "receipt": 114,
+      "completion": 28263,
+      "firstDelta": 16066,
+      "firstContent": 17302,
+      "answer": 17302,
+      "code": 17444,
+      "firstCorrectUseful": null,
+      "firstUseful": 17302,
+      "baseSettled": 20452
+    },
+    "harness": {
+      "runId": "run-8f0bfeb63d08d0d8",
+      "verdict": "pass",
+      "videoSha256": "bb2bbb056beb7ea31e1b6b09d3496ac1b7d89189ea66cb6d98bf13f229463a11"
+    },
+    "capture": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+    "selected": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+    "thread": "9cf9f2b0-ee74-4d52-a55a-6e20222e042a",
+    "question": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+    "sources": [
+      "7960062e-f283-4f82-8bb6-c5e3b66186dc"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736651724,
+        "answer": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 17009,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736655012,
+        "answer": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 948,
+        "end_ms": 20297,
+        "first_ms": 16049,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2478,
+        "output_tokens": 1040,
+        "reported_cost": 0.00175974
+      },
+      {
+        "at": 1798736661204,
+        "answer": "5743b5a4-99ec-4461-83ec-7f41ddb8a198",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 17009,
+        "end_ms": 26489,
+        "first_ms": 21691,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2918,
+        "output_tokens": 999,
+        "reported_cost": 0.00121572
+      },
+      {
+        "at": 1798736662672,
+        "answer": "738b3441-d806-4923-b9b5-16e300860e0e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 17009,
+        "end_ms": 27957,
+        "first_ms": 23924,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2917,
+        "output_tokens": 896,
+        "reported_cost": 0.00128157
+      }
+    ],
+    "acquisitionId": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/compact-chrome-flight-image-1.mp4",
+      "sha256": "da6a590a2a328db5659b7bcf44ff7b58207712987661eb23975853fda5026570"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "compact-chrome-flight-image-2",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 2,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-2",
+    "receipt": "96eedad8-70d5-453d-b4cc-c393dd31c08e",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "c01fd28c6c84fe9de02701ca0604b85af767e4d2790251aa316eee2ada90850a",
+    "codeSha256": "88281950fd65596f84af94b836e981600173798b823031ffef4ab7540d08fd38",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798736668301,
+      "receiptAt": 1798736673984,
+      "settledAt": 1798736698633
+    },
+    "ms": {
+      "receipt": 5683,
+      "completion": 30332,
+      "firstDelta": 19254,
+      "firstContent": 24099,
+      "answer": 24099,
+      "code": 24099,
+      "firstCorrectUseful": null,
+      "firstUseful": 24099,
+      "baseSettled": 23965
+    },
+    "harness": {
+      "runId": "run-ab10ab431a777e45",
+      "verdict": "pass",
+      "videoSha256": "cc56367522f731a0bc4610d32eff84ed6f25a48021a0683329b2514a976d046f"
+    },
+    "capture": "96eedad8-70d5-453d-b4cc-c393dd31c08e",
+    "selected": "96eedad8-70d5-453d-b4cc-c393dd31c08e",
+    "thread": "9cf9f2b0-ee74-4d52-a55a-6e20222e042a",
+    "question": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+    "sources": [
+      "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+      "96eedad8-70d5-453d-b4cc-c393dd31c08e"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736673633,
+        "answer": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 5312,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736673840,
+        "answer": "7960062e-f283-4f82-8bb6-c5e3b66186dc",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 1698,
+        "end_ms": 5519,
+        "first_ms": 5312,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4213,
+        "output_tokens": 6,
+        "reported_cost": 0.000708735
+      },
+      {
+        "at": 1798736688743,
+        "answer": "96eedad8-70d5-453d-b4cc-c393dd31c08e",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 8215,
+        "end_ms": 20421,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736692148,
+        "answer": "96eedad8-70d5-453d-b4cc-c393dd31c08e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 8214,
+        "end_ms": 23826,
+        "first_ms": 19233,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4666,
+        "output_tokens": 991,
+        "reported_cost": 0.0017592
+      },
+      {
+        "at": 1798736698422,
+        "answer": "ebf71fb5-78e8-4913-9ec6-0c9175079de4",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 20422,
+        "end_ms": 30100,
+        "first_ms": 27397,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736698519,
+        "answer": "6e7149e6-b283-406e-a704-bf3e76efdc0a",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 20423,
+        "end_ms": 30197,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/compact-chrome-flight-image-2.mp4",
+      "sha256": "29e16ec0ffd5abdc2e0f986718994beccc523c77542f9b2fffa26dfa1ebf7a6a"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "compact-chrome-ranges-hybrid-1",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-1",
+    "receipt": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "dfee2f9415578e3383f26d2ca1653d44c870feb47a640376d14311c208367f08",
+    "codeSha256": "f92592ce0b5416f6e44d12de3868e8c2733ce62aa8324a0919d4d5f4f3021bb1",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736702695,
+      "receiptAt": 1798736702821,
+      "settledAt": 1798736730434
+    },
+    "ms": {
+      "receipt": 126,
+      "completion": 27739,
+      "firstDelta": 8555,
+      "firstContent": 9418,
+      "answer": 11302,
+      "code": 11302,
+      "firstCorrectUseful": 11302,
+      "firstUseful": 11302,
+      "baseSettled": 13350
+    },
+    "harness": {
+      "runId": "run-ef5a744682a88dfa",
+      "verdict": "pass",
+      "videoSha256": "8cd4da0acc38346c5cd364c99a9c93b7d999de20d7d4fa1109fc1c3acea86a41"
+    },
+    "capture": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "selected": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "thread": "25d95489-8c56-4b5d-acc9-b9cddf66310c",
+    "question": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "sources": [
+      "28a00a72-649e-460a-8a31-3081ffc722da"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736712535,
+        "answer": "28a00a72-649e-460a-8a31-3081ffc722da",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 9828,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736715923,
+        "answer": "28a00a72-649e-460a-8a31-3081ffc722da",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1018,
+        "end_ms": 13215,
+        "first_ms": 8542,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 3543,
+        "output_tokens": 1015,
+        "reported_cost": 0.00151209
+      },
+      {
+        "at": 1798736721647,
+        "answer": "3860f14b-9226-4b06-b978-9709f39cef76",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 9828,
+        "end_ms": 18940,
+        "first_ms": 14276,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 1405,
+        "output_tokens": 998,
+        "reported_cost": 0.0010428
+      },
+      {
+        "at": 1798736730107,
+        "answer": "9c0f8f7f-5066-4967-97bf-21c624aee198",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 9828,
+        "end_ms": 27399,
+        "first_ms": 19045,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 1993,
+        "output_tokens": 896,
+        "reported_cost": 0.00132219
+      }
+    ],
+    "acquisitionId": "ea06ffb0-b1b1-4a4b-b314-64e5d8bef404",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/compact-chrome-ranges-hybrid-1.mp4",
+      "sha256": "f2fd75a25dc22fe99c391a9b191d32aef167b4ca9fa5382af50a5a8376664807"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 280
+    },
+    "passed": true
+  },
+  {
+    "tag": "compact-chrome-ranges-hybrid-2",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-2",
+    "receipt": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "route": "repeat",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "dfee2f9415578e3383f26d2ca1653d44c870feb47a640376d14311c208367f08",
+    "codeSha256": "f92592ce0b5416f6e44d12de3868e8c2733ce62aa8324a0919d4d5f4f3021bb1",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736734794,
+      "receiptAt": 1798736740876,
+      "settledAt": 1798736741008
+    },
+    "ms": {
+      "receipt": 6082,
+      "completion": 6214,
+      "firstDelta": null,
+      "firstContent": null,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": null
+    },
+    "harness": {
+      "runId": "run-d3bd2ed3337e5b09",
+      "verdict": "pass",
+      "videoSha256": "b328ecf33e6179be87cdabeba717b527524872b672bc2a6b3df8738d1e7c8178"
+    },
+    "capture": "44541649-21c2-4b7a-8af3-c42c2635e36f",
+    "selected": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "thread": "25d95489-8c56-4b5d-acc9-b9cddf66310c",
+    "question": "28a00a72-649e-460a-8a31-3081ffc722da",
+    "sources": [
+      "28a00a72-649e-460a-8a31-3081ffc722da"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736740600,
+        "answer": "28a00a72-649e-460a-8a31-3081ffc722da",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 5794,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736740736,
+        "answer": "28a00a72-649e-460a-8a31-3081ffc722da",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 1815,
+        "end_ms": 5930,
+        "first_ms": 5794,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 6219,
+        "output_tokens": 5,
+        "reported_cost": 0.00101907
+      }
+    ],
+    "acquisitionId": "18e35f14-4108-4063-a33a-c4821d54253a",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/compact-chrome-ranges-hybrid-2.mp4",
+      "sha256": "82b60b98ab07c209ff3636d4f25550edc6e7833158222af2a89c9dbff754efde"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 280
+    },
+    "passed": true
+  },
+  {
+    "tag": "compact-chrome-water-ax-1",
+    "browser": "chrome",
+    "case": "water",
+    "step": 1,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-1",
+    "receipt": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "6db90d2a36c90244c813b057f7e7c4276495838e0fb9b33036a164b6669fcf3a",
+    "codeSha256": "9bab69b8c72910c7056fdeda98dce725f8c5fa90b74460aebe6cce4e0e90626a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736745994,
+      "receiptAt": 1798736746108,
+      "settledAt": 1798736770535
+    },
+    "ms": {
+      "receipt": 114,
+      "completion": 24541,
+      "firstDelta": 20303,
+      "firstContent": 20372,
+      "answer": 22273,
+      "code": 22273,
+      "firstCorrectUseful": 22273,
+      "firstUseful": 22273,
+      "baseSettled": 24425
+    },
+    "harness": {
+      "runId": "run-eb6e30ea496f37bb",
+      "verdict": "pass",
+      "videoSha256": "039bc39e7822d71827e02ee3d7738d841899837ed01012f094f67a4ac567bf30"
+    },
+    "capture": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+    "selected": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+    "thread": "16f62318-c83f-42e1-acd0-7b122316047c",
+    "question": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+    "sources": [
+      "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736767273,
+        "answer": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5000,
+        "end_ms": 21268,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736770312,
+        "answer": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 103,
+        "end_ms": 24307,
+        "first_ms": 20290,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 3396,
+        "output_tokens": 680,
+        "reported_cost": 0.00179664
+      }
+    ],
+    "acquisitionId": "c95de126-d9a4-47b0-8b9d-3e08b510c944",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/compact-chrome-water-ax-1.mp4",
+      "sha256": "f183d7dbd5a3674ad61902ed230384d6399a524b62bcf7281881b3b73717f9f6"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 31
+    },
+    "passed": true
+  },
+  {
+    "tag": "compact-chrome-water-ax-2",
+    "browser": "chrome",
+    "case": "water",
+    "step": 2,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-2",
+    "receipt": "20320175-28ee-40d8-a3ff-5c518674d6e2",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "88f5e7f703b8fe7cb17bf69820c8e3ea5966772835aa2c813599728301c72e91",
+    "codeSha256": "9bab69b8c72910c7056fdeda98dce725f8c5fa90b74460aebe6cce4e0e90626a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736775254,
+      "receiptAt": 1798736777506,
+      "settledAt": 1798736787191
+    },
+    "ms": {
+      "receipt": 2252,
+      "completion": 11937,
+      "firstDelta": 7996,
+      "firstContent": 12714,
+      "answer": 12714,
+      "code": 12714,
+      "firstCorrectUseful": 12714,
+      "firstUseful": 12714,
+      "baseSettled": 11816
+    },
+    "harness": {
+      "runId": "run-fadc07b40f61abb4",
+      "verdict": "pass",
+      "videoSha256": "92b743e88449435702599ba50f0684a623cdaffe3e5e4716bed3c0ba17737a2b"
+    },
+    "capture": "20320175-28ee-40d8-a3ff-5c518674d6e2",
+    "selected": "20320175-28ee-40d8-a3ff-5c518674d6e2",
+    "thread": "16f62318-c83f-42e1-acd0-7b122316047c",
+    "question": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+    "sources": [
+      "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+      "20320175-28ee-40d8-a3ff-5c518674d6e2"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736777401,
+        "answer": "5d8e714b-e860-46a9-8d7a-ff4ffb7f51d4",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 0,
+        "end_ms": 2140,
+        "first_ms": 1892,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14610,
+        "output_tokens": 6,
+        "reported_cost": 0.00224835
+      },
+      {
+        "at": 1798736784107,
+        "answer": "20320175-28ee-40d8-a3ff-5c518674d6e2",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 8846,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736786935,
+        "answer": "20320175-28ee-40d8-a3ff-5c518674d6e2",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 2246,
+        "end_ms": 11674,
+        "first_ms": 7989,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14532,
+        "output_tokens": 733,
+        "reported_cost": 0.00296619
+      }
+    ],
+    "acquisitionId": "fcdbf597-b769-4620-8a29-90a8436cfc2d",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/compact-chrome-water-ax-2.mp4",
+      "sha256": "1d8fbf577a9d990ab925fff9a23c027a7da618737706a9809aaf77c2a770cdbc"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 31
+    },
+    "passed": true
+  },
+  {
+    "tag": "compact-firefox-oranges-hybrid-1",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-1",
+    "receipt": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "b896f8c45ca0e080a9c8d87d7fb7fa2bdb3892d70b7ee0e89c4de1827dfb02cb",
+    "codeSha256": "e99af9d16ad5afcc53c42e22638de3b404e877e05b4aadaa486ff7fe85757009",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736791645,
+      "receiptAt": 1798736791810,
+      "settledAt": 1798736820881
+    },
+    "ms": {
+      "receipt": 165,
+      "completion": 29236,
+      "firstDelta": 8339,
+      "firstContent": 8916,
+      "answer": 10182,
+      "code": 10182,
+      "firstCorrectUseful": 10182,
+      "firstUseful": 10182,
+      "baseSettled": 13048
+    },
+    "harness": {
+      "runId": "run-00d297c208a38c65",
+      "verdict": "pass",
+      "videoSha256": "fa1928871953381fe70fded8c03e09e8cbc69c7f6cc367a909a8c6b997da9df6"
+    },
+    "capture": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "selected": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "thread": "d64acaf1-d5b8-46b6-b947-ded1246d6747",
+    "question": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "sources": [
+      "029d931d-00ae-4845-916b-6880e7389bb5"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736801182,
+        "answer": "029d931d-00ae-4845-916b-6880e7389bb5",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 9512,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736804565,
+        "answer": "029d931d-00ae-4845-916b-6880e7389bb5",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1288,
+        "end_ms": 12895,
+        "first_ms": 8314,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4296,
+        "output_tokens": 937,
+        "reported_cost": 0.00152049
+      },
+      {
+        "at": 1798736814516,
+        "answer": "ae805239-8d57-459d-b5eb-db884058bce5",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 9254,
+        "end_ms": 22846,
+        "first_ms": 17786,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2731,
+        "output_tokens": 996,
+        "reported_cost": 0.001355715
+      },
+      {
+        "at": 1798736820588,
+        "answer": "9f479807-f393-4844-b4dc-ef9385e42d21",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 9254,
+        "end_ms": 28918,
+        "first_ms": 24535,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2731,
+        "output_tokens": 1052,
+        "reported_cost": 0.0020619
+      }
+    ],
+    "acquisitionId": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/compact-firefox-oranges-hybrid-1.mp4",
+      "sha256": "ac08ed01908e71b71fabd4f17b00642e265f7adc2ac9fd4396189b07a44052d0"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 11
+    },
+    "passed": true
+  },
+  {
+    "tag": "compact-firefox-oranges-hybrid-2",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-2",
+    "receipt": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "route": "repeat",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "b896f8c45ca0e080a9c8d87d7fb7fa2bdb3892d70b7ee0e89c4de1827dfb02cb",
+    "codeSha256": "e99af9d16ad5afcc53c42e22638de3b404e877e05b4aadaa486ff7fe85757009",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736825237,
+      "receiptAt": 1798736830952,
+      "settledAt": 1798736831081
+    },
+    "ms": {
+      "receipt": 5715,
+      "completion": 5844,
+      "firstDelta": null,
+      "firstContent": null,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": null
+    },
+    "harness": {
+      "runId": "run-5b1e069e2ba4ff1e",
+      "verdict": "pass",
+      "videoSha256": "04b5ea9aaf3943a1883087fe6fb1a5d81f0d3dca52bc178eef776fb950960b37"
+    },
+    "capture": "8c2805c7-5890-4507-9fb5-9294b1ae1308",
+    "selected": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "thread": "d64acaf1-d5b8-46b6-b947-ded1246d6747",
+    "question": "029d931d-00ae-4845-916b-6880e7389bb5",
+    "sources": [
+      "029d931d-00ae-4845-916b-6880e7389bb5"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736830544,
+        "answer": "029d931d-00ae-4845-916b-6880e7389bb5",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 5286,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736830808,
+        "answer": "029d931d-00ae-4845-916b-6880e7389bb5",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 2107,
+        "end_ms": 5550,
+        "first_ms": 5286,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 8973,
+        "output_tokens": 6,
+        "reported_cost": 0.00143031
+      }
+    ],
+    "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/compact-firefox-oranges-hybrid-2.mp4",
+      "sha256": "2ebd2667056538f3c3120b7bf684bee446e2a72955fd8f913a913dbcae84a8ed"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 11
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-chrome-flight-image-1",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 1,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-1",
+    "receipt": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "45d9d5c21426edeaaa6a918e2aefe1152f17077260f436aaae42636f355f0b30",
+    "codeSha256": "ba5fd9957d04a49fef168f2bed167c9b60d18ff7753bd84029c5d63e527b2e8d",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798736860425,
+      "receiptAt": 1798736860564,
+      "settledAt": 1798736890773
+    },
+    "ms": {
+      "receipt": 139,
+      "completion": 30348,
+      "firstDelta": 20271,
+      "firstContent": 20810,
+      "answer": 22772,
+      "code": 22867,
+      "firstCorrectUseful": null,
+      "firstUseful": 22772,
+      "baseSettled": 25826
+    },
+    "harness": {
+      "runId": "run-3fecf35dc81d2839",
+      "verdict": "pass",
+      "videoSha256": "1a8856f1b9d3cc64263aab40d9717df30ffd5b6d313a9a3ea4a9bded4c343a8f"
+    },
+    "capture": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+    "selected": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+    "thread": "83a82c7e-e444-4e04-a6d6-c15ca223ebb7",
+    "question": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+    "sources": [
+      "b6661cf9-46f0-4885-9568-ef4d017c8c86"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736882053,
+        "answer": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 21610,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736886105,
+        "answer": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 964,
+        "end_ms": 25662,
+        "first_ms": 20252,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2303,
+        "output_tokens": 1085,
+        "reported_cost": 0.00195969
+      },
+      {
+        "at": 1798736890547,
+        "answer": "7ce0ac75-a341-4722-aac9-c2cbdba50e2a",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 21610,
+        "end_ms": 30104,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736890651,
+        "answer": "5202c091-e2d2-4adf-aa49-9736c583f81b",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 21610,
+        "end_ms": 30208,
+        "first_ms": 26562,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/invariant-chrome-flight-image-1.mp4",
+      "sha256": "4f595edc607692e22afdbccd481dd579e1bc99822e95c6511be0f95f9b19fc39"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "invariant-chrome-flight-image-2",
+    "browser": "chrome",
+    "case": "flight",
+    "step": 2,
+    "mode": "screenshot",
+    "prior": "m-chrome-flight-image-2",
+    "receipt": "242039fd-c422-47d1-93ae-b24f5885947e",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "f3bcba5ba14534ef7a98aad988bec0248b7dc68c8c17d84bfbec2d56e9185a0f",
+    "codeSha256": "5039015cd8be075784be4df00b6379ce31105b04a87ef5be9498fa9e6084aedd",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "observed": {
+      "submittedAt": 1798736894436,
+      "receiptAt": 1798736899444,
+      "settledAt": 1798736924876
+    },
+    "ms": {
+      "receipt": 5008,
+      "completion": 30440,
+      "firstDelta": 23500,
+      "firstContent": 29406,
+      "answer": 29406,
+      "code": 29406,
+      "firstCorrectUseful": null,
+      "firstUseful": 29406,
+      "baseSettled": 28784
+    },
+    "harness": {
+      "runId": "run-96711faabe25daac",
+      "verdict": "pass",
+      "videoSha256": "efaf935748a044e1d6f571c0c999b347f93ed8f78b4ec5966e8f03041be63a48"
+    },
+    "capture": "242039fd-c422-47d1-93ae-b24f5885947e",
+    "selected": "242039fd-c422-47d1-93ae-b24f5885947e",
+    "thread": "83a82c7e-e444-4e04-a6d6-c15ca223ebb7",
+    "question": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+    "sources": [
+      "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+      "242039fd-c422-47d1-93ae-b24f5885947e"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736899292,
+        "answer": "b6661cf9-46f0-4885-9568-ef4d017c8c86",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 1893,
+        "end_ms": 4840,
+        "first_ms": 4755,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 6336,
+        "output_tokens": 9,
+        "reported_cost": 0.00098952
+      },
+      {
+        "at": 1798736918920,
+        "answer": "242039fd-c422-47d1-93ae-b24f5885947e",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 6747,
+        "end_ms": 24468,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736923064,
+        "answer": "242039fd-c422-47d1-93ae-b24f5885947e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 6746,
+        "end_ms": 28611,
+        "first_ms": 23482,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4203,
+        "output_tokens": 1225,
+        "reported_cost": 0.002204565
+      },
+      {
+        "at": 1798736924556,
+        "answer": "bdafb4cb-1bf8-4598-a378-b4138916d13e",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 24626,
+        "end_ms": 30104,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736924739,
+        "answer": "b7e68a40-fb0b-4597-8e0a-a69823ac95c9",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 24626,
+        "end_ms": 30286,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/invariant-chrome-flight-image-2.mp4",
+      "sha256": "b6a5520d659ffffaa9f1052a40845f8d316732b5e4f5906b1ebe81d181f6f57c"
+    },
+    "limit": null,
+    "passed": false
+  },
+  {
+    "tag": "invariant-chrome-ranges-hybrid-1",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-1",
+    "receipt": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "8e1b35d5defe444ed89816be59e63ef10385851bdbf4c5648711f8e977922fa4",
+    "codeSha256": "adfce3b7fe02fb1dade06eec8b1f67ed155eaff8ce7a783e0c817b77edc554c2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736929108,
+      "receiptAt": 1798736929267,
+      "settledAt": 1798736959409
+    },
+    "ms": {
+      "receipt": 159,
+      "completion": 30301,
+      "firstDelta": 3637,
+      "firstContent": 3684,
+      "answer": 7351,
+      "code": 7351,
+      "firstCorrectUseful": 7351,
+      "firstUseful": 7351,
+      "baseSettled": 9058
+    },
+    "harness": {
+      "runId": "run-cc007db3cd03fa66",
+      "verdict": "pass",
+      "videoSha256": "cf8471c6366b21e66baf63c7cd55a9fdce47da827a01f8c158e620a7936e979e"
+    },
+    "capture": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "selected": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "thread": "6a052628-4c2e-4555-81e6-7c2478a935be",
+    "question": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "sources": [
+      "2d710ff6-9b30-493f-930f-3e7137e318aa"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736938040,
+        "answer": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1015,
+        "end_ms": 8900,
+        "first_ms": 3604,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 3865,
+        "output_tokens": 907,
+        "reported_cost": 0.00121035
+      },
+      {
+        "at": 1798736944850,
+        "answer": "667b13af-ec29-451d-b4e7-9279108f22ba",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 4704,
+        "end_ms": 15710,
+        "first_ms": 10968,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 1352,
+        "output_tokens": 1001,
+        "reported_cost": 0.00116601
+      },
+      {
+        "at": 1798736959253,
+        "answer": "e31bdc53-f380-4504-bad1-17ac665affc2",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 4705,
+        "end_ms": 30113,
+        "first_ms": 29758,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "ea06ffb0-b1b1-4a4b-b314-64e5d8bef404",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/invariant-chrome-ranges-hybrid-1.mp4",
+      "sha256": "b7979a05220b66fb1bc0a9d1f1892e6baacafcc31f4437cdbc7eba95461edcc4"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 235
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-chrome-ranges-hybrid-2",
+    "browser": "chrome",
+    "case": "ranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "l-chrome-ranges-hybrid-2",
+    "receipt": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "route": "repeat",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "8e1b35d5defe444ed89816be59e63ef10385851bdbf4c5648711f8e977922fa4",
+    "codeSha256": "adfce3b7fe02fb1dade06eec8b1f67ed155eaff8ce7a783e0c817b77edc554c2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736962624,
+      "receiptAt": 1798736969505,
+      "settledAt": 1798736969647
+    },
+    "ms": {
+      "receipt": 6881,
+      "completion": 7023,
+      "firstDelta": null,
+      "firstContent": null,
+      "answer": null,
+      "code": null,
+      "firstCorrectUseful": null,
+      "firstUseful": null,
+      "baseSettled": null
+    },
+    "harness": {
+      "runId": "run-597f4bf78599d2a6",
+      "verdict": "pass",
+      "videoSha256": "aa516098fd76b74b3810f321bc2385b8422aab135193e19e2836de6b7f2ff9a6"
+    },
+    "capture": "b3630b1f-fe5f-4cfc-90f5-6d41e8a543f2",
+    "selected": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "thread": "6a052628-4c2e-4555-81e6-7c2478a935be",
+    "question": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+    "sources": [
+      "2d710ff6-9b30-493f-930f-3e7137e318aa"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736969234,
+        "answer": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5002,
+        "end_ms": 6597,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736969385,
+        "answer": "2d710ff6-9b30-493f-930f-3e7137e318aa",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 2262,
+        "end_ms": 6748,
+        "first_ms": 6597,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 6164,
+        "output_tokens": 5,
+        "reported_cost": 0.00102702
+      }
+    ],
+    "acquisitionId": "18e35f14-4108-4063-a33a-c4821d54253a",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/invariant-chrome-ranges-hybrid-2.mp4",
+      "sha256": "66b71ebbb66e2d1f0567263ff2c1b3970eeca8575009e2c9478f883a6e84922f"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 235
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-chrome-water-ax-1",
+    "browser": "chrome",
+    "case": "water",
+    "step": 1,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-1",
+    "receipt": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "d7f8e0d3946e670a3c4c30be979fecdb2afaf0c2c78e8d59607777f0972b97ad",
+    "codeSha256": "7268a45aa27c40a98fa61f09eff71f8894bcdcc8d18b12239956878e3d39607c",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736973731,
+      "receiptAt": 1798736973845,
+      "settledAt": 1798736991943
+    },
+    "ms": {
+      "receipt": 114,
+      "completion": 18212,
+      "firstDelta": 14341,
+      "firstContent": 15484,
+      "answer": 15484,
+      "code": 17013,
+      "firstCorrectUseful": 17013,
+      "firstUseful": 15484,
+      "baseSettled": 18089
+    },
+    "harness": {
+      "runId": "run-18b3ee964ce1325d",
+      "verdict": "pass",
+      "videoSha256": "8ed3a56b2b7b7b50b0c171a5104b6c7503991467a7665e74b0c071254cb487d5"
+    },
+    "capture": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+    "selected": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+    "thread": "d40dd1f3-d37f-43a5-b31c-4f0a97692bdf",
+    "question": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+    "sources": [
+      "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798736988982,
+        "answer": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 15242,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798736991701,
+        "answer": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 105,
+        "end_ms": 17961,
+        "first_ms": 14327,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2203,
+        "output_tokens": 681,
+        "reported_cost": 0.0016641
+      }
+    ],
+    "acquisitionId": "c95de126-d9a4-47b0-8b9d-3e08b510c944",
+    "baselinePassed": false,
+    "clip": {
+      "path": "reader/invariant-chrome-water-ax-1.mp4",
+      "sha256": "a55a61e89f469d2542fad6db3d67f16ec5a5e4e0883d4fd911d397ca0069755b"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 26
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-chrome-water-ax-2",
+    "browser": "chrome",
+    "case": "water",
+    "step": 2,
+    "mode": "ax",
+    "prior": "t-chrome-water-ax-2",
+    "receipt": "c7cbd7fd-8148-48b0-a556-5cd9eb572599",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "0cf370c8245efd3e47ae52effaa7c0dae907c076c577e329ddf3cef020f07ef1",
+    "codeSha256": "4e532e53258bb84db16e3c2d6a70aad0765c0d7f07b2cf3f3d95fa5ba28adb81",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798736998146,
+      "receiptAt": 1798737000577,
+      "settledAt": 1798737013011
+    },
+    "ms": {
+      "receipt": 2431,
+      "completion": 14865,
+      "firstDelta": 10495,
+      "firstContent": 15453,
+      "answer": 15453,
+      "code": 15453,
+      "firstCorrectUseful": 15453,
+      "firstUseful": 15453,
+      "baseSettled": 14730
+    },
+    "harness": {
+      "runId": "run-bc538237a8a99f36",
+      "verdict": "pass",
+      "videoSha256": "d2c2e774501092bcd57ce77879363ff988ba086a92f36a8262d0c7ba1555acbe"
+    },
+    "capture": "c7cbd7fd-8148-48b0-a556-5cd9eb572599",
+    "selected": "c7cbd7fd-8148-48b0-a556-5cd9eb572599",
+    "thread": "d40dd1f3-d37f-43a5-b31c-4f0a97692bdf",
+    "question": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+    "sources": [
+      "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+      "c7cbd7fd-8148-48b0-a556-5cd9eb572599"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798737000477,
+        "answer": "2fe7073c-4e24-4dba-bcf2-2947b0b2bab5",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 0,
+        "end_ms": 2323,
+        "first_ms": 2234,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14615,
+        "output_tokens": 6,
+        "reported_cost": 0.002259945
+      },
+      {
+        "at": 1798737009302,
+        "answer": "c7cbd7fd-8148-48b0-a556-5cd9eb572599",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 11149,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798737012736,
+        "answer": "c7cbd7fd-8148-48b0-a556-5cd9eb572599",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 2425,
+        "end_ms": 14582,
+        "first_ms": 10484,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 14529,
+        "output_tokens": 789,
+        "reported_cost": 0.0030531
+      }
+    ],
+    "acquisitionId": "fcdbf597-b769-4620-8a29-90a8436cfc2d",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/invariant-chrome-water-ax-2.mp4",
+      "sha256": "c8d1af27a5104a89813aebe0f28a3bbe9fcb8446805eacd6f7ad445e51f99a1b"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 25
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-firefox-oranges-hybrid-1",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 1,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-1",
+    "receipt": "620dec19-80cc-4e47-ab50-da40167146dd",
+    "route": "root",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "ecdb72ac49b4f2e3306fd08b72d436c540834cbbc410bbf2a014bf51050e076e",
+    "codeSha256": "7ce8f7243d59e14dd46cbfd53dc62adc647ce0eba4511c13589f94b15499b3c2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798737017713,
+      "receiptAt": 1798737017891,
+      "settledAt": 1798737047995
+    },
+    "ms": {
+      "receipt": 178,
+      "completion": 30282,
+      "firstDelta": 10155,
+      "firstContent": 10217,
+      "answer": 11635,
+      "code": 12989,
+      "firstCorrectUseful": 12989,
+      "firstUseful": 11635,
+      "baseSettled": 15000
+    },
+    "harness": {
+      "runId": "run-5374716e45abaa15",
+      "verdict": "pass",
+      "videoSha256": "03daeed38faeffb934d0e970a87dfc54895fe4d02717078510778c8bf7963a75"
+    },
+    "capture": "620dec19-80cc-4e47-ab50-da40167146dd",
+    "selected": "620dec19-80cc-4e47-ab50-da40167146dd",
+    "thread": "b153efc8-c255-4552-ab08-393eb0cd9d44",
+    "question": "620dec19-80cc-4e47-ab50-da40167146dd",
+    "sources": [
+      "620dec19-80cc-4e47-ab50-da40167146dd"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798737028610,
+        "answer": "620dec19-80cc-4e47-ab50-da40167146dd",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 10873,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798737032591,
+        "answer": "620dec19-80cc-4e47-ab50-da40167146dd",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 1572,
+        "end_ms": 14854,
+        "first_ms": 10131,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 4292,
+        "output_tokens": 991,
+        "reported_cost": 0.00158685
+      },
+      {
+        "at": 1798737046263,
+        "answer": "a7f70f40-da41-47a8-9034-aab4e132b790",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 11293,
+        "end_ms": 28526,
+        "first_ms": 22884,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 2736,
+        "output_tokens": 1152,
+        "reported_cost": 0.001791225
+      },
+      {
+        "at": 1798737047859,
+        "answer": "35c9aeb2-73b2-45f7-9250-8d7b6627a15d",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 11293,
+        "end_ms": 30122,
+        "first_ms": 28445,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/invariant-firefox-oranges-hybrid-1.mp4",
+      "sha256": "35a801f1dbf00cd1b0234bc5e160a6e2470bcac48e50e056162ec6e7b275f2eb"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 8
+    },
+    "passed": true
+  },
+  {
+    "tag": "invariant-firefox-oranges-hybrid-2",
+    "browser": "firefox",
+    "case": "oranges",
+    "step": 2,
+    "mode": "hybrid",
+    "prior": "m-firefox-oranges-hybrid-2",
+    "receipt": "ff47b3ea-4212-40ce-b780-4e2364896200",
+    "route": "revision",
+    "status": "complete",
+    "missing": [],
+    "answerSha256": "5d111ee464f7f3e558404738ba0e18408852e6ade72fe62cd8ee749c23ec8a02",
+    "codeSha256": "27357acb7b9d7e10fd4678ae3d52eb01cf287f76df7446406d17fc0b606e5ee7",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "observed": {
+      "submittedAt": 1798737052228,
+      "receiptAt": 1798737058607,
+      "settledAt": 1798737082588
+    },
+    "ms": {
+      "receipt": 6379,
+      "completion": 30360,
+      "firstDelta": 23865,
+      "firstContent": 30208,
+      "answer": 30208,
+      "code": 30208,
+      "firstCorrectUseful": 30208,
+      "firstUseful": 30208,
+      "baseSettled": 29588
+    },
+    "harness": {
+      "runId": "run-a2fab8a43875f041",
+      "verdict": "pass",
+      "videoSha256": "4caab3adba17cfa5075bd52affd43e20b2775cc85f5d25a7af1119e75644bc4b"
+    },
+    "capture": "ff47b3ea-4212-40ce-b780-4e2364896200",
+    "selected": "ff47b3ea-4212-40ce-b780-4e2364896200",
+    "thread": "b153efc8-c255-4552-ab08-393eb0cd9d44",
+    "question": "620dec19-80cc-4e47-ab50-da40167146dd",
+    "sources": [
+      "620dec19-80cc-4e47-ab50-da40167146dd",
+      "ff47b3ea-4212-40ce-b780-4e2364896200"
+    ],
+    "target": "local",
+    "calls": [
+      {
+        "at": 1798737058265,
+        "answer": "620dec19-80cc-4e47-ab50-da40167146dd",
+        "model": "minimax/MiniMax-M3",
+        "role": "route",
+        "level": 0,
+        "start_ms": 5001,
+        "end_ms": 6016,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798737058406,
+        "answer": "620dec19-80cc-4e47-ab50-da40167146dd",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "route",
+        "level": 0,
+        "start_ms": 2401,
+        "end_ms": 6157,
+        "first_ms": 6016,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 8965,
+        "output_tokens": 6,
+        "reported_cost": 0.00141717
+      },
+      {
+        "at": 1798737077217,
+        "answer": "ff47b3ea-4212-40ce-b780-4e2364896200",
+        "model": "minimax/MiniMax-M3",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 8274,
+        "end_ms": 24967,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798737081678,
+        "answer": "ff47b3ea-4212-40ce-b780-4e2364896200",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 0,
+        "start_ms": 8274,
+        "end_ms": 29429,
+        "first_ms": 23842,
+        "provider_finished": true,
+        "repair": false,
+        "input_tokens": 9040,
+        "output_tokens": 1088,
+        "reported_cost": 0.00262272
+      },
+      {
+        "at": 1798737082353,
+        "answer": "ca4dfb3c-5a72-44a9-8627-8c02696f7027",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 2,
+        "start_ms": 24968,
+        "end_ms": 30103,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      },
+      {
+        "at": 1798737082458,
+        "answer": "9c3a0cbd-9367-44cc-a5cf-1b25449b1605",
+        "model": "minimax/MiniMax-M3.1-Flash",
+        "role": "solution",
+        "level": 1,
+        "start_ms": 24968,
+        "end_ms": 30209,
+        "first_ms": null,
+        "provider_finished": false,
+        "repair": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "reported_cost": null
+      }
+    ],
+    "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+    "baselinePassed": true,
+    "clip": {
+      "path": "reader/invariant-firefox-oranges-hybrid-2.mp4",
+      "sha256": "efcdd9f29082d52124ab27af8f624e71c5b2404632c7c7b88384cd5a2fe8d978"
+    },
+    "limit": {
+      "result": "pass",
+      "ms": 16
+    },
+    "passed": true
+  }
+]

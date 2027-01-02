@@ -17,9 +17,6 @@ pub struct CiRun {
     pub critical_path_job: Option<String>,
     pub critical_path_s: Option<f64>,
     pub parallel_efficiency: Option<f64>,
-    /// The earlier run of the same workflow a dashboard suggestion compares this one to, and the one-sentence suggestion.
-    pub baseline_run_id: Option<String>,
-    pub suggestion: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -117,17 +114,15 @@ pub struct CiTask {
     pub cpu_s: Option<f64>,
     pub workflow: Option<String>,
     pub gh_job: Option<String>,
-    pub cache_stage: Option<String>,
     pub attempt: Option<String>,
-    pub restored_key: Option<String>,
-    pub dir_has_hash: Option<i64>,
-    pub db_has_hash: Option<i64>,
-    pub miss_reason: Option<String>,
-    pub miss_detail: Option<String>,
     pub cores_used: Option<f64>,
     pub concurrent: Option<i64>,
     pub cpu_avg: Option<f64>,
     pub mem_peak_mb: Option<f64>,
+    /// The shard job the task ran in (`rust-flow 16/29`); absent on rows stored before 0.6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub shard: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -237,6 +232,28 @@ pub struct CiConcurrency {
     pub headroom: i64,
 }
 
+/// One reading of a job's runner sampler (about every 5 s): `t` in epoch seconds, `cpu` and `iowait_pct` in percent, `psi_*` the pressure stall percentages.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CiSample {
+    pub run_id: String,
+    /// The Actions display name of the job (`rust-flow 16/29`).
+    pub job: String,
+    pub t: i64,
+    pub cpu: f64,
+    pub mem_used_mb: f64,
+    pub mem_total_mb: Option<f64>,
+    pub iowait_pct: Option<f64>,
+    pub load1: Option<f64>,
+    pub swap_used_mb: Option<f64>,
+    pub psi_cpu: Option<f64>,
+    pub psi_mem: Option<f64>,
+    pub psi_io: Option<f64>,
+    pub procs_running: Option<i64>,
+    pub read_kb: Option<i64>,
+    pub write_kb: Option<i64>,
+}
+
 /// What the job's samples say about one task that ran; it completes the task's own row.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -248,17 +265,6 @@ pub struct CiTaskResources {
     pub concurrent: i64,
     pub cpu_avg: Option<f64>,
     pub mem_peak_mb: Option<f64>,
-}
-
-/// Why a task that ran did not replay, as classified from the history.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct CiMissReason {
-    pub run_id: String,
-    pub task: String,
-    pub hash: String,
-    pub reason: String,
-    pub detail: String,
 }
 
 /// One job's tasks over the last runs: how many replayed, and of those that ran, how many had a hash no earlier run executed and how many one an earlier run had executed and passed.

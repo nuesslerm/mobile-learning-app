@@ -1,5 +1,5 @@
 // The Orca codec sidecar of the step interpreter: the phone's own pinned `DirectRpcClient` (keys, e2ee handshake, request tracker) behind one
-// JSON object per line on stdio (docs/plans/mimic/orca-phone-protocol.md). The host comes from the environment as for the `script` driver
+// JSON object per line on stdio (docs/solutions/testing/mimic-orca-phone-protocol.md). The host comes from the environment as for the `script` driver
 // (target.ts), or is an orcad provisioned at the pin. Control lines carry an `id` and are answered `{id, ok}` or `{id, error}`; frames of an open
 // stream and the end of the connection are unsolicited `{event}` lines in arrival order. Every decision (windows, ordering, masking, step
 // shapes) is the Rust interpreter's; this process only reports what crossed the client.
@@ -85,6 +85,31 @@ export function sidecar(deps: Deps) {
     client?.close()
     client = undefined
   }
+  const connect = async (input: Extract<Message, { op: 'connect' }>['input']): Promise<Json> => {
+    drop()
+    const { DirectRpcClient } = await deps.load()
+    const host = await target()
+    const token = input?.device_token ?? host.deviceToken
+    installCloseTap()
+    ;(globalThis as { __mimicHandshakeTap?: unknown }).__mimicHandshakeTap = wantHandshake
+      ? (e: { stage: string; dir: string; payload: unknown }) => deps.emit({ event: 'handshake', stage: e.stage, dir: e.dir, payload: maskHandshake(e.payload, token) })
+      : undefined
+    closeTap = wantClose
+      ? (code, reason) => {
+          deps.emit({ event: 'close', code, reason })
+          closeSeen = true
+        }
+      : undefined
+    client = new DirectRpcClient(host.endpoint, token, input?.server_public_key_b64 ?? host.serverPublicKeyB64, {})
+    return { state: await connected(client, input?.timeout_ms ?? 10_000) }
+  }
+  const request = async (phone: PhoneClient, { method, params, timeout_ms }: Extract<Message, { op: 'request' }>['input']): Promise<Json> => {
+    try {
+      return { response: maskPaths(withoutId(await phone.sendRequest(method, params ?? undefined, { timeoutMs: timeout_ms ?? 10_000 }))) }
+    } catch (e) {
+      return { client_error: (e as Error).message }
+    }
+  }
   return {
     async handle(message: Message): Promise<Json> {
       switch (message.op) {
@@ -99,33 +124,10 @@ export function sidecar(deps: Deps) {
           wantHandshake = message.input?.handshake === true
           wantClose = message.input?.close === true
           return {}
-        case 'connect': {
-          drop()
-          const { DirectRpcClient } = await deps.load()
-          const host = await target()
-          const token = message.input?.device_token ?? host.deviceToken
-          installCloseTap()
-          ;(globalThis as { __mimicHandshakeTap?: unknown }).__mimicHandshakeTap = wantHandshake
-            ? (e: { stage: string; dir: string; payload: unknown }) => deps.emit({ event: 'handshake', stage: e.stage, dir: e.dir, payload: maskHandshake(e.payload, token) })
-            : undefined
-          closeTap = wantClose
-            ? (code, reason) => {
-                deps.emit({ event: 'close', code, reason })
-                closeSeen = true
-              }
-            : undefined
-          client = new DirectRpcClient(host.endpoint, token, message.input?.server_public_key_b64 ?? host.serverPublicKeyB64, {})
-          return { state: await connected(client, message.input?.timeout_ms ?? 10_000) }
-        }
-        case 'request': {
-          if (!client) return { client_error: 'not connected' }
-          try {
-            const { method, params, timeout_ms } = message.input
-            return { response: maskPaths(withoutId(await client.sendRequest(method, params ?? undefined, { timeoutMs: timeout_ms ?? 10_000 }))) }
-          } catch (e) {
-            return { client_error: (e as Error).message }
-          }
-        }
+        case 'connect':
+          return connect(message.input)
+        case 'request':
+          return client ? request(client, message.input) : { client_error: 'not connected' }
         case 'subscribe': {
           if (!client) return { client_error: 'not connected' }
           const sub = `s${counter++}`

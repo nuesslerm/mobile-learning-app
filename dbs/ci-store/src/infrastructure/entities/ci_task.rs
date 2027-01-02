@@ -22,17 +22,12 @@ pub struct Model {
     pub cpu_s: Option<f64>,
     pub workflow: Option<String>,
     pub gh_job: Option<String>,
-    pub cache_stage: Option<String>,
     pub attempt: Option<String>,
-    pub restored_key: Option<String>,
-    pub dir_has_hash: Option<i64>,
-    pub db_has_hash: Option<i64>,
-    pub miss_reason: Option<String>,
-    pub miss_detail: Option<String>,
     pub cores_used: Option<f64>,
     pub concurrent: Option<i64>,
     pub cpu_avg: Option<f64>,
     pub mem_peak_mb: Option<f64>,
+    pub shard: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

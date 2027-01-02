@@ -1,13 +1,15 @@
+// @vitest-environment jsdom
+import { renderHook } from '@lib/flow-test-harness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createNavigationTouchStore } from '../navigationTouchStore';
+import { useNavigationTouchStore } from '../navigationTouchStore';
 
 describe('navigation touch protection', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] }));
   afterEach(() => vi.useRealTimers());
 
   it('given a library touch, when the same tap burst reaches a sheet, then protection follows the last tap until it expires', () => {
-    const store = createNavigationTouchStore();
+    const store = renderHook(() => useNavigationTouchStore()).result.current;
     const sheet = '/leetcode/two-sum/description';
 
     expect(store.capture('/', 40, 50)).toBe(false);
@@ -27,7 +29,7 @@ describe('navigation touch protection', () => {
   });
 
   it('given a library touch, when a distant tap reaches another page, then the old touch no longer blocks anything', () => {
-    const store = createNavigationTouchStore();
+    const store = renderHook(() => useNavigationTouchStore()).result.current;
     store.capture('/', 40, 50);
 
     expect(store.capture('/settings', 100, 50)).toBe(false);

@@ -12,9 +12,7 @@
    "jobs": 6,
    "critical_path_job": "trigger > wf-build > plan > react-performance (tamagui)",
    "critical_path_s": 322.0,
-   "parallel_efficiency": 0.5528205128205128,
-   "baseline_run_id": "48225529472",
-   "suggestion": "Queue time dropped from 721s to 14s and runner time from 1321s to 539s; compare both runs' job-level timings and runner allocation to see which jobs account for the wall-clock drop from 618s to 325s."
+   "parallel_efficiency": 0.5528205128205128
   },
   {
    "run_id": "48157977493",
@@ -28,9 +26,7 @@
    "jobs": 3,
    "critical_path_job": "trigger > wf-build > plan",
    "critical_path_s": 225.0,
-   "parallel_efficiency": 0.9692982456140351,
-   "baseline_run_id": null,
-   "suggestion": null
+   "parallel_efficiency": 0.9692982456140351
   }
  ],
  "CiJob": [
@@ -153,13 +149,7 @@
    "cpu_s": 3.1,
    "workflow": "mobile_core+lint+pre-release-testing",
    "gh_job": "core-tests",
-   "cache_stage": null,
    "attempt": "1",
-   "restored_key": null,
-   "dir_has_hash": null,
-   "db_has_hash": null,
-   "miss_reason": "never-stored",
-   "miss_detail": "no earlier run executed this hash",
    "cores_used": 4.287690179806362,
    "concurrent": 1,
    "cpu_avg": 29.0,
@@ -181,13 +171,7 @@
    "cpu_s": 0.0,
    "workflow": "mobile_build+publish+release-testing",
    "gh_job": "e2e-tests",
-   "cache_stage": null,
    "attempt": "1",
-   "restored_key": null,
-   "dir_has_hash": null,
-   "db_has_hash": null,
-   "miss_reason": null,
-   "miss_detail": null,
    "cores_used": null,
    "concurrent": null,
    "cpu_avg": null,
@@ -221,7 +205,7 @@
    "job": "core-tests",
    "stage": "",
    "shard": "",
-   "layer": "pnpm",
+   "layer": "packages",
    "phase": "restore",
    "key_requested": "pnpm-Linux-X64-1f0cb9ce329e107acbf388628df0ff104bda05fd1621626202de36851e8ddc65",
    "key_matched": "pnpm-Linux-X64-1f0cb9ce329e107acbf388628df0ff104bda05fd1621626202de36851e8ddc65",
@@ -242,7 +226,7 @@
    "job": "core-tests",
    "stage": "flow-tests",
    "shard": "",
-   "layer": "sccache",
+   "layer": "compiler",
    "phase": "restore",
    "key_requested": null,
    "key_matched": null,
@@ -480,15 +464,6 @@
    "concurrent": 1,
    "cpu_avg": 29.0,
    "mem_peak_mb": 1275.0
-  }
- ],
- "CiMissReason": [
-  {
-   "run_id": "48231156717",
-   "task": "expo-hello-world-app-2-workspace:typecheck",
-   "hash": "5226639116011360462",
-   "reason": "never-stored",
-   "detail": "no earlier run executed this hash"
   }
  ],
  "CiJobHitRate": [

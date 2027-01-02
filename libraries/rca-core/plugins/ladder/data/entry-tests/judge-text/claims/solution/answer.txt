@@ -1,0 +1,1 @@
+{"a":"supported","b":"contradicted","c":"supported","d":"not stated","e":"supported","f":"contradicted","g":"contradicted","h":"not stated"}

@@ -107,7 +107,7 @@ fn given_a_report_when_run_twice_then_the_regressions_are_stored_and_read_back_b
     let second = run_wf(&["perf", "report", "--json"], &opts(&db));
     assert_eq!((first.exit_code, second.exit_code), (0, 0));
 
-    let stored = wf_bucket::frame_history::regressions(&db, "ci/12/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
+    let stored = ci_database::frame_history::regressions(&db, "ci/12/android/sdk-emulator-480x1040-60hz/tamil-review/2026-12-02T10:00:00Z/bbb").unwrap();
 
     let mut seen: Vec<(&str, &str)> = stored.iter().map(|r| (r.metric.as_str(), r.verdict.as_str())).collect();
     seen.sort_unstable();
@@ -128,6 +128,19 @@ fn given_no_data_when_reported_then_it_says_what_is_missing_and_the_next_step_an
     let error = json_of(&unmatched);
     assert_eq!(error["ok"], false);
     assert!(error["error"].as_str().unwrap().contains("no performance runs for --run 99"), "{error}");
+}
+
+#[test]
+fn given_a_database_without_runs_when_reported_then_the_report_is_written_with_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (db, out) = (tmp.path().join("history.sqlite"), tmp.path().join("report.json"));
+    assert_eq!(run_wf(&["perf", "history"], &opts(&db)).exit_code, 0);
+
+    let run = run_wf(&["perf", "report", "--out", out.to_str().unwrap(), "--json"], &opts(&db));
+
+    assert_eq!(run.exit_code, 0, "{}", run.stderr);
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!((&written["ok"], &written["reports"]), (&json!(true), &json!([])));
 }
 
 #[test]

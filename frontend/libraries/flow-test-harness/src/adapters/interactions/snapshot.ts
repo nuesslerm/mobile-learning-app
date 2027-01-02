@@ -47,16 +47,27 @@ function defaultOutDir(): string {
 }
 
 // Tamagui and react-native-web insert rules through the CSSOM, so a <style> element's text is often empty; serialise the live rules.
+function rulesOf(sheet: CSSStyleSheet): string[] {
+  try {
+    return Array.from(sheet.cssRules, (rule) => rule.cssText);
+  } catch {
+    return [sheet.ownerNode?.textContent ?? ''];
+  }
+}
+
+// Every mount of a file's tests adds its whole stylesheet again. The last copy of a rule decides the cascade, so only that one is kept.
 function headStyles(doc: Document = document): string[] {
-  return Array.from(doc.styleSheets).map((sheet) => {
-    let rules = '';
-    try {
-      rules = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
-    } catch {
-      rules = sheet.ownerNode?.textContent ?? '';
-    }
-    return `<style>${rules}</style>`;
-  });
+  const kept = new Set<string>();
+  const styles: string[] = [];
+  for (const sheet of Array.from(doc.styleSheets).reverse()) {
+    const rules = rulesOf(sheet).reverse().filter((rule) => {
+      const repeated = kept.has(rule);
+      kept.add(rule);
+      return !repeated;
+    });
+    if (rules.length) styles.push(`<style>${rules.reverse().join('\n')}</style>`);
+  }
+  return styles.reverse();
 }
 
 // Serialize body with a copy of the live tree so the stored layout boxes can be

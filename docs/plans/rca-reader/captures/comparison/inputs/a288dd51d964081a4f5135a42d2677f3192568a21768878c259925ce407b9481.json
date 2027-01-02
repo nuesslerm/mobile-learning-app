@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Shared worker notes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Design proposal. Our shared worker should support ES module imports.\nCallers currently pass a script URL and optionally a name.\nHow should an application opt into module loading?"
+    }
+  ],
+  "scope": "visible"
+}

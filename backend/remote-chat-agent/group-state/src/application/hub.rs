@@ -1,6 +1,6 @@
 //! The write path of the state groups: every write goes through the hub, so the change log of a scope sees exactly the writes the store kept.
 use crate::application::ports::StateStore;
-use crate::domain::change_log::{ChangeLog, Since, KEEP};
+use crate::domain::change_log::{ChangeLog, Since};
 use agent_api_state::watch::SubscribeResult;
 use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -19,22 +19,9 @@ pub struct StateHub {
 }
 
 impl StateHub {
-    pub fn new(store: Arc<dyn StateStore>) -> StateHub {
-        let micros = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64);
-        StateHub::starting_at(store, KEEP, micros)
-    }
-
-    /// A hub whose streams count on from `base`, which must exceed every `seq` an earlier run of the service gave out.
-    pub fn from_base(store: Arc<dyn StateStore>, base: u64) -> StateHub {
-        StateHub::starting_at(store, KEEP, base)
-    }
-
-    /// A hub that keeps `keep` events per scope.
-    pub fn keeping(store: Arc<dyn StateStore>, keep: usize) -> StateHub {
-        StateHub::starting_at(store, keep, 0)
-    }
-
-    pub fn starting_at(store: Arc<dyn StateStore>, keep: usize, base: u64) -> StateHub {
+    /// A hub that keeps `keep` events per scope and whose streams count on from `base`, which must exceed every `seq` an earlier run of the
+    /// service gave out.
+    pub fn new(store: Arc<dyn StateStore>, keep: usize, base: u64) -> StateHub {
         StateHub { store, log: Mutex::new(ChangeLog::new(keep, base)) }
     }
 

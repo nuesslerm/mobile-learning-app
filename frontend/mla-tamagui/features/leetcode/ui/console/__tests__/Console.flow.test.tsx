@@ -126,8 +126,8 @@ describe('the Testcase tab', () => {
     expect(before).toMatchObject({ customCaseIds: [], selectedCaseId: 'bundled:2' });
     expect(after).toMatchObject({ customCaseIds: ['custom:0'], selectedCaseId: 'custom:0' });
 
-    const receiptFile = process.env.WF_FUZZER_STATE_FILE;
-    const runId = process.env.WF_FUZZER_RUN_ID;
+    const receiptFile = process.env.WF_UI_STATE_FILE;
+    const runId = process.env.WF_UI_RUN_ID;
     if (receiptFile && runId) {
       const receipt = consoleCasesTransitionSchema.parse({
         kind: 'state', projection: 'leetcode.console-cases/1', runId, before, after,
@@ -170,9 +170,9 @@ describe('the Testcase tab', () => {
   });
 
   it('given two custom cases, when the footer Reset is tapped, then only the bundled chips remain and Case 1 is selected', async () => {
-    await openEditor();
-    await tap('ConsoleBarOpen');
-    // this wait has timed out under the Orca skin without a cause found: what is on screen then goes into the failure
+    const session = await openEditor();
+    await setKeyboard(true);
+    await session.tap('ConsoleBarOpen');
     await waitFor(() => expect(screen.queryByTestId('ConsoleSheet'), onScreenWithoutTheSheet()).not.toBeNull());
     const bundled = chipCount();
     await tap('ConsoleChipAdd');
@@ -284,25 +284,25 @@ describe('the close paths', () => {
 
     it('given the console open, when the hardware back handler runs, then it closes and answers true, and while closed no handler is registered', async () => {
       (Platform as { OS: string }).OS = 'android';
-      const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+      const listeners: Parameters<typeof BackHandler.addEventListener>[1][] = [];
       // oxlint-disable-next-line no-restricted-properties -- react-native's BackHandler is a native API with no runtime in jsdom
       const add = vi.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-        handlers.push(handler);
-        return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+        listeners.push(handler);
+        return { remove: () => void listeners.splice(listeners.indexOf(handler), 1) };
       });
       await openEditor();
-      expect(handlers).toHaveLength(0);
+      expect(listeners).toHaveLength(0);
 
       await tap('ConsoleBarOpen');
-      await waitFor(() => expect(handlers).toHaveLength(1));
+      await waitFor(() => expect(listeners).toHaveLength(1));
       let answer = false;
       await waitFor(() => {
-        answer = handlers[0]?.({} as never) ?? false;
+        answer = listeners[0]?.({} as never) ?? false;
       });
 
       expect(answer).toBe(true);
       await waitFor(() => expect(screen.queryByTestId('ConsoleSheet')).toBeNull());
-      expect(handlers).toHaveLength(0);
+      expect(listeners).toHaveLength(0);
       expect(add).toHaveBeenCalled();
     });
   });

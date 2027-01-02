@@ -84,12 +84,21 @@ fn a_run_is_published_as_a_local_bundle_and_a_metrics_row() {
     assert!(row["run_id"] == run_id.as_str() && row["note"].as_str().unwrap().starts_with(&format!("bundle {run_id}/bundle.json")), "{row}");
     assert!(posted[0].auth.as_deref().is_some_and(|a| a.starts_with("Basic ")));
 
+    // Given a space-saving mirror with a hard link to an original screenshot
+    let original = dir.join("out/step.png");
+    let copy = folder.join("out/step.png");
+    std::fs::remove_file(&copy).unwrap();
+    std::fs::hard_link(&original, &copy).unwrap();
     // When the same run is published again and the table already holds its run_id
     ords.clear();
     ords.queue(vec![MockReply::text(400, "ORA-00001: unique constraint (HEALTH_RPT.TEST_RUNS_RUN_ID) violated RUN_ID"), MockReply::json(200, json!({ "items": [{ "id": 41 }] })), MockReply::json(200, json!({})), MockReply::json(201, json!({}))], false);
     let again = s.run(&["test", "publish", &path, "--ran-on", "sandbox", "--out", &out_arg], &env);
     // Then the run is listed once and first, and its row is replaced: looked up by run_id, deleted by id, inserted again
     assert_eq!(again.exit_code, 0, "{}{}", again.stdout, again.stderr);
+    // Then the screenshot survives and the new bundle can be edited independently.
+    assert_eq!(std::fs::read(&copy).unwrap(), b"png");
+    std::fs::write(&copy, b"edited").unwrap();
+    assert_eq!(std::fs::read(&original).unwrap(), b"png");
     let index = read_json(&out_dir.join("index.json"));
     assert_eq!(index["runs"].as_array().unwrap().iter().map(|r| r["runId"].as_str().unwrap()).collect::<Vec<_>>(), [run_id.as_str(), "run-older"]);
     let calls: Vec<String> = ords.requests().iter().map(|q| format!("{} {}", q.method, q.url.split('?').next().unwrap())).collect();
@@ -153,7 +162,7 @@ fn a_run_is_published_as_a_local_bundle_and_a_metrics_row() {
 
 #[test]
 fn a_bundle_carries_what_the_build_cache_did_since_the_last_publish_and_only_once() {
-    // Given a run dir, and the stats of two shim runs that just stopped beside one an hour old, as `wf test run --stage` leaves them
+    // Given a run dir, and the stats of two shim runs that just stopped beside one an hour old, as `wf ci run` leaves them
     let s = SlotSandbox::new("wf-flow-publish-cache-");
     let dir = s.repo.join("runs/t-1");
     s.file("runs/t-1/report.json", run_report(&dir).to_string());
@@ -220,4 +229,171 @@ fn simulator_recordings_keep_the_device_and_revision_when_published() {
     assert_eq!(bundle["metrics"]["sha"], report["sha"]);
     assert_eq!(bundle["nativeDevice"], report["nativeDevice"]);
     assert!(bundle_dir.join("run.mp4").is_file());
+}
+
+#[test]
+fn reader_recordings_get_a_replay_alongside_the_usual_report() {
+    // Given a failed Reader run with a trace and a later run with only device timings.
+    let s = SlotSandbox::new("wf-flow-reader-");
+    let out = s.repo.join("out");
+    let publish = |name: &str, script: &str, trace: bool| {
+        let dir = s.repo.join(name);
+        let mut report = run_report(&dir);
+        report["script"] = json!(script);
+        report["timing"]["timeline"] = json!([{"kind":"call","name":"tap_on","t0":105,"ms":42,"outcome":"ok"},
+            {"kind":"call","name":"extended_wait_until:condition","t0":148,"ms":1200,"outcome":"ok"},
+            {"kind":"call","name":"take_screenshot","t0":2400,"ms":200,"outcome":"ok"},
+            {"kind":"call","name":"take_screenshot","t0":5200,"ms":200,"outcome":"ok"}]);
+        report["screenshots"] = json!([{"href":"review-1-explanation-1.png"},{"href":"sources.png"}]);
+        s.file(&format!("{name}/report.json"), report.to_string());
+        s.file(&format!("{name}/report.html"), r#"<main><video src="run.mp4"></video></main>"#);
+        s.file(&format!("{name}/run.mp4"), "clip");
+        if trace {
+            s.file(&format!("{name}/rca.json"), json!({
+                "masked":name == "masked", "title":"Flight </script><script>unexpected()",
+                "originMs":300, "videoStartMs":100, "secondOriginMs":710,
+                "firstSample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":1,"passed":true,"private":"UNUSED_SECRET"},
+                "sample":{"experiment":"Trial", "revision":"fe6249650", "task":"Flight", "browser":"Chrome", "mode":"ax", "target":"local","step":2,"passed":false,
+                  "pipeline":"parallel","stages":[{"stage":"code","model":"Sol","effort":"low","tokens":42,
+                  "promptVersion":"code@1.2.0","prompt":"UNUSED_SECRET","context":"UNUSED_SECRET"}],
+                  "status":"failed","outcome":"deadline","checks":{"passed":2,"total":3,"private":"UNUSED_SECRET"},"missing":["Cost","UNUSED_SECRET"],"payload":"UNUSED_SECRET"},
+                "waits":[{"name":"Wait for all approaches","detail":"Press 1 settled"}],
+                "spans":[{"name":"First delta","kind":"stream","startMs":400,"endMs":555,"requestId":"../UNUSED_SECRET"},
+                         {"name":"M3","kind":"model","startMs":303,"endMs":601,"requestId":"1ad87397-7c19-48ff-acdd-dd1e82be5748","prompt":"UNUSED_SECRET"},
+                         {"name":"Finished","kind":"settle","startMs":720,"endMs":720}],
+                "private":"UNUSED_SECRET"
+            }).to_string());
+        }
+        let r = s.run(&["test","publish",dir.to_str().unwrap(),"--out",out.to_str().unwrap(),"--no-record"], &[]);
+        assert_eq!(r.exit_code, 0, "{}", r.stderr);
+        last_json(&r)
+    };
+    s.file("out/metrics-only.json", json!([{
+        "id":"run-archived", "started":"2026-10-15T10:00:00Z", "device":"android",
+        "sample":{"experiment":"Earlier", "revision":"2470d79a1", "task":"Flight", "browser":"Chrome",
+            "mode":"ax", "target":"local", "step":2, "passed":true},
+        "spans":[{"name":"Finished","kind":"settle","startMs":600,"endMs":600}], "origin":100
+    }]).to_string());
+    // When both are published, including the first again.
+    let first = publish("first", "capture.lua", true);
+    let next = publish("second", "e2e/reader.lua", false);
+    publish("first", "capture.lua", true);
+    // Then the dashboard always links to the original recording and report and lists each run once.
+    assert_eq!(first["replay"], "rca.html");
+    assert_eq!(next["replay"], "rca.html");
+    let dir = out.join(first["runId"].as_str().unwrap());
+    let report = std::fs::read_to_string(dir.join("report.html")).unwrap();
+    assert!(report.contains("rca.html?trace=1"));
+    // Then playback includes the scrolled explanation, without extending into Sources.
+    assert!(report.contains("run.mp4#t=0.200,3.500"));
+    assert!(!report.contains("UNUSED_SECRET"));
+    let replay = std::fs::read_to_string(dir.join("rca.html")).unwrap();
+    for token in ["First delta", "tap_on", "run.mp4", "report.html"] { assert!(replay.contains(token)); }
+    assert!(!replay.contains("UNUSED_SECRET") && !replay.contains("<script>unexpected()"));
+    let trace = read_json(&dir.join("replay.json"));
+    assert_eq!(trace["sample"]["passed"], false);
+    assert_eq!(trace["sample"]["revision"], "fe6249650");
+    assert_eq!(trace["spans"][4]["name"], "Wait for all approaches");
+    assert_eq!(trace["spans"][4]["detail"], "Press 1 settled");
+    assert_eq!(trace["spans"][5]["kind"], "review");
+    assert_eq!(trace["spans"][6]["kind"], "device");
+    assert_eq!(trace["spans"][1]["requestId"], "1ad87397-7c19-48ff-acdd-dd1e82be5748");
+    assert!(trace["spans"][0]["requestId"].is_null());
+    let bundle = read_json(&dir.join("bundle.json"));
+    assert_eq!(bundle["replay"], "rca.html");
+    assert!(bundle["files"].as_array().unwrap().iter().any(|f| f["path"] == "rca.html"));
+    let index = read_json(&out.join("index.json"));
+    assert_eq!(index["runs"].as_array().unwrap().len(), 2);
+    assert_eq!(index["runs"][0]["replay"], "rca.html");
+    let catalog = std::fs::read_to_string(out.join("rca.html")).unwrap();
+    let trends = std::fs::read_to_string(out.join("trends.html")).unwrap();
+    let metrics = read_json(&out.join("metrics-only.json"));
+    assert_eq!(metrics.as_array().unwrap().len(), 3);
+    assert_eq!(metrics[0]["id"], "run-archived");
+    assert!(!catalog.contains("run-archived"));
+    let data = trends.split_once(r#"id="data">"#).unwrap().1.split_once("</script>").unwrap().0;
+    let published: Vec<Value> = serde_json::from_str(data).unwrap();
+    assert_eq!(published.len(), 3);
+    assert_eq!(published[0]["id"], "run-archived");
+    assert_eq!(published[0]["available"], false);
+    assert_eq!(published[0]["sample"]["passed"], true);
+    assert_eq!(published[1]["available"], true);
+    assert_eq!(published[1]["sample"]["passed"], false);
+    assert_eq!(published[1]["sample"]["pipeline"], "parallel");
+    let stage = &published[1]["sample"]["stages"][0];
+    assert_eq!(stage["tokens"], 42);
+    assert_eq!(stage["promptVersion"], "code@1.2.0");
+    assert!(stage["prompt"].is_null() && stage["context"].is_null());
+    assert_eq!(metrics[1]["firstSample"]["passed"], true);
+    assert_eq!(metrics[1]["secondOriginMs"], 710);
+    assert_eq!(metrics[1]["sample"]["finding"], "RCA timed out before finishing the answer.");
+    assert_eq!(metrics[1]["sample"]["missing"], json!(["Cost"]));
+    assert_eq!(metrics[1]["sample"]["checks"], json!({"passed":2,"total":3}));
+    assert!(catalog.contains("trends.html"));
+    assert!(!trends.contains("UNUSED_SECRET") && !trends.contains("<script>unexpected()"));
+    assert!(!trends.contains("1ad87397-7c19-48ff-acdd-dd1e82be5748"));
+    for item in [first, next] {
+        assert!(trends.contains(item["runId"].as_str().unwrap()));
+        assert!(catalog.contains(&format!("{}/run.mp4", item["runId"].as_str().unwrap())));
+    }
+    // When the same model trace accompanies a masked recording, then no private request can be opened.
+    let masked = publish("masked", "masked.lua", true);
+    let public = out.join(masked["runId"].as_str().unwrap());
+    let data = read_json(&public.join("replay.json"));
+    assert_eq!(data["masked"], true);
+    assert!(data["spans"][1]["requestId"].is_null());
+    let html = std::fs::read_to_string(public.join("rca.html")).unwrap();
+    assert!(!html.contains("1ad87397-7c19-48ff-acdd-dd1e82be5748"));
+
+}
+
+#[test]
+fn given_reader_feed_events_when_published_then_only_diagnostics_and_answer_references_survive() {
+    // Given interleaved streams, a duplicate provider start and sensitive log data
+    let s = SlotSandbox::new("wf-reader-feed-");
+    let input = s.repo.join("service.log");
+    let out = s.repo.join("private");
+    let mut event = json!({"event":"reader.model_progress","request_id":"abc","timestamp":"2027-01-02T18:00:00Z",
+        "model":"claude-opus-5-6","start_ms":1,"first_ms":20,"text":"private-text","input":"hybrid",
+        "parts":json!({"Answer":{"start_ms":20,"first_ms":21,"secret":"private-text"}}).to_string()});
+    let mut lines = vec!["noise".to_owned(), event.to_string()];
+    lines.push(json!({"event":"reader.executor_input","request_id":"abc","line_bytes":1111919,"images":2,"timestamp":"2027-01-02T18:00:00.010Z","request":"private-text"}).to_string());
+    event["request_id"] = json!("def");
+    lines.push(event.to_string());
+    event["request_id"] = json!("abc");
+    event["outcome"] = json!("error");
+    event["role"] = json!("solution");
+    event["failure"] = json!("line_limit");
+    event["answer"] = json!("519992b5-ab8d-41b1-a19c-c4f54572fa9f");
+    event["generation"] = json!(1);
+    event["event"] = json!("reader.model_attempt");
+    event["end_ms"] = json!(101);
+    event["level"] = json!(1);
+    event["reported_cost"] = json!(0.1234);
+    lines.push(event.to_string().replace("0.1234", "0.[REDACTED]"));
+    lines.push(json!({"event":"reader.provider_started","request_id":"abc","timestamp":"2027-01-02T18:00:01Z"}).to_string());
+    s.file("service.log", lines.join("\n"));
+    // When the private dashboard consumes the log
+    let r = s.run(&["test","publish","--reader-log",input.to_str().unwrap(),"--out",out.to_str().unwrap()],&[]);
+    assert_eq!(r.exit_code,0,"{}{}",r.stdout,r.stderr);
+    // Then only the second invocation is still running, and no content or scored metrics escaped
+    let body = std::fs::read_to_string(out.join("latest.json")).unwrap();
+    let data: Value = serde_json::from_str(&body).unwrap();
+    let rows = data["entries"].as_array().unwrap();
+    assert_eq!(rows.len(),2);
+    assert_eq!(rows[0]["outcome"],"running");
+    assert_eq!(rows[1]["outcome"],"error");
+    assert_eq!(rows[1]["elapsed"],101);
+    assert_eq!(rows[1]["level"],1);
+    assert_eq!(rows[1]["bytes"],1111919);
+    assert_eq!(rows[1]["images"],2);
+    assert_eq!(rows[1]["sentAt"],"2027-01-02T18:00:00.010Z");
+    assert_eq!(rows[1]["failure"],"line_limit");
+    assert_eq!(rows[1]["role"],"solution");
+    assert_eq!(rows[1]["answer"],event["answer"]);
+    assert_eq!(rows[1]["generation"],1);
+    assert_eq!(rows[1]["sections"]["Answer"]["first"],21);
+    assert!(!body.contains("private-text"));
+    assert!(!out.join("metrics-only.json").exists());
+    assert!(out.join("trends.html").exists());
 }

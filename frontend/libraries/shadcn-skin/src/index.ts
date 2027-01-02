@@ -37,4 +37,4 @@ export const shadcnSkin = {
   ...sourceControlEntries,
 } as Skin;
 
-export { ShadcnRootProvider, ShadcnThemeProvider } from './adapters/theme/providers';
+export { ShadcnRootProvider, ShadcnThemeProvider, useShadcnSkinTheme } from './adapters/theme/providers';

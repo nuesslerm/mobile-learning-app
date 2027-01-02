@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+
+// Given a blocked worker, when another worker starts, then each claims its own input exactly once.
+const first = Promise.withResolvers<number>();
+const second = Promise.withResolvers<number>();
+const calls: number[] = [];
+const jobs = [
+  () => { calls.push(0); return first.promise; },
+  () => { calls.push(1); return second.promise; },
+  () => { calls.push(2); throw "sync"; },
+  () => { calls.push(3); return Promise.reject("async"); },
+];
+Object.freeze(jobs);
+const done = pool(jobs, 2);
+await Promise.resolve();
+assert.deepEqual(calls, [0, 1], "duplicate job");
+second.resolve(4);
+await second.promise;
+first.resolve(0);
+assert.deepEqual(await done, [
+  { ok: true, value: 0 }, { ok: true, value: 4 },
+  { ok: false, error: "sync" }, { ok: false, error: "async" },
+]);
+assert.deepEqual(calls, [0, 1, 2, 3]);
+
+// Given invalid limits, when submitting, then reject before starting any jobs.
+for (const n of [0, 1.5, -1]) await assert.rejects(pool(jobs, n), RangeError);
+assert.deepEqual(calls, [0, 1, 2, 3]);
+assert.deepEqual(await pool([], 4), []);

@@ -2,23 +2,23 @@
 
 Read the versioned docs at https://docs.expo.dev/versions/v58.0.0/ before writing Expo code.
 
-This file holds only the always-on rules, each in a few lines with a pointer: the long text lives in `docs/solutions/` and is never pasted back here (the byte budget of `wf check --budget` enforces it). Area how-to is in nested `AGENTS.md` files that load under `frontend/mla-tamagui/`, `frontend/mla-tamagui/features/`, `infra/oracle-cloud/`, `.agents/`. Vocabulary: `CONCEPTS.md`. Open debt: `docs/known-gaps.md`.
+Keep always-on rules brief (`wf check --budget`). Details live in `docs/solutions/` and in the nested `AGENTS.md` of a folder (`.agents/instructions/` holds them all by path); a review applies those of every changed path. See `CONCEPTS.md` and `docs/known-gaps.md`.
 
 ## Links
 
-Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
+Every URL or deep link shared with the user is a markdown link with a short label, never bare. The phone link is an EAS Update (the `### EAS Update` link of the CI run summary, or what `wf ship eas --latest` / `--initial-route <route>` prints), never a live Metro, except on a local Mac simulator, where `wf buoy start` plus `wf ios open-link exp://localhost:8081` gives Fast Refresh. The `exp://` rule and the details: `docs/solutions/workflow/phone-and-deep-links.md`.
 
 ## Delegate mechanical work to cheap models
 
-`.claude/rules/delegation.md` has the routing table. Whole workflows go to opencode: `/cheap <task>`, `wf rca ask "<prompt>"`, `wf rca ask --batch`, `wf rca plan <slug>`, or the `delegate` MCP tool. Trivial steps (one known file, at most 10 lines, a single Read or Grep) stay direct. Never delegate through the `Agent` tool.
+Before the first tool call, check the request's shape. One known file and at most 10 lines, one Read or Grep, or an answer already in context: do it. One goal in 1–3 files, research with a concrete question, or output over 1.5 KB: delegate (`delegate` MCP tool, `wf rca ask --summary=brief "…"`, `/cheap <task>`). More files: one call per unit (`--batch`, `wf rca plan <slug>`), `git diff --stat` between. Design, planning, review, security and live debugging stay on you. Never delegate through the `Agent` tool. Models, prompts, retries: `docs/solutions/workflow/delegation.md`.
 
 ## Act, don't ask
 
-Before asking the user for anything, try it yourself; ask only after a concrete attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once, with the exact command. The user works from a phone: a link beats a handover, `https://` beats a custom scheme, say when a step needs a desktop.
+Before asking the user for anything, try it; ask only after an attempt failed with a real error. Look for the credential (`wf secret get`; on the Mac the vault tokens are Keychain items named `BWS_*_ACCESS_TOKEN`, not shell env vars; `~/.ssh`), install the missing tool (`mise`, `pip3`). One real limit: GitHub Actions secrets (CI secrets live in Bitwarden). Mint credentials yourself; ask only for what authenticates a person, once. The user works from a phone: a link beats a handover (a browser sign-in: `wf secret login show`), `https://` beats a custom scheme, say when a step needs a desktop.
 
 ## Code architecture
 
-Dependencies point inward to a pure core (`domain/` does no I/O), adapters implement its ports, one composition root wires them. A feature (`frontend/mla-tamagui/features/<name>`) is only the ring folders `domain/ data/ state/ ui/ di/ routes/ testing/`, a capability is a sub-folder inside each ring, and it imports no other feature. For feature work or a folder-moving refactor, show the user the final folder tree before any file moves. Shapes, checks, tree format: `docs/solutions/architecture/hexagonal-architecture-by-package-type.md` ("Showing a structure"), `docs/solutions/architecture/code-architecture-rules.md`.
+Dependencies point inward to a pure core (`domain/` does no I/O), adapters implement its ports, one composition root wires them. A feature (`frontend/mla-tamagui/features/<name>`) is only the ring folders `domain/ data/ state/ ui/ di/ routes/ testing/`, a capability is a sub-folder inside each ring, and it imports no other feature. For feature work or a folder-moving refactor, show the user the final folder tree before any file moves. Shapes and checks: `docs/solutions/architecture/hexagonal-architecture-by-package-type.md` ("Showing a structure"), `docs/solutions/architecture/code-architecture-rules.md`.
 
 ## Comments
 
@@ -30,15 +30,19 @@ Search `wf --help` first. A wrapper script for env or flags is a smell; fix the 
 
 ## CI runs on GitHub-hosted runners
 
-Pushing to `dev` runs one pipeline, the reusable `pipeline.yml`, called by `ci-hosted-backend-core.yml` on GitHub-hosted runners; every test stage replays through the Nx cache. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. CI builds the images on its runner on a push to `dev`; a `[deploy:rca-test]` push deploys that commit to the Mac and Azure RCA test targets. Agent sessions cannot dispatch workflows and nothing else builds an image. Every stage, the deploy flow, the hand-deployed apps and the record triggers: `docs/solutions/ci/ci-pipeline-on-the-vm.md`.
+Pushing to `dev` runs one workflow, `ci-compiled-graph.yml`: `wf ci plan jobs` starts jobs only for targets with no earlier pass on the same inputs. By hand: `wf run <package> [test|build|check]`, `--changed`, `--plan`. The local gate is lefthook pre-commit (`wf check --staged`: typecheck, lint, unit; flow tests run in CI): a red hook is the failure to fix, never to bypass. No workflow builds an image, deploys or starts from a commit tag, and agent sessions cannot dispatch one. The run's shape: `docs/solutions/ci/ci-pipeline.md`.
 
 ## Commit by batch, never wait on CI
 
-One commit per verified batch (a track or round of slices), never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. A restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; a newer push supersedes it, a red run is one more item of work.
+One commit per verified batch, never per slice. On `dev`, fetch, merge `origin/dev` if needed, then push. Never rebase `dev`. A restart loses unpushed work. CI running or queued is never a reason to idle: watch it with one background Monitor, never poll or `sleep`; runs of a branch queue and only the newest waiting push starts; a red run is one more item of work.
 
 ## Parallel agents in the sandbox
 
-Work independent issue items in parallel, at most 2 agents at once, one per git worktree that never pushes or touches the main checkout; no lock, run commands directly (cargo is capped at 2 jobs); stop and report at under 1.2 GB free. Details: `docs/solutions/workflow/parallel-agents-in-the-sandbox.md`.
+Work independent issue items in parallel, at most 2 agents at once, one per git worktree that never pushes or touches the main checkout; cargo is capped at 2 jobs; stop and report at under 1.2 GB free. Details: `docs/solutions/workflow/parallel-agents-in-the-sandbox.md`.
+
+## Agent skills
+
+Read `docs/agents/` for GitHub Issues, triage labels and domain docs. Capture terms in `GLOSSARY.md` and decisions in `docs/adr/`.
 
 ## Track long work in one issue
 
@@ -46,7 +50,7 @@ Use visible checklists with inline status and one `📍 Currently here` marker. 
 
 ## Land on dev
 
-**Every change is made and committed on the `dev` branch, never a workspace branch** (Conductor starts on e.g. `nuesslerm/resume-goal`): run `git branch --show-current` before the first edit, and if it is not `dev`, `git checkout dev && git merge --ff-only origin/dev` first. For a “clean PR” or “fresh PR” from `dev` to `main`, merge `origin/main` into `dev`, push, and open the standing PR. For other clean/fresh PRs, branch from `origin/main` with task-only commits and diff. See `docs/solutions/workflow/land-on-dev.md`. Never delete branches. Bring `dev` to parity first (`docs/solutions/workflow/dev-parity-with-main.md`). Never rebase a merge of `main`. Push to deploy, never call `/redeploy`. Replace a closed or merged standing PR with title `dev → main` and body exactly ``This is `dev` ``.
+**Every change is made and committed on the `dev` branch, never a workspace branch** (Conductor starts on one): run `git branch --show-current` before the first edit, and if it is not `dev`, `git checkout dev && git merge --ff-only origin/dev` first. For a “clean PR” or “fresh PR” from `dev` to `main`, merge `origin/main` into `dev`, push, and open the standing PR. For other clean/fresh PRs, branch from `origin/main` with task-only commits and diff. See `docs/solutions/workflow/land-on-dev.md`. Never delete branches. Bring `dev` to parity first (`docs/solutions/workflow/dev-parity-with-main.md`). Never rebase a merge of `main`. Replace a closed or merged standing PR with title `dev → main` and body exactly ``This is `dev` ``.
 
 ## Benchmarks: always, and as cheap as still meaningful
 
@@ -79,11 +83,10 @@ Name them `<What> clock (<cadence>)` and fire a one-sentence tick into the persi
 - Devices: use `wf`, never raw `simctl`. Sandbox Android emulators run only in CI. On a Mac use `wf perf frames` locally. Follow “Drive an owner's iPhone” in `docs/runbooks/record-and-replay-a-mobile-run.md`.
 - Browser verification uses `wf browser` with a local web export (`wf test prepare --web`).
 - RTK: call `rtk <tool>` directly; never append `| head`, `| tail` or `| cat` (the hook blocks it): `docs/solutions/tooling-decisions/rtk-usage.md`.
-- Background processes: keep the PID from launch (`setsid nohup … & echo $! > .agents/tmp/<name>.pid`); `pgrep -f`/`pkill -f` match your shell.
-- Long cross-builds run in the background, raw output to a log file.
+- Background processes: keep the PID from launch (`setsid nohup … & echo $! > .agents/tmp/<name>.pid`); `pgrep -f`/`pkill -f` match your shell. Long builds log raw output to a file.
 - Logging: no `console.*`; `Logger.*` (static event names, variables as fields); catch blocks log or rethrow; a log line counts only when a query at the sink returns it.
 - Dependencies: vet maintenance, provenance, license; run `pnpm run audit`.
-- GitHub: `gh` is provisioned at session start; else use the GitHub MCP tools.
+- GitHub: `gh`, else the GitHub MCP tools.
 - Claude Code Remote sessions: use the "No holds barred" environment (`list_environments`).
 - UI iteration hold: when asked to verify a UI change, make no edits until the user says "resume edits".
 - Submodules: `references/` is shallow, reference-only; `pnpm run submodule:init`.

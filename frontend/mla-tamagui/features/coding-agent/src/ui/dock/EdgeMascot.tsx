@@ -31,7 +31,7 @@ import {
   type DockPhase,
   type DockPlacement,
 } from '../../domain/edgeDock';
-import { dockPlacement, useDockPlacement } from '../../state/dockPlacement';
+import { useDockPlacement } from '../../state/dockPlacement';
 import { useDockPose } from '../../state/useDockPose';
 
 const TILT = 24;
@@ -152,7 +152,7 @@ export function EdgeMascot({ status, open, onToggle }: { status: DockStatus; ope
   // An interrupted glide never calls back, but only a lift or another drop interrupts it, and each sets its own phase.
   const land = (next: DockPlacement) => {
     setPhase('landing');
-    dockPlacement.save(next);
+    useDockPlacement.save(next);
   };
   const settled = () => setPhase((now) => (now === 'landing' ? 'resting' : now));
 

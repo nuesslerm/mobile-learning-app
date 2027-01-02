@@ -17,9 +17,7 @@
         "jobs": 11,
         "critical_path_job": "trigger > wf-build > plan > integration-tests (1/4) > codex-session-proof",
         "critical_path_s": 1264.0,
-        "parallel_efficiency": 0.5048671402262562,
-        "baseline_run_id": null,
-        "suggestion": null
+        "parallel_efficiency": 0.5048671402262562
       },
       "sha": "040dffd48887ea5b80a703d3d50e72187d3c49d8",
       "ts": 1796821666,
@@ -4387,9 +4385,7 @@
         "jobs": 13,
         "critical_path_job": "trigger > wf-build > plan > eas-update-ios > iOS simulator sample 1",
         "critical_path_s": 3591.0,
-        "parallel_efficiency": 0.3463643108885179,
-        "baseline_run_id": "48294114528",
-        "suggestion": "Runner seconds rose from 1,813 to 7,469 (wall 1,740→3,594; queue 11→95) between run 48294114528 and 48294354968; next compare per-job runner times across those runs to identify which jobs account for the increase."
+        "parallel_efficiency": 0.3463643108885179
       },
       "sha": "1c9609c351a3d08290b6f073dc690287c4b954be",
       "ts": 1796820320,
@@ -7983,9 +7979,7 @@
         "jobs": 11,
         "critical_path_job": "trigger > wf-build > plan > integration-tests (2/4) > integration-tests (4/4) > codex-session-proof",
         "critical_path_s": 603.0,
-        "parallel_efficiency": 0.4311056105610561,
-        "baseline_run_id": null,
-        "suggestion": null
+        "parallel_efficiency": 0.4311056105610561
       },
       "sha": "9705b014f5baab7a5db9a7f8b02ab4ba4f6384d3",
       "ts": 1796819822,

@@ -1,0 +1,8 @@
+id: main-is-traced
+valid:
+  - "fn main() { run(&Surface { version: \"1\" }) }"
+  - "fn main() { std::process::exit(wf_kit::cli::traced(\"tool\", || work())); }"
+  - "fn main() { let failed = Command::new(tool).exec(); }"
+invalid:
+  - "fn main() { std::process::exit(work()); }"
+  - "#[tokio::main] async fn main() { serve().await; }"

@@ -197,10 +197,9 @@ Kinds, in the repo's own words:
 | orca-serve | deployment verification (2) | deployed host: `/health` names the commit, a pre-paired phone handshakes and calls read-only `status.get`, a wrong token is refused | none | `--test deployed_verification -- --ignored` |
 | orca-map-* | flow, unit | host dispatcher | scripted agent double | `cargo test -p <crate> --test flow` |
 | orca-core, orca-crypto | flow (6, 17) | crypto vectors recorded by the pinned reference | none | `--test flow` |
-| rca-service | flow (about 157, 3 ignored) | real router and `App::new`; sixteen modules (agent_threads, agent_terminal, agent_git, agent_hosted, agent_workspace, agent_workspaces, agent_catalog, agent_queue, agent_lifecycle, agent_schedules, agent_attachments, agent_browser, agent_preview, exec_remote, contracts, real_backends) also run real `rca-exec` and a temp git repo | FakeOpencode, FakeCommands, scripted spawner, fake clock, scripted model API, scripted CLI; replay gh/glab | `pnpm --filter @app/remote-chat-agent run test:flow` = `cargo test -p rca-service --test flow --test log_lines` |
+| rca-service | flow (about 157, 3 ignored) | real router and `App::new`; sixteen modules (agent_threads, agent_terminal, agent_git, agent_hosted, agent_workspace, agent_workspaces, agent_catalog, agent_queue, agent_lifecycle, agent_schedules, agent_attachments, agent_browser, agent_preview, exec_remote, contracts, real_backends) also run real `rca-exec` and a temp git repo | FakeOpencode, FakeCommands, scripted spawner, fake clock, scripted model API, scripted CLI; replay gh/glab | `wf run crate-rca-service:flow` |
 | rca-service | contract replay | every agent-api and exec fixture over real WebSockets, actions checked against the declared table | none | inside `tests/flow/contracts.rs` |
-| rca-service | integration (1) | `wf-mimic` replays the voice-edit DSL cassette | cassette | `test:integration` = `cargo test -p rca-service --test integration` |
-| rca-service | deployment verification | deployed service: `/runs` with a real model; with `WF_DEPLOYED=1` one real turn per provider in `RCA_VERIFY_WORKSPACE` | none | `test:verify:deployed` |
+| rca-service | deployment verification | deployed service: `/runs` with a real model; with `WF_DEPLOYED=1` one real turn per provider in `RCA_VERIFY_WORKSPACE` | none | `wf test deployed` |
 | rca-service | real-agent (3, ignored) | pinned CLI binary and its credential, real rca-exec, real service, temp repo | none | `cargo test -p rca-service --test flow <real_backends test> -- --ignored` |
 | service crates (agent-core, cli-driver, core, exec-channel, service-core, host, opencode, render, speech, group-agent, -workspace, -state, -accounts, -terminal, -git, -hosted, -schedules, -gateway, -attachments, -catalog, -preview) | unit | in-process | testing-feature ports | package `test:unit` = `cargo test ... --lib` over those crates |
 | rca-exec | flow (154) | local adapter, temp dirs, processes, real git, pty | the service (an in-test WebSocket server). `contracts.rs` replays exec fixtures frame by frame. | `cargo test -p rca-exec --test flow` |
@@ -224,92 +223,31 @@ What is real and what is double, in short:
 
 ## 4. CI map
 
-All six per-push workflows are thin callers of the reusable `.github/workflows/pipeline.yml`. Each runs on `push` to `dev` only, has a `trigger` job (skipped when `vars.HOSTED_CI == 'off'`; starts nothing for an empty commit unless the message carries `[services:` or `[cache:`) and a `run` job that calls the pipeline.
-
-| Workflow file | Workflow name | `stages` | Jobs it can run | Shards | When |
-| --- | --- | --- | --- | --- | --- |
-| `ci-hosted-backend-core.yml` | backend_core+lint+pre-release-testing | core, area backend | `core-tests` (flow, typecheck-lint-unit) | 3 | push to dev |
-| `ci-hosted-cli-core.yml` | cli_core+lint+pre-release-testing | core, area cli | `core-tests` | 3 | push to dev |
-| `ci-hosted-mobile-core.yml` | mobile_core+lint+pre-release-testing | core, area mobile | `core-tests` | 3 | push to dev |
-| `ci-hosted-backend-build.yml` | backend_build+deploy+release-testing | deploy | `integration-tests`, `deploy-build`, `deploy`, `deployment-verification-tests` | 4 | push to dev; deploy only if `vars.HOSTED_DEPLOY == 'on'` |
-| `ci-hosted-cli-build.yml` | cli_build+publish+release-testing | cli | `clis`, `cli-e2e-tests` | 3 | push to dev; deploy only if `HOSTED_DEPLOY == 'on'` |
-| `ci-hosted-mobile-build.yml` | mobile_build+publish+release-testing | e2e | `eas-update`, `eas-update-e2e`, `browser-e2e-tests`, `android-e2e-tests`, `eas-promote` | 1 (caller), 2 per e2e job | push to dev |
-| `cold-ci.yml` | Cold CI | all, no cache | all but deployment verification and e2e | 6 | Sunday 03:37 UTC, or manual, on `main` or `dev` |
-| `real-backends.yml` | Real backends | n/a | `turn (claude)`, `turn (opencode)`, `turn (codex)`, aggregate `three backends` | 3 legs, sequential | push to dev that changes `backend/remote-chat-agent/**`, `clis/rca-exec/**`, `libraries/agent-api/**`, `tooling/real-backends/**` |
-| `mimic-record.yml` | Mimic record | n/a | `plan`, `capture` (one set at a time, 240 min), `codex-login-writeback` | 1 | empty dev commit tagged `[record <set>]` or `[replay <set>]`, routed by `scheduled-triggers.yml` |
-| `track-contracts.yml` | Track contracts | n/a | `plan`, `capture`, `drop-checkpoints`, `report` | 1 | daily 02:23 UTC, or manual |
-| `github-projects-record.yml` | GitHub projects record | n/a | `record` of the `hosted_project_*` executor actions | 1 | push to dev touching itself or `clis/mimic/cli/src/projects_verb.rs` |
-| `ci-audit.yml` | CI audit | n/a | `audit` of the last 24 h of the six callers | 1 | daily 02:23 UTC, Sundays 03:37 UTC, or `[ci-audit]` empty commit. Never gates a push. |
-
-`pipeline.yml` jobs, by stage:
-
-| Stage | Job | Tests | Shard layout |
-| --- | --- | --- | --- |
-| flow-tests and typecheck-lint-unit-tests | `core-tests (i/N)` | every package's `test:flow`, `typecheck`, `lint`, `test:unit`; every crate's `tests/flow.rs`, inline unit tests and clippy | shard `i` runs flow shard `i` and typecheck shard `N+1-i` |
-| integration-tests | `integration-tests (i/N)` | every `test:integration` and `tests/integration.rs`, including the `replay-*` Nx tasks of t3-serve and orca-serve | dealt by `shard-weights.json`; shards proven on the same inputs get no runner |
-| cli-e2e-tests | `cli-e2e-tests (i/N)` | crates' `tests/e2e.rs` (the rca CLI groups) | same |
-| deployment-verification-tests | `deployment-verification-tests` | `test:verify:deployed` and `tests/deployed_verification.rs` | one job; runs only for the dev head after a successful `deploy` and, when `ship` is set, a successful `clis` (see 6.3 item 9) |
-| browser-e2e-tests, android-e2e-tests | via `e2e-tests.yml` | focused `e2e/*.lua` tests | 2 each |
-
-```mermaid
-flowchart TD
-  subgraph core [backend-core, cli-core, mobile-core]
-    P1[plan] --> CT[core-tests i/3]
-  end
-  subgraph bb [backend-build]
-    P2[plan] --> IT[integration-tests i/4]
-    P2 --> DB[deploy-build]
-    IT --> DP[deploy]
-    DB --> DP
-    DP --> DV[deployment-verification-tests]
-  end
-  subgraph cb [cli-build]
-    P3[plan] --> CE[cli-e2e-tests i/3]
-    CE --> CL[clis]
-  end
-  subgraph mb [mobile-build]
-    P4[plan] --> EU[eas-update]
-    P4 --> EUE[eas-update-e2e]
-    P4 --> BR[browser-e2e-tests 2]
-    P4 --> AN[android-e2e-tests 2]
-    EU --> PR[eas-promote]
-  end
-  subgraph rb [real-backends]
-    T1[turn claude] --> T2[turn opencode] --> T3[turn codex] --> AG[three backends]
-  end
-```
-
-The diagram shows the jobs each caller can run. The full `needs` edges, including the cross-job gates, are in `pipeline.yml`.
+One workflow, `.github/workflows/ci-compiled-graph.yml`, runs on every push to `dev`. A `setup` job plans the run; the jobs of the groups `tests`, `browser` and `android` run the tests (`web-export` and `eas-android` build what the last two load), and `ci-report` and `ci-gate` close the run. `e2e-tests.yml` is the one workflow it calls (the browser, Android and web-export jobs). No other workflow runs: the per-push callers, the real-backends, mimic-record, track-contracts, github-projects-record, ci-audit and cold-ci workflows and `pipeline.yml` were removed on 16 Dec, so nothing in CI runs the real agent CLIs, deploys, or re-records cassettes.
 
 How a test becomes a job:
 
-- `plan` runs `wf ci plan tests --changed --base last-green`. The base is the newest `dev` ancestor whose run of the same caller file succeeded. A package or crate is planned if it owns a changed file or depends on one that does. `--area` filters by directory: `clis/*` is cli, `.` and `frontend/*` is mobile, everything else (including `backend/*`, `libraries/agent-api`, `libraries/rca-core`) is backend.
-- Commit tags: `[ci:flow,unit,service,browser,android]` limits job families; `[services:all|changed|names]` forces tests and ships; `[cache:no]` runs fresh.
+- `setup` runs `wf ci plan jobs`: every test whose inputs hash like no earlier pass gets a place in a job, the rest do not (`docs/solutions/ci/ci-pipeline.md`).
 - Every test stage replays through the Nx cache. A task whose inputs are unchanged replays its last pass.
-- Never skipped as proven: a shard with a pnpm package, a crate with a `package.metadata.flow` or `package.metadata.integration` table, and a crate whose tests spawn docker, `wf`, opencode, mimic, node, ffmpeg, chromium or java. t3-serve and orca-serve are therefore always run.
-- orca-serve carries `integration.evidence`, so its chain is planned on every push while its coverage table has pending rows.
 
-The local gate, `wf check --staged` in lefthook pre-commit, runs affected typecheck, unit and flow tests only for staged `.ts .tsx .mts .cts .js .mjs .cjs .json` files. A staged `.rs` file triggers no rca crate test at commit time; the always-run `workflows` job (`crate-pipeline:cargo-flow`) and the `secrets` flow test (only when its registry files are staged) are the only Rust tests in pre-commit. A Rust-only change to rca first gets its tests in CI (plus the architecture scan, layout and workflow checks at commit time). The `post-land` hook runs `cargo test --workspace` in `clis/` but is not part of commit.
+The local gate, `wf check --staged` in lefthook pre-commit, runs lint, clippy and unit tests of the packages the staged files belong to and the type check of every package that reads them, Rust and TypeScript alike. Flow and integration tests run in CI.
 
 ## 5. Where does a change get tested
 
-"First job" is the earliest CI job whose plan entry covers the change, by the rules in section 4. The caller named is the one whose `area` or `stages` includes it.
+CI has no fixed job per kind of test: a change runs every target whose inputs it reaches, in whichever job the plan puts it. Ask for a change instead of reading a table:
 
-| Change to | First CI job that would catch it | Then |
-| --- | --- | --- |
-| `clis/t3-serve` (any crate) | `core-tests` in `ci-hosted-cli-core.yml`: t3-serve flow, t3-core and t3-contracts unit, clippy | `integration-tests` in `ci-hosted-backend-build.yml` (chain and `replay-t3-core-*` tasks); the selected build in `ci-hosted-backend-build.yml` |
-| `clis/orca-serve` or an `orca-map-*` crate | `core-tests` in `ci-hosted-cli-core.yml`: that mapper's flow tests, orca-serve flow | `integration-tests` (chain and `replay-orca_*` tasks); `deployment-verification-tests` only with a deploy |
-| an rca-service group (`rca-group-*`) | `core-tests` in `ci-hosted-backend-core.yml`: package `test:unit` (the crate's own tests) and `test:flow` | `integration-tests` for t3-serve and orca-serve if their `uses` reach it (see the hole in 6.4); `real-backends.yml` (path match) |
-| `rca-service` itself (`rs/`) | `core-tests` in `ci-hosted-backend-core.yml`: `test:flow` | `real-backends.yml`; `integration-tests` (voice-edit replay and the mapper chains) |
-| `clis/rca-exec` | `core-tests` in `ci-hosted-cli-core.yml`: rca-exec flow and unit | the service flow modules that start the real binary; mapper chains in `integration-tests`; `real-backends.yml` |
-| `clis/rca` or `libraries/rca-core` | `core-tests` (cli-core for `clis/rca`, backend-core for `rca-core`): rca flow, rca-core and rca-ladder flow | `cli-e2e-tests` in `ci-hosted-cli-build.yml` (rca groups) |
-| an agent-api or exec contract (`libraries/agent-api/*`) | `core-tests` in `ci-hosted-backend-core.yml`: the crate's unit tests, clippy, and the flow of every crate that depends on it (agent-api-client, exec-testkit, and through cargo dependencies the service and mappers) | `integration-tests`; `real-backends.yml` and the selected builds in `ci-hosted-backend-build.yml` |
-| `libraries/agent-api/agent-api-proto` or `-attachments` | `integration-tests` for the crate's own replay, after `core-tests` | |
-| a cassette set | no push workflow tests cassette content as a replay. The staged gate runs `wf mimic verify --all` for a staged cassette file. The replays run in `integration-tests` when a mapper is reached. | `mimic-record.yml` with `[replay <set>]` replays a set on demand; `track-contracts.yml` re-records on drift |
-| `clis/mimic` or a `mimic-*` crate | `core-tests` in `ci-hosted-cli-core.yml`: `wf-mimic` flow (191) | `integration-tests` because the replay driver is used there |
-| `exec-testkit` or the scripted CLI | `core-tests`: its flow, plus a rerun of the flow entries that list it in `uses` (rca-service, rca-exec, t3-serve, orca-serve) | `integration-tests` |
+```
+wf run --changed --plan
+```
 
-I did not run the planner for each row, so "first job" follows from the rules above, not from a plan output per change. To check one, run `wf ci plan tests --changed --base <sha> --sha <sha> --json` on the change.
+What reaches further than its own crate:
+
+| Change to | Also reruns |
+| --- | --- |
+| an rca-service group, `clis/rca-exec` or the scripted CLI | the t3-serve and orca-serve chains, when their `uses` reach it (see the hole in 6.3) |
+| an agent-api or exec contract (`libraries/agent-api/*`) | every crate that depends on it: agent-api-client, exec-testkit, the service and the mappers |
+| `clis/mimic` or a `mimic-*` crate | the integration replays, because they use its driver |
+| a cassette set | the staged gate runs `wf mimic verify --all`; the replays that read it run in CI. No workflow re-records a set |
 
 ## 6. Known holes
 
@@ -317,7 +255,7 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 
 ### 6.1 Never tested, or only with a double
 
-1. **The real agent CLIs on the phone path.** The t3 and orca chains use the scripted CLI. Real CLIs run only in `real-backends.yml` (one prompt and one file write each, no mapper), the `compare` e2e groups, and the deployed per-provider turns. `real_agent_turn.rs` can drive real CLIs, but its header says only the scripted run is verified and no real-CLI run has passed.
+1. **The real agent CLIs on the phone path.** The t3 and orca chains use the scripted CLI. Real CLIs run only in the `compare` e2e groups, and the deployed per-provider turns. `real_agent_turn.rs` can drive real CLIs, but its header says only the scripted run is verified and no real-CLI run has passed.
 2. **Scripted CLI output is imported, not recorded.** Open gap `docs/gaps/exec-testkit-recordings-not-from-real-clis.md`.
 3. **t3-serve has no deployment verification.** The plan has no entry. orca-serve has one.
 4. **Deployment verification is inactive without a deploy.** With `deploy: false` the plan lists every leg as changed, so the job's `if` fails. Whether `vars.HOSTED_DEPLOY` is `on` cannot be read from the repo. The workflow comment says there has been no VM since 13 Nov.
@@ -343,8 +281,6 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 1. **Split gates are partly empty.** `eas-promote` accepts `success` or `skipped` from the test jobs. In `ci-hosted-mobile-build.yml` (`stages: e2e`) those jobs are skipped, so the pointer can move without waiting on tests that run in other workflows. `deploy` in backend-build waits only for that run's integration tests.
 2. **`clis` runs only with `deploy`** (`inputs.ship && inputs.deploy`, and only in `ci-hosted-cli-build.yml` or a run with `stages: all`), so the `wf-latest` release (the source of the `rca-exec` binary) is skipped while `HOSTED_DEPLOY` is off.
 3. **A Rust-only change gets no test at commit.** See section 4.
-4. **Pre-push gate is not wired.** `wf check --pushed` exists; `lefthook.yml` has no pre-push job.
-5. **Stale comments.** `cold-ci.yml`'s header says it "deploys, ships and runs no device suite" while `deploy` and `ship` are false. `clis/pipeline/tests/flow/caller_drift.rs` names two callers; there are six.
 6. **real-backends internals.** `tooling/real-backends/run_leg.py` and `aggregate.py` were not read, so what each leg asserts beyond the flow test's own assertions is not established.
 7. **Browser and Android e2e.** The `rca-service` they start (`clis/pipeline/src/infrastructure/e2e_backends.rs`) has no `rca-exec` reference that was found. Only voice-edit and tamil-writing touch rca, through the old `/runs` path. They are app tests, not rca tests.
 8. **Which integration job runs a mapper change** depends on `uses` in the mapper's `Cargo.toml` metadata. Whether every rca-service group change reaches the mapper chains through it was not checked per crate.
@@ -356,7 +292,7 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 - **`AGENT_PUBLIC_URL` in production.** The service reads it, but `backend/remote-chat-agent/docker-compose.prod.yml` does not set it. Without it the MCP URL given to a remote CLI is a loopback address. Whether the executor shares the service's host, or the value is set elsewhere, is unknown.
 - **Whether `backend/remote-chat-agent/docker-compose.prod.yml` is current.** It carries comments from the earlier Node service. Its values are indicative only.
 - **`Ports.spawner`** (direct `Processes`) is built in `main.rs` and stored, but no non-test consumer was found. It may be dead wiring.
-- **Two docs are partly stale.** `rca-service-executor-and-mappers.md` "Open" says provider logins run at the service; code routes them through the executor. `docs/plans/rca-client/architecture.md` describes the turn running in the service and the path `/exec/v2/channel?thread=`; code runs the CLI at the host and uses `/exec/v2/executors?workspace=`.
+- **Two docs are partly stale.** `rca-service-executor-and-mappers.md` "Open" says provider logins run at the service; code routes them through the executor. `docs/solutions/architecture/rca-client-parts.md` describes the turn running in the service and the path `/exec/v2/channel?thread=`; code runs the CLI at the host and uses `/exec/v2/executors?workspace=`.
 - **`@app/remote-chat-agent-contracts` (TS).** The plan lists unit, lint and typecheck for it. What it contains was not read.
 
 ## 7. Keeping this doc true
@@ -364,17 +300,15 @@ Stated plainly. "Not established" means the researchers did not find the answer 
 Regenerate the facts, then diff them against the tables above.
 
 ```
+wf run --changed --plan
 wf ci plan tests --all --json
-wf ci plan tests --changed --base <sha> --sha <sha> --json
-wf ci plan shard-keys --help
-wf ci plan legs --help
 wf test run --help
 wf mimic coverage --help
 wf check --dead-refs
 ```
 
 - Section 3 (test map): `wf ci plan tests --all --json`, filtered to the rca crates and packages. Counts come from `#[test]` and `#[tokio::test]` attributes over each crate's `src/` and `tests/`. The plan's per-crate metadata is in `Cargo.toml` under `[package.metadata.flow]`, `[package.metadata.integration]` and `[package.metadata.integration.replay]`.
-- Section 4 (CI map): the `stages`, `area`, `shards`, `deploy` and `e2e` inputs of the six `ci-hosted-*.yml` callers, the `needs` of `pipeline.yml`, and the `on:` block of every workflow named above.
+- Section 4 (CI map): the jobs and `needs` of `ci-compiled-graph.yml`.
 - Section 5 (lookup): rerun the planner for the changed paths and read which stage and job each entry lands in.
 - Section 6: when a hole is closed, delete its line in the same commit as the fix.
 - Section 2: the entry points named in the walk (`rs/src/lib.rs` `agent_api()`, `group-agent/src/application/runner.rs`, `cli-driver/src/domain/driver.rs`, `clis/rca-exec/src/infrastructure/exec_channel.rs`, `clis/t3-serve/src/infrastructure/rca.rs`) are where a drift shows first.

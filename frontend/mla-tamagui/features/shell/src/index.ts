@@ -3,4 +3,4 @@ export { observeNativeChrome, useNavigationTheme, useResolvedScheme } from './ui
 export { NavigationTouchBoundary } from './ui/NavigationTouchBoundary';
 export { SkinRoot } from './ui/skin/SkinRoot';
 export { useDrawerOpener } from './ui/skin/useLeadingControl';
-export { observeRouteChanges } from './state/RouteLogger';
+export { observeRouteChanges } from './di/observeRouteChanges';

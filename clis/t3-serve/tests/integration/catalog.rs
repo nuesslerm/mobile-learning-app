@@ -31,7 +31,7 @@ fn given_the_pinned_catalog_when_each_host_call_is_dispatched_then_its_outcome_i
         }
         let tag = match kind { "rpc" => name, "command" => "orchestration.dispatchCommand", "mutation" => "projects.mutate", _ => panic!("unknown catalog kind {kind}") };
         let payload = script.filter_map(|s| s.get("ws-send")).find(|f| f["tag"] == tag && (kind == "rpc" || f["payload"]["type"] == name)).map(|r| r["payload"].clone()).unwrap_or_else(|| if kind == "rpc" { json!({}) } else { json!({"type":name}) });
-        let mut conn = Connection::new(host.service.clone(), principal.clone());
+        let mut conn = Connection::new(&host.service, principal.clone());
         let frames = conn.on_message(&json!({"_tag":"Request","id":"1","tag":tag,"payload":payload,"headers":[]}).to_string());
         let refused = frames.iter().map(|f| serde_json::from_str::<Value>(f).unwrap()).any(|f| f["exit"]["_tag"] == "Failure");
         span.record("api.outcome", if refused { "refused" } else { "ok" });

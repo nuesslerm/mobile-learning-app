@@ -1,0 +1,48 @@
+Usage: wf design <command>
+
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish`,
+`unpublished` and `film` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
+
+Commands:
+  film --nodes <ids> --record <file.mp4>
+                         records the canvas showing each node in turn
+  capture --export <dir> --skin <id> --out <dir>
+                         captures every declared showcase state of one skin: its layers and a screen shot
+  script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
+                         packs captured layer trees into the scripts that draw them as component sets, their
+                         paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
+  stale --export <dir> [--write]
+                         which showcase states were drawn in Figma from something the app no longer renders
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
+  undeclared --export <dir> --skin <id>
+                         which states the fuzzer brings a showcase item into that its catalog entry does not declare
+  sheet --layers <dir> --skin <id> --out <file>
+                         writes the script that lays one skin's drawn states out for a single screenshot
+  fidelity --layers <dir> --sheet <png> --boxes <file>
+                         how many pixels each drawn state differs from its web render, against the threshold
+  screen --name <text> --out <file>
+                         writes the script that reads a screen drawn from library instances, one frame per skin
+  layout --screens <file> --skin <id> --layers <dir> --real <file>
+                         judges one skin's frame of that screen: layout defects, each box against the real screen,
+                         and what its author set by hand
+  tokens --out <file> [--page <name>]
+                         writes the script that makes the app's spacing, radii and font sizes Figma variables and
+                         binds a page's equal values to them
+  app --screens <list> --visits <dir> --out <dir>
+                         draws the app's screens, as visits captured them, as pages of a design file
+  twins --screens <list> --visits <dir> --out <file>
+                         compares each screen on the iPhone with the same one in the browser, element by element
+  judge --screens <list> --visits <dir> --out <file>
+                         puts each such pair to three vision models at once and records what they name
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out
+  publish                publishes the library file from a container's browser, the commit and the changed names in
+                         the description
+  refresh --out <file> [--check]
+                         writes the script that swaps a file's instances to the published version of their components,
+                         or only reports the ones on an older version
+  unpublished            what the library file holds that its published library does not

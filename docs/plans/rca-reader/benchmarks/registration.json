@@ -1,0 +1,71 @@
+{
+  "digest": "c3c2281fbb3ae5473a88d64ca7c151be7a67d5b7c8b0cd8025239fb5036e54da",
+  "renderer": "6492a067ac06963e22de9f668de3acbe5643f3c3a27cd29a520d092b6746e07a",
+  "checks": "613aac8a86847adee2a4884568c6954cb75ae79bf3870f921ffbc583d1f4e685",
+  "rubrics": {
+    "algorithm-visual": "285b64e7085e049cf8479e71a6f2bd4926e02409b48f7d4e53deda5cea02dbd3",
+    "visual": "ea0c18de9fbf35024bde7fe312b1f2dc3c11f1384d1dd3683fad07baaa23393a"
+  },
+  "calls": {
+    "architecture": 20,
+    "reserved": 19,
+    "reviews": 9,
+    "tuning": 12
+  },
+  "architectureEstimate": {
+    "claude": {
+      "calls": 10,
+      "seconds": 141.8,
+      "tokens": 187750
+    },
+    "codex": {
+      "calls": 10,
+      "seconds": 245.4,
+      "tokens": 269390
+    }
+  },
+  "stages": {
+    "A": [
+      {
+        "id": "answer",
+        "model": "claude-sonnet-5-5",
+        "parameters": {
+          "effort": "medium"
+        },
+        "prompt": "answer@1.0.0",
+        "revision": "4916f3bf1d57d2916f95e179cf37053b56c62b14312c0ef6024a2489c032b7e8"
+      }
+    ],
+    "B": [
+      {
+        "id": "answer",
+        "model": "gpt-6.2-sol",
+        "parameters": {
+          "effort": "low"
+        },
+        "prompt": "answer@1.0.0",
+        "revision": "4916f3bf1d57d2916f95e179cf37053b56c62b14312c0ef6024a2489c032b7e8"
+      }
+    ],
+    "C": [
+      {
+        "id": "solution",
+        "model": "gpt-6.2-sol",
+        "parameters": {
+          "effort": "low"
+        },
+        "prompt": "solution@1.0.0",
+        "revision": "d2c42e4d909f536e55372c8696d13cae12ab54f6476c5ebce3b885b882054cd9"
+      },
+      {
+        "id": "explanation",
+        "model": "claude-sonnet-5-5",
+        "parameters": {
+          "effort": "medium"
+        },
+        "prompt": "explanation@1.0.0",
+        "revision": "60bb24901d64d9bf5c4397617d9c68fcc06ac0a13d85f7c41d022e3df9cace99"
+      }
+    ]
+  }
+}

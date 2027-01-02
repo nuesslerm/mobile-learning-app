@@ -6,10 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub const MANIFEST: &str = "clis/pipeline/data/package-types.json";
-pub const KNOWN: &str = "clis/pipeline/data/layout-known.json";
 const SKIP: [&str; 5] = ["node_modules", "target", "references", "dist", "fixtures"];
 
-pub const LAYOUT: wf_kit::args::Spec = wf_kit::args::Spec { flags: &["layout", "strict", "write", "write-known"], positional: wf_kit::args::Positional::None, ..wf_kit::args::Spec::NONE };
+pub const LAYOUT: wf_kit::args::Spec = wf_kit::args::Spec { flags: &["layout", "strict", "write"], positional: wf_kit::args::Positional::None, ..wf_kit::args::Spec::NONE };
 
 pub struct Report {
     pub json: Json,
@@ -100,7 +99,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Package>) {
         let manifest = crate::infrastructure::manifests::read(&dir.join("Cargo.toml"));
         out.extend(manifest.and_then(|m| cargo_package(at.clone(), &m)));
     }
-    // A package.json next to a Cargo.toml is the Nx wrapper of that crate, not a package of its own.
+    // A package.json next to a Cargo.toml is the build engine's wrapper of that crate, not a package of its own.
     if !at.is_empty() && !has_cargo {
         if here.contains("package.json") {
             out.extend(read_json(&dir.join("package.json")).map(|m| node_package(at.clone(), &m)));
@@ -197,21 +196,34 @@ fn content(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
     }
 }
 
-/// A feature that opts into layer-scoped checks (`metadata.layerChecks` in its project.json) has a `lint:<ring>` target for every ring directory it holds,
-/// reading exactly that ring: the staged gate lints a touched ring through it, so a ring without one would be skipped silently.
-fn layer_targets(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+/// The flow targets of an in-app feature are inferred from its source modules, so one written by hand would run the same tests twice.
+fn written_flow_targets(root: &Path, p: &Package, out: &mut Vec<Finding>) {
     let base = root.join(&p.dir);
-    let Some(project) = read_json(&base.join("project.json")).filter(|j| j["metadata"]["layerChecks"].is_object()) else { return };
-    let names: Vec<String> = spec["rings"].as_object().into_iter().flat_map(|r| r.keys().cloned()).collect();
-    let mut rings = names.clone();
-    for sub in strings(&p.options["subFeatures"]) {
-        rings.extend(names.iter().map(|name| format!("{sub}/{name}")));
+    let Some(project) = read_json(&base.join("project.json")).filter(|_| !base.join("package.json").is_file()) else { return };
+    for name in project["targets"].as_object().into_iter().flat_map(|targets| targets.keys()).filter(|name| *name == "test:flow" || name.starts_with("test:flow:")) {
+        out.push(Finding { pass: "triggers", dir: p.dir.clone(), message: format!("remove {name}: in-app flow targets are inferred from their source modules") });
     }
-    for ring in rings.into_iter().filter(|ring| base.join(ring).is_dir()) {
-        let target = format!("lint:{}", ring.replace('/', "-"));
-        let reads = strings(&project["targets"][&target]["inputs"]).contains(&format!("{{projectRoot}}/{ring}/**/*"));
-        if !reads {
-            out.push(Finding { pass: "layers", dir: p.dir.clone(), message: format!("ring {ring} has no {target} target reading {{projectRoot}}/{ring}/**/*") });
+}
+
+/// An inner ring (`unitOnlyRings` of the type) holds unit tests only: a `*.flow.test.*` file in it renders in a flow run that an inner-ring change must not trigger.
+/// A flow test that renders belongs in `ui/` (or `di/`, `routes/`); one that does not is a `*.test.*` unit test.
+fn flow_placement(root: &Path, p: &Package, spec: &Json, out: &mut Vec<Finding>) {
+    let inner = strings(&spec["unitOnlyRings"]);
+    let base = root.join(&p.dir);
+    let Some(ring_root) = ring_root(&base, spec) else { return };
+    let at = base.join(&ring_root);
+    let mut homes = Vec::new();
+    for ring in &inner {
+        homes.push((ring.clone(), at.join(ring)));
+        homes.extend(strings(&p.options["subFeatures"]).into_iter().map(|sub| (format!("{sub}/{ring}"), at.join(&sub).join(ring))));
+    }
+    for (ring, dir) in homes.into_iter().filter(|(_, dir)| dir.is_dir()) {
+        let mut files = Vec::new();
+        walk_files(&dir, &mut files);
+        files.sort();
+        for file in files.iter().filter(|f| f.file_name().is_some_and(|n| n.to_string_lossy().contains(".flow.test."))) {
+            let shown = file.strip_prefix(&base).unwrap_or(file).to_string_lossy().to_string();
+            out.push(Finding { pass: "flowPlacement", dir: p.dir.clone(), message: format!("{shown} is a flow test in the inner ring {ring}: inner rings hold unit tests (`*.test.*`); a test that renders belongs in ui/") });
         }
     }
 }
@@ -326,7 +338,7 @@ fn reach<'a>(by_name: &BTreeMap<&'a str, &'a Package>) -> BTreeMap<&'a str, BTre
 }
 
 /// A type with `noConsumerDeps` (an adapter library) names nothing that consumes it, not even as a dev-dependency: Cargo allows that cycle,
-/// and it would make the consumer's types part of the library's own tests and its crate graph part of the library's Nx inputs.
+/// and it would make the consumer's types part of the library's own tests and its crate graph part of the library's target inputs.
 fn consumers(packages: &[Package], types: &Json, out: &mut Vec<Finding>) {
     let by_name: BTreeMap<&str, &Package> = packages.iter().map(|p| (p.name.as_str(), p)).collect();
     let reached = reach(&by_name);
@@ -496,8 +508,8 @@ fn render(root: &Path, entry: &Json, manifest: &Json, packages: &[Package]) -> O
         "rings" => Some(ring_map(types)),
         "ring-content" => Some(ring_content(types)),
         "shape-table" => Some(shape_table(types)),
-        "ast-grep-forbid" => Some(crate::domain::ast_forbid::render(entry, manifest)),
-        "ast-grep-files" => {
+        "rule-forbid" => Some(crate::domain::ast_forbid::render(entry, manifest)),
+        "rule-files" => {
             let roots: Vec<Vec<String>> = packages.iter().map(|p| std::fs::read_dir(root.join(&p.dir).join("src")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|f| f.ends_with(".rs")).collect()).collect();
             let typed: Vec<_> = packages.iter().zip(&roots).map(|(p, root_files)| crate::domain::ast_globs::Typed { dir: &p.dir, name: &p.name, ty: p.ty.as_deref(), options: &p.options, root_files }).collect();
             Some(crate::domain::ast_globs::render(root, entry, types, &typed))
@@ -537,85 +549,7 @@ fn drift(root: &Path, manifest: &Json, packages: &[Package], write: bool, out: &
     regions.len()
 }
 
-fn key(f: &Finding) -> String {
-    format!("{}|{}|{}", f.pass, f.dir, f.message)
-}
-
-fn known_keys(doc: &Json) -> Vec<(String, String)> {
-    let entries = doc["known"].as_array().into_iter().flatten();
-    entries.map(|e| (format!("{}|{}|{}", e["pass"].as_str().unwrap_or(""), e["package"].as_str().unwrap_or(""), e["message"].as_str().unwrap_or("")), e["reason"].as_str().unwrap_or("").to_string())).collect()
-}
-
-/// The known file as committed at HEAD; `None` outside a git checkout or before the file was first committed.
-fn committed_known(root: &Path) -> Option<Json> {
-    let out = waits::output(std::process::Command::new("git").args(["show", &format!("HEAD:{KNOWN}")]).current_dir(root), std::time::Duration::from_secs(300)).ok().filter(|o| o.status.success())?;
-    serde_json::from_slice(&out.stdout).ok()
-}
-
-fn default_reason(pass: &str) -> &'static str {
-    match pass {
-        "membership" => "not yet typed: opts in with its section H item",
-        "placement" => "layout predates its type: fixed or retyped in a later H item",
-        "edges" => "edge predates its type: decided in H6",
-        "tests" => "no test of the kind its ring needs yet: issue 117, G1",
-        "content" => "source file beside the rings predates the ring content rules: moved into a ring in a later issue 127 S2 slice",
-        _ => "recorded when the known file was created",
-    }
-}
-
-/// Splits the findings into the new ones and the known ones, and reports every known entry that no longer occurs, has no reason or is
-/// new since HEAD: the known file only shrinks.
-fn apply_known(root: &Path, found: Vec<Finding>, write_known: bool) -> (Vec<Finding>, usize) {
-    let doc = read_json(&root.join(KNOWN)).unwrap_or(Json::Null);
-    let known = known_keys(&doc);
-    if write_known {
-        let reasons: BTreeMap<&str, &str> = known.iter().map(|(k, r)| (k.as_str(), r.as_str())).collect();
-        let mut entries: Vec<&Finding> = found.iter().collect();
-        entries.sort_by_key(|f| key(f));
-        let list: Vec<Json> = entries.iter().map(|f| json!({ "pass": f.pass, "package": f.dir, "message": f.message, "reason": reasons.get(key(f).as_str()).copied().unwrap_or_else(|| default_reason(f.pass)) })).collect();
-        let note = "Findings of `wf check --layout` that exist today. The file only shrinks: an entry that no longer occurs must be removed, and an entry added since HEAD fails the check, except that the commit introducing a new kind of finding (`passes`) records what exists once. `wf check --layout --write-known` rewrites it from the current findings.";
-        let mut passes: BTreeSet<String> = list.iter().filter_map(|e| e["pass"].as_str().map(str::to_string)).collect();
-        passes.extend(strings(&doc["passes"]));
-        let text = serde_json::to_string_pretty(&json!({ "version": 1, "note": note, "passes": passes, "known": list })).unwrap_or_default();
-        let _ = std::fs::write(root.join(KNOWN), text + "\n");
-        return (Vec::new(), found.len());
-    }
-    let keys: BTreeSet<&str> = known.iter().map(|(k, _)| k.as_str()).collect();
-    let mut fresh = Vec::new();
-    let mut matched = BTreeSet::new();
-    for f in found {
-        let k = key(&f);
-        if keys.contains(k.as_str()) {
-            matched.insert(k);
-        } else {
-            fresh.push(f);
-        }
-    }
-    let head = committed_known(root);
-    let at_head: BTreeSet<String> = head.iter().flat_map(|d| known_keys(d).into_iter().map(|(k, _)| k)).collect();
-    // a kind of finding is baselined once: the commit that introduces its pass may record what exists, every later one only shrinks the list
-    let established: BTreeSet<String> = head.iter().flat_map(|d| strings(&d["passes"]).into_iter().chain(known_keys(d).into_iter().filter_map(|(k, _)| k.split('|').next().map(str::to_string)))).collect();
-    for (k, reason) in &known {
-        let mut parts = k.splitn(3, '|');
-        let (pass, dir, message) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        let mut add = |m: String| fresh.push(Finding { pass: "known", dir: dir.to_string(), message: m });
-        if !matched.contains(k) {
-            add(format!("the known {pass} entry \"{message}\" no longer occurs; remove it from {KNOWN}"));
-        } else if reason.trim().is_empty() {
-            add(format!("the known {pass} entry \"{message}\" has no reason"));
-        }
-        if head.is_some() && !at_head.contains(k) && established.contains(pass) {
-            add(format!("the known {pass} entry \"{message}\" is new since HEAD; {KNOWN} only shrinks, fix the finding instead"));
-        }
-    }
-    (fresh, matched.len())
-}
-
 pub fn check(root: &Path, write: bool) -> Report {
-    check_with(root, write, false)
-}
-
-pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
     let Some(manifest) = read_json(&root.join(MANIFEST)) else {
         let e = format!("{MANIFEST} is missing or not JSON");
         return Report { json: json!({ "error": e }), findings: vec![e] };
@@ -630,7 +564,10 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
             Some(t) if types.get(t).is_none() => found.push(Finding { pass: "membership", dir: p.dir.clone(), message: format!("type {t} is not in {MANIFEST}") }),
             Some(t) => {
                 placement(root, p, t, &types[t], &mut found);
-                layer_targets(root, p, &types[t], &mut found);
+                if !types[t]["ringTrigger"].is_null() {
+                    written_flow_targets(root, p, &mut found);
+                }
+                flow_placement(root, p, &types[t], &mut found);
                 ring_tests(root, p, &types[t], &mut found);
                 content(root, p, &types[t], &mut found);
             }
@@ -649,23 +586,21 @@ pub fn check_with(root: &Path, write: bool, write_known: bool) -> Report {
         slot.1 += usize::from(!broken.contains(p.dir.as_str()));
     }
     let passing = typed.iter().filter(|p| !broken.contains(p.dir.as_str())).count();
-    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "content", "drift"].into_iter().map(|p| (p, 0)).collect();
+    let mut by_pass: BTreeMap<&str, usize> = ["membership", "placement", "edges", "tests", "content", "drift", "flowPlacement", "triggers"].into_iter().map(|p| (p, 0)).collect();
     for f in &found {
         *by_pass.entry(f.pass).or_default() += 1;
     }
-    let total = found.len();
-    let (found, known) = apply_known(root, found, write_known);
     let list: Vec<Json> = found.iter().map(|f| json!({ "pass": f.pass, "package": f.dir, "message": f.message })).collect();
     let findings = found.iter().map(|f| format!("{}: {} ({})", f.dir, f.message, f.pass)).collect();
     let types_json: Json = by_type.iter().map(|(k, (n, ok))| (k.clone(), json!({ "packages": n, "passing": ok }))).collect::<serde_json::Map<_, _>>().into();
-    let json = json!({ "mode": "report-only", "packages": packages.len(), "typed": typed.len(), "passing": passing, "unlisted": packages.len() - typed.len(), "findingsTotal": total, "known": known, "new": found.len(), "generatedRegions": regions, "byPass": by_pass, "byType": types_json, "findings": list });
+    let json = json!({ "mode": "report-only", "packages": packages.len(), "typed": typed.len(), "passing": passing, "unlisted": packages.len() - typed.len(), "generatedRegions": regions, "byPass": by_pass, "byType": types_json, "findings": list });
     Report { json, findings }
 }
 
 /// `check --layout [--strict]`. A pass proves each package's shape and edges, not that the code inside a ring is good.
 pub fn run(args: &[String]) -> Option<i32> {
     let p = wf_kit::args::parse_spec(args, &LAYOUT)?;
-    let report = check_with(&wf_kit::root::repo_root(), p.flag("write"), p.flag("write-known"));
+    let report = check(&wf_kit::root::repo_root(), p.flag("write"));
     println!("{}", report.json);
     for found in &report.findings {
         wf_kit::wf_err!("wf: layout: {found}");

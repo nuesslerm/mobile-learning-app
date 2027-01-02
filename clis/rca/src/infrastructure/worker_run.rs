@@ -231,7 +231,13 @@ fn keep(buf: &mut String, add: &str) {
 }
 
 fn run_cmd(program: &str, args: &[String], cwd: &Path, abort: &AtomicBool, timeout_ms: u64) -> CmdResult {
-    let spawned = Command::new(program).args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn();
+    let mut command = Command::new(program);
+    command.args(args).current_dir(cwd);
+    run_to_end(command, abort, timeout_ms)
+}
+
+fn run_to_end(mut command: Command, abort: &AtomicBool, timeout_ms: u64) -> CmdResult {
+    let spawned = waits::spawn(command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0));
     let mut child = match spawned {
         Ok(c) => c,
         Err(e) => return CmdResult { code: 1, output: format!("\n{e}"), stdout: String::new() },
@@ -558,7 +564,7 @@ fn sysinfo(dir: &Path) -> Sysinfo {
     let psi_text = std::fs::read_to_string("/proc/pressure/memory").unwrap_or_default();
     let free_mb = Regex::new(r"(?m)^MemAvailable:\s+(\d+)\s+kB").ok().and_then(|re| re.captures(&mem)).and_then(|c| c[1].parse::<i64>().ok()).map_or(MAX_SAFE, |kb| kb / 1024);
     let psi = Regex::new(r"(?m)^some\s.*\bavg10=([\d.]+)").ok().and_then(|re| re.captures(&psi_text)).and_then(|c| c[1].parse::<f64>().ok());
-    let df = Command::new("df").args(["-Pk"]).arg(dir).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let df = waits::output(Command::new("df").args(["-Pk"]).arg(dir).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     let free_disk_mb = js::trim(&df).split('\n').nth(1).and_then(|row| js::trim(row).split_whitespace().nth(3).map(str::to_string)).and_then(|kb| kb.parse::<i64>().ok()).map(|kb| kb / 1024);
     Sysinfo { free_mb, psi, free_disk_mb }
 }
@@ -750,7 +756,9 @@ impl Run {
         };
         *added = true;
         self.throw_if_stopped(unit)?;
-        let install = run_cmd("pnpm", &["install".into(), "--prefer-offline".into(), "--frozen-lockfile".into()], path, &unit.abort, 15 * 60_000);
+        let mut install = toolchain::packages::install(path);
+        install.arg("--prefer-offline");
+        let install = run_to_end(install, &unit.abort, 15 * 60_000);
         self.throw_if_stopped(unit)?;
         if install.code != 0 {
             self.emit_unit("worker.unit.released", unit, vec![("reason", json!("install-failed"))]);

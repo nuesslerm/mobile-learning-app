@@ -6,7 +6,7 @@
   "sideEffects": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --outDir \"$PWD/dist\" --emptyOutDir",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

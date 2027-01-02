@@ -44,6 +44,15 @@ function settledTurnStateForSessionStatus(
   }
 }
 
+/** The fields of a payload that were sent: one left out keeps the thread's own value. */
+function sent<T extends object, K extends keyof T>(payload: T, ...fields: K[]): Partial<Pick<T, K>> {
+  const found: Partial<Pick<T, K>> = {};
+  for (const field of fields) {
+    if (payload[field] !== undefined) found[field] = payload[field];
+  }
+  return found;
+}
+
 /**
  * Apply a single orchestration event to a `ThreadDetailState`, returning the
  * updated thread. Event types outside our union (and no-op events) return the
@@ -72,10 +81,7 @@ export function applyThreadDetailEvent(
         proposedPlans: [],
         activities: [],
         session: null,
-        ...(payload.branch !== undefined ? { branch: payload.branch } : {}),
-        ...(payload.worktreePath !== undefined
-          ? { worktreePath: payload.worktreePath }
-          : {}),
+        ...sent(payload, 'branch', 'worktreePath'),
         turnDiffs: {},
       };
       return created;
@@ -108,15 +114,7 @@ export function applyThreadDetailEvent(
       const payload = event.payload;
       return {
         ...thread,
-        ...(payload.title !== undefined ? { title: payload.title } : {}),
-        ...(payload.cwd !== undefined ? { cwd: payload.cwd } : {}),
-        ...(payload.modelSelection !== undefined
-          ? { modelSelection: payload.modelSelection }
-          : {}),
-        ...(payload.branch !== undefined ? { branch: payload.branch } : {}),
-        ...(payload.worktreePath !== undefined
-          ? { worktreePath: payload.worktreePath }
-          : {}),
+        ...sent(payload, 'title', 'cwd', 'modelSelection', 'branch', 'worktreePath'),
         updatedAt: payload.updatedAt,
       };
     }
@@ -153,9 +151,7 @@ export function applyThreadDetailEvent(
       const payload = event.payload;
       return {
         ...thread,
-        ...(payload.modelSelection !== undefined
-          ? { modelSelection: payload.modelSelection }
-          : {}),
+        ...sent(payload, 'modelSelection'),
         runtimeMode: payload.runtimeMode,
         interactionMode: payload.interactionMode,
         updatedAt: event.createdAt,

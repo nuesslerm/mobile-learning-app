@@ -5,9 +5,22 @@
 use crate::infrastructure::known::{self, find, Finding};
 use serde_json::{json, Value as Json};
 use std::path::Path;
+use yaml_rust2::{Yaml, YamlLoader};
 
+/// What configures the commit hooks.
+pub const CONFIG: &str = "lefthook.yml";
 pub const KNOWN: &str = "clis/pipeline/data/hook-launcher-known.json";
 const LAUNCHER: &str = "${CARGO_TARGET_DIR:-clis/target}/debug/wf-lazy";
+
+/// How many jobs run before a commit.
+pub fn pre_commit_jobs(root: &Path) -> Option<usize> {
+    let docs = YamlLoader::load_from_str(&std::fs::read_to_string(root.join(CONFIG)).ok()?).ok()?;
+    let jobs = &docs.first()?["pre-commit"]["jobs"];
+    Some(match jobs {
+        Yaml::Array(a) => a.len(),
+        _ => 0,
+    })
+}
 
 pub struct Report {
     pub json: Json,

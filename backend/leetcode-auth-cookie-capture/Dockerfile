@@ -11,8 +11,11 @@ RUN apk add --no-cache ca-certificates
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
+COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached
+RUN cargo-cached --install
 RUN --mount=type=cache,id=cargo-registry-leetcode-auth-cookie-capture,target=/usr/local/cargo/registry \
-    cargo install cargo-chef --locked --version 0.1.78
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
 COPY .cargo/config.toml /src/.cargo/config.toml
@@ -26,19 +29,21 @@ COPY backend/leetcode-auth-cookie-capture/service ./backend/leetcode-auth-cookie
 WORKDIR /src/backend/leetcode-auth-cookie-capture
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-leetcode-auth-cookie-capture,target=/usr/local/cargo/registry \
-    cargo chef prepare --recipe-path /recipe.json --bin leetcode-auth-cookie-capture-rs
+    cargo-cached chef prepare --recipe-path /recipe.json --bin leetcode-auth-cookie-capture-rs
 
 FROM chef AS builder
 WORKDIR /src/backend/leetcode-auth-cookie-capture
 COPY --from=planner /recipe.json /recipe.json
 # No --locked: the recipe's lockfile is cut to this service's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-leetcode-auth-cookie-capture,target=/usr/local/cargo/registry \
-    cargo chef cook --recipe-path /recipe.json --profile deploy -p leetcode-auth-cookie-capture-rs
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached chef cook --recipe-path /recipe.json --profile deploy -p leetcode-auth-cookie-capture-rs
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-leetcode-auth-cookie-capture,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
     find /src/backend -not -path '/src/backend/leetcode-auth-cookie-capture/target*' -name '*.rs' -exec touch {} + \
-    && cargo build --profile deploy --locked -p leetcode-auth-cookie-capture-rs \
+    && cargo-cached build --profile deploy --locked -p leetcode-auth-cookie-capture-rs \
     && cp target/deploy/leetcode-auth-cookie-capture-rs /leetcode-auth-cookie-capture-rs
 
 FROM mcr.microsoft.com/playwright:v1.49.1-jammy AS runtime

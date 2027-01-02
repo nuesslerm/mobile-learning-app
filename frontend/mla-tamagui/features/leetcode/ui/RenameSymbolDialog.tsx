@@ -4,7 +4,7 @@ import { useRenameSymbolRequestStore } from '../state/renameSymbolRequestStore';
 
 type Props = {
   /** Route-param fallback so a cold deep link (no live request in the store)
-   *  still shows a populated dialog -- see docs/overlays-as-routes.md. */
+   *  still shows a populated dialog -- see docs/solutions/mobile-app/overlays-as-routes.md. */
   initialTarget?: string;
   onDismiss: () => void;
 };

@@ -1,0 +1,30 @@
+Usage: wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark]
+                        [--device <name>] [--catalog <file>] [--timeout <ms>]
+
+Captures every showcase state the catalog declares, in one skin, from the showcase open in a browser session: for each
+state the page <url>?item=<item>&skin=<skin>&state=<state> is opened, its specimen (test id ShowcaseSpecimen) awaited,
+and its layers read until two reads in a row agree, since a page keeps changing for a moment after the specimen shows.
+The first state that never shows, or never settles within 10 seconds, ends the run with its name.
+
+  --export   a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`): the run serves it on
+             a free loopback port, as `wf test run` does, and captures its showcase route
+  --url      the showcase route of an app someone else serves, instead of --export. A server that drops a script
+             under parallel requests leaves the page as it was rendered ahead of time, with no specimen on it.
+  --skin     the skin to show the states in
+  --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
+             <item>.<state>.png, the screen shot of the same page; for a state taller than the screen the screen is
+             grown to the state's last row for the shot, since an app page cuts off what its screen does not show
+  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>, and the run's own
+             session shows it). Without it a state shows in the appearance the app prefers, which is dark.
+  --device   a browser session someone else opened, used as it is. Without it the run opens a headless session of the
+             page alone, in the asked appearance, and closes it: the safe way. A session of your own must show the
+             page alone (wf browser start-device --plain), or the run ends at the first state: in a phone frame the
+             screen shot is of the frame. Open it in the asked appearance too (--color-scheme), since a browser
+             follows its own colour scheme wherever a page asks the system for it.
+  --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
+             repository); an item's states are read from its `states: [...]`
+  --timeout  how long a state may take to show its specimen, in ms (default 20000)
+
+Result: {skin, out, states, captured, layers}: `captured` lists <item>.<state> in the catalog's order, `layers` is
+their layers added up. The directory is what --layers takes in `wf design stale`, `script`, `sheet`, `fidelity` and
+`layout`.

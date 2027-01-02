@@ -1,0 +1,11 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798838033, "title": "Reader experiments C1"}
+[5e-05, "o", "$ sh \"$t/test-C1\"\r\n"]
+[1.11192, "o", "9 settings 4 cases 4713 bytes 1031 ms\r\n"]
+[1.11198, "o", "{'basis': 'Historical text only. Sol uses Astra. Tokens are not subscription charges.', 'maximumCalls': 36, 'parallelSubscriptionSeconds': 588.96, 'subscriptions': {'claude': {'calls': 12, 'seconds': 170.16, 'tokens': 225300}, 'codex': {'calls': 24, 'seconds': 588.96, 'tokens': 646536}}}\r\n"]
+[1.112, "o", "No model sessions. First stage answer@1.0.0\r\n"]
+[7.93286, "o", "\r\n"]
+[7.93292, "o", "running 2 tests\r\n"]
+[9.44385, "o", "..\r\n"]
+[9.44389, "o", "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 1.51s\r\n"]
+[9.4439, "o", "\r\n"]
+[9.44764, "o", "exit 0\r\n"]

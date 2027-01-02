@@ -4,20 +4,23 @@ import type { TextInput as NativeTextInput, TextInputProps as NativeTextInputPro
 /** A step of the skin's spacing scale, or points when a screen computes the distance (a safe-area inset). */
 export type Space = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
 
+/** What a box or a text takes: every value is listed, so the compiler can resolve it and no skin drops one. */
+export type BoxSpace = Exclude<Space, number> | 4 | 6 | 10 | 14 | 18 | 32;
+
 /** What a box is painted with; the skin owns the colors. `done` marks what is finished or mastered. */
 export type Surface = 'none' | 'base' | 'group' | 'raised' | 'accent' | 'onAccent' | 'done';
 
 export interface LayoutProps {
   children?: ReactNode;
-  gap?: Space;
-  padding?: Space;
-  paddingX?: Space;
-  paddingY?: Space;
-  paddingTop?: Space;
-  paddingBottom?: Space;
-  marginX?: Space;
-  marginTop?: Space;
-  marginBottom?: Space;
+  gap?: BoxSpace;
+  padding?: BoxSpace;
+  paddingX?: BoxSpace;
+  paddingY?: BoxSpace;
+  paddingTop?: BoxSpace;
+  paddingBottom?: BoxSpace;
+  marginX?: BoxSpace;
+  marginTop?: BoxSpace;
+  marginBottom?: BoxSpace;
   align?: 'start' | 'center' | 'end' | 'stretch';
   justify?: 'start' | 'center' | 'end' | 'between';
   /** What does not fit on the line goes on the next. */
@@ -34,7 +37,8 @@ export interface LayoutProps {
 export interface TextProps {
   children?: ReactNode;
   variant?: 'body' | 'title' | 'heading' | 'large' | 'small' | 'muted' | 'strong' | 'code';
-  tone?: 'default' | 'muted' | 'onAccent' | 'danger';
+  /** `onColor` is white in every skin and scheme: text on a colour or a picture the feature paints itself. */
+  tone?: 'default' | 'muted' | 'onAccent' | 'onColor' | 'danger';
   /** Set in capitals, as the label over a group. */
   caps?: boolean;
   /** Less than fully opaque, for a secondary line on an accent surface. */
@@ -43,9 +47,9 @@ export interface TextProps {
   numberOfLines?: number;
   /** The reader can select and copy it. */
   selectable?: boolean;
-  marginX?: Space;
-  marginTop?: Space;
-  marginBottom?: Space;
+  marginX?: BoxSpace;
+  marginTop?: BoxSpace;
+  marginBottom?: BoxSpace;
   testID?: string;
 }
 

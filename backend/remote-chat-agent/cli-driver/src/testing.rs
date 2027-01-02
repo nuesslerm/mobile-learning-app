@@ -198,6 +198,12 @@ pub fn app_server() -> Arc<ScriptedLinker> {
                 let turn = format!("u-{}", turns.fetch_add(1, Ordering::SeqCst) + 1);
                 let mut out = vec![reply(id, json!({"turn": {"id": turn}})), started(&thread, &turn)];
                 match params["input"][0]["text"].as_str().unwrap_or_default() {
+                    "measured" => out.extend([
+                        delta(&thread, &turn, "Hi"),
+                        note("thread/tokenUsage/updated", json!({"threadId":thread,"turnId":turn,"tokenUsage":{"last":{"inputTokens":23,"outputTokens":4}}})),
+                        finish(&thread, &turn, "completed"),
+                    ]),
+                    "empty" => out.push(finish(&thread,&turn,"completed")),
                     "hold" => out.push(delta(&thread, &turn, "working")),
                     "approve" => out.extend([
                         note("item/started", json!({"threadId": thread, "turnId": turn, "item": {"type": "commandExecution", "id": "c1", "command": "touch a", "cwd": "/w"}})),
@@ -277,6 +283,12 @@ pub fn claude_session() -> Arc<ScriptedLinker> {
                 *messages = vec![uuid.clone()];
                 let mut out = vec![init(&session)];
                 match m["message"]["content"][0]["text"].as_str().unwrap_or_default() {
+                    "measured" => {
+                        out.extend(delta("m1", "Hi"));
+                        out.push(say(json!({"type":"result","subtype":"success","is_error":false,"terminal_reason":"completed",
+                            "usage":{"input_tokens":19,"output_tokens":5},"user_message_uuids":*messages})));
+                        messages.clear();
+                    }
                     "hold" => out.extend(delta("m1", "working")),
                     "approve" => out.extend([tool("toolu_9", "Write", json!({"file_path": "a.txt"})), asks("c9", "Write", "toolu_9", json!({"file_path": "a.txt"}))]),
                     "ask" => out.push(asks("q1", "AskUserQuestion", "toolu_q", json!({"questions": [
@@ -381,6 +393,12 @@ pub fn opencode_server() -> Arc<ScriptedLinker> {
                 out.push(frame("session.status", json!({"sessionID": session, "status": {"type": "busy"}})));
                 let reply = format!("a-{message}");
                 match text.as_str() {
+                    "pending" => { busy.insert(key.clone()); }
+                    "measured" => {
+                        out.extend(assistant_says(&session,&reply,"Hi"));
+                        out.push(frame("message.updated",json!({"sessionID":session,"info":{"id":reply,"role":"assistant","tokens":{"input":12,"output":2}}})));
+                        out.extend(idle(&session));
+                    }
                     "hold" => {
                         busy.insert(key.clone());
                         out.extend(assistant_says(&session, &reply, "working"));

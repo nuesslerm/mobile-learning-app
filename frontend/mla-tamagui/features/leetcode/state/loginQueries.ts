@@ -1,13 +1,12 @@
 import { Logger } from '@lib/logging';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
-import type { LeetCodeGatewayPort } from '../domain/ports';
 import { useLeetCodeAuthStore } from './authStore';
-import { useLeetCodePorts } from './ports';
+import { useLeetCode, type LeetCode } from './useCases';
 
 const CAPTURE_STATUS_POLL_MS = 3000;
 
-function loginStatusQuery(gateway: LeetCodeGatewayPort) {
+function loginStatusQuery(run: LeetCode['run']) {
   return queryOptions({
     queryKey: ['leetcode', 'login-status'],
     networkMode: 'always',
@@ -16,7 +15,7 @@ function loginStatusQuery(gateway: LeetCodeGatewayPort) {
     queryFn: async ({ signal }) => {
       const { setStatus } = useLeetCodeAuthStore.getState();
       try {
-        const status = await gateway.userStatus();
+        const status = await run({ kind: 'LoadLoginStatus' });
         if (!signal.aborted) {
           Logger.info('leetcode.login.status_loaded', {
             isSignedIn: status.isSignedIn,
@@ -36,7 +35,7 @@ function loginStatusQuery(gateway: LeetCodeGatewayPort) {
   });
 }
 
-function captureStatusQuery(gateway: LeetCodeGatewayPort) {
+function captureStatusQuery(run: LeetCode['run']) {
   return queryOptions({
     queryKey: ['leetcode', 'capture-status'],
     networkMode: 'always',
@@ -45,7 +44,7 @@ function captureStatusQuery(gateway: LeetCodeGatewayPort) {
     refetchIntervalInBackground: true,
     queryFn: async () => {
       try {
-        return await gateway.loginCaptureStatus();
+        return await run({ kind: 'LoadCaptureStatus' });
       } catch (error) {
         Logger.withError(error).warn('leetcode.login.capture_status_poll_failed');
         throw error;
@@ -55,9 +54,9 @@ function captureStatusQuery(gateway: LeetCodeGatewayPort) {
 }
 
 export function useLeetCodeLoginStatus(focused: boolean) {
-  const { gateway } = useLeetCodePorts();
-  const status = useQuery({ ...loginStatusQuery(gateway), enabled: focused });
-  const capture = useQuery(captureStatusQuery(gateway));
+  const { run } = useLeetCode();
+  const status = useQuery({ ...loginStatusQuery(run), enabled: focused });
+  const capture = useQuery(captureStatusQuery(run));
   return {
     status: status.isError ? undefined : status.data,
     loading: status.isFetching,

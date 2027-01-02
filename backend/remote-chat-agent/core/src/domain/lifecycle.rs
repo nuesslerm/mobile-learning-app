@@ -476,9 +476,216 @@ fn target<'a>(model: &'a ReadModel, thread_id: &str) -> Result<(&'a Thread, &'a 
     }
 }
 
-/// The turn a request was opened by, for the envelope of the event that closes it.
-fn request_turn(neutral: &NeutralThread, id: &str) -> Option<String> {
-    open_request(neutral, id).and_then(|r| r.turn.clone())
+type Decision = Result<Vec<Draft>, Refusal>;
+
+/// The thread a command is about, with what the agent API knows of it.
+struct Subject<'a> {
+    id: &'a str,
+    thread: &'a Thread,
+    neutral: &'a NeutralThread,
+}
+
+fn not_lifecycle() -> Decision {
+    refuse("INTERNAL", "not a lifecycle command".into())
+}
+
+impl Subject<'_> {
+    fn say(&self, turn: Option<&str>, event: Value) -> Decision {
+        Ok(vec![neutral_draft(self.id, turn, event)])
+    }
+
+    fn queued(&self, item: &str) -> bool {
+        self.thread.lifecycle.queue.iter().any(|q| q.item == item)
+    }
+
+    /// Closes an open request of the `wanted` kind with `event`; `command` and `found` word the refusal of one of the other kind.
+    fn close(&self, id: &str, wanted: RequestKind, (command, found): (&str, &str), event: Value) -> Decision {
+        match open_request(self.neutral, id) {
+            None => refuse("REQUEST_NOT_OPEN", msg::request_not_open(self.id, id)),
+            Some(r) if r.kind != wanted => refuse("WRONG_REQUEST_KIND", msg::wrong_kind(command, id, found)),
+            Some(r) => self.say(r.turn.as_deref(), event),
+        }
+    }
+
+    fn change_queued(&self, item: &str, event: Value) -> Decision {
+        if !self.queued(item) {
+            return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
+        }
+        self.say(None, event)
+    }
+
+    fn queue_add(&self, body: &Body, ctx: &Context) -> Decision {
+        let Body::QueueAdd { item, prompt, attachments, workspace, driver, model, runtime_mode, interaction_mode } = body else { return not_lifecycle() };
+        let id = item.clone().unwrap_or_else(|| (ctx.new_id)());
+        if self.neutral.turns.iter().any(|turn| turn.id == id) {
+            return refuse("ITEM_ALREADY_STARTED", format!("queued item {id} already started"));
+        }
+        if self.thread.lifecycle.queue.iter().any(|q| q.item == id) {
+            return Ok(Vec::new());
+        }
+        if workspace.is_none() && self.neutral.workspace.is_none() || driver.is_none() && self.neutral.driver.is_none() {
+            return refuse("NO_DEFAULTS", msg::no_defaults(self.id));
+        }
+        let queued = QueuedPrompt {
+            item: id,
+            prompt: prompt.clone(),
+            attachments: attachments.clone(),
+            workspace: workspace.clone(),
+            driver: driver.clone(),
+            model: model.clone(),
+            runtime_mode: runtime_mode.clone(),
+            interaction_mode: interaction_mode.clone(),
+            created_at_ms: ctx.now_ms,
+        };
+        let position = self.thread.lifecycle.queue.len() + 1;
+        self.say(None, json!({"type": "queue.added", "item": queued, "position": position}))
+    }
+
+    fn queue_move(&self, item: &str, before: Option<&str>) -> Decision {
+        let queue = &self.thread.lifecycle.queue;
+        if !self.queued(item) {
+            return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
+        }
+        let mut rest: Vec<&str> = queue.iter().map(|q| q.item.as_str()).filter(|id| *id != item).collect();
+        let at = match before {
+            None => rest.len(),
+            Some(before) => match rest.iter().position(|id| *id == before) {
+                Some(at) => at,
+                None => return refuse("ITEM_NOT_QUEUED", msg::target_not_queued(before)),
+            },
+        };
+        rest.insert(at, item);
+        if rest.iter().copied().eq(queue.iter().map(|q| q.item.as_str())) {
+            return Ok(Vec::new());
+        }
+        self.say(None, json!({"type": "queue.moved", "order": rest}))
+    }
+
+    fn queue_resume(&self, item: Option<&str>) -> Decision {
+        if !active(self.thread) {
+            return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(self.id));
+        }
+        if let Some(item) = item {
+            if running_turn(self.neutral).is_some() {
+                return refuse("NOT_STOPPED", msg::NOT_STOPPED.into());
+            }
+            if !self.queued(item) {
+                return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
+            }
+        }
+        let mut event = json!({"type": "queue.resumed"});
+        if let Some(item) = item {
+            event["item"] = json!(item);
+        }
+        self.say(None, event)
+    }
+
+    fn queue_start(&self, item: &str) -> Decision {
+        if !active(self.thread) {
+            return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(self.id));
+        }
+        if running_turn(self.neutral).is_some() {
+            return refuse("NOT_STOPPED", msg::NOT_STOPPED.into());
+        }
+        if self.thread.lifecycle.queue_held {
+            return refuse("QUEUE_HELD", msg::queue_held(self.id));
+        }
+        if self.thread.lifecycle.queue.first().map(|q| q.item.as_str()) != Some(item) {
+            return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
+        }
+        self.say(Some(item), json!({"type": "queue.started", "item": item}))
+    }
+
+    fn steer(&self, turn: Option<&str>, prompt: Option<&str>, item: Option<&str>, client_message_id: Option<&str>) -> Decision {
+        if !active(self.thread) {
+            return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(self.id));
+        }
+        let Some(running) = running_turn(self.neutral).filter(|r| turn.is_none_or(|t| t == r.id)) else {
+            return refuse("NO_TURN", msg::no_turn(self.id, turn));
+        };
+        let steer = match (prompt, item) {
+            (Some(prompt), _) => (prompt, None),
+            (None, Some(item)) => match self.thread.lifecycle.queue.iter().find(|q| q.item == item) {
+                Some(queued) => (queued.prompt.as_str(), Some(item)),
+                None => return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item)),
+            },
+            (None, None) => return refuse("INVALID_PARAMS", "name exactly one of prompt and item".into()),
+        };
+        let mut event = json!({"type": "turn.steered", "prompt": steer.0});
+        if let Some(item) = steer.1 {
+            event["item"] = json!(item);
+        }
+        if let Some(id) = client_message_id {
+            event["client_message_id"] = json!(id);
+        }
+        self.say(Some(&running.id), event)
+    }
+
+    fn rollback(&self, turn: &str, restore_files: bool) -> Decision {
+        if running_turn(self.neutral).is_some() {
+            return refuse("TURN_RUNNING", msg::turn_running(self.id));
+        }
+        let Some(at) = self.neutral.turns.iter().position(|t| t.id == turn) else { return refuse("TURN_NOT_FOUND", msg::turn_not_found(self.id, turn)) };
+        let dropped: Vec<&str> = self.neutral.turns[at + 1..].iter().map(|t| t.id.as_str()).collect();
+        self.say(None, json!({"type": "thread.rolled_back", "to_turn": turn, "dropped": dropped, "restored_files": restore_files}))
+    }
+
+    fn retry(&self, turn: &str, new_turn: &str) -> Decision {
+        let Some(record) = self.neutral.turns.iter().find(|t| t.id == turn) else { return refuse("TURN_NOT_FOUND", msg::turn_not_found(self.id, turn)) };
+        if running_turn(self.neutral).is_some() {
+            return refuse("TURN_RUNNING", msg::turn_running(self.id));
+        }
+        if self.neutral.turns.last().map(|t| t.id.as_str()) != Some(turn) {
+            return refuse("NOT_RETRYABLE", msg::not_retryable(turn, "it is not the newest turn"));
+        }
+        if record.state != "error" {
+            return refuse("NOT_RETRYABLE", msg::not_retryable(turn, "it did not fail"));
+        }
+        self.say(Some(new_turn), json!({"type": "turn.retried", "retry_of": turn, "prompt": record.prompt}))
+    }
+
+    fn archive(&self, archive: bool, now_ms: u64) -> Decision {
+        match (archive, self.thread.archived_at.is_some()) {
+            (true, true) => refuse("ALREADY_ARCHIVED", msg::already_archived(self.id)),
+            (false, false) => refuse("NOT_ARCHIVED", msg::not_archived(self.id)),
+            (true, false) => self.say(None, json!({"type": "thread.archived", "at_ms": now_ms})),
+            (false, true) => self.say(None, json!({"type": "thread.unarchived", "at_ms": now_ms})),
+        }
+    }
+
+    fn force_stop(&self, turn: Option<&str>) -> Decision {
+        match running_turn(self.neutral) {
+            Some(running) if turn.is_none_or(|t| t == running.id) => {
+                let said = |event| neutral_draft(self.id, Some(&running.id), event);
+                Ok(vec![said(json!({"type": "thread.force_stopped"})), said(json!({"type": "queue.held", "reason": "force_stop"}))])
+            }
+            Some(running) => refuse("SUPERSEDED", msg::superseded(self.id, turn.unwrap_or(&running.id))),
+            None => refuse("NO_TURN", msg::no_turn(self.id, turn)),
+        }
+    }
+
+    fn workflow_stop(&self, turn: &str, workflow: Option<&str>) -> Decision {
+        if running_turn(self.neutral).is_none_or(|running| running.id != turn) {
+            return refuse("NO_TURN", msg::no_turn(self.id, Some(turn)));
+        }
+        let mut event = json!({"type": "workflow.stopped"});
+        if let Some(workflow) = workflow {
+            event["workflow"] = json!(workflow);
+        }
+        self.say(Some(turn), event)
+    }
+
+    fn detach(&self, session: &str, reason: Option<&str>) -> Decision {
+        let own = self.thread.session.as_ref().and_then(|s| s.provider_session_id.as_deref());
+        if own != Some(session) {
+            return refuse("SESSION_NOT_OWNED", msg::session_not_owned(self.id, session));
+        }
+        let mut event = json!({"type": "session.detached", "session": session});
+        if let Some(reason) = reason {
+            event["reason"] = json!(reason);
+        }
+        self.say(None, event)
+    }
 }
 
 /// Decides a lifecycle command against the thread's state. `Ok` with no drafts is a command that changes nothing (a retried add, a delete of a
@@ -490,195 +697,28 @@ pub fn decide(model: &ReadModel, thread_id: &str, body: &Body, ctx: &Context) ->
         _ => {}
     }
     let (thread, neutral) = target(model, thread_id)?;
-    let one = |turn: Option<&str>, event: Value| Ok(vec![neutral_draft(thread_id, turn, event)]);
+    let on = Subject { id: thread_id, thread, neutral };
     match body {
-        Body::ApprovalAnswer { approval, decision } => match open_request(neutral, approval) {
-            None => refuse("REQUEST_NOT_OPEN", msg::request_not_open(thread_id, approval)),
-            Some(r) if r.kind != RequestKind::Approval => refuse("WRONG_REQUEST_KIND", msg::wrong_kind("approval.answer", approval, "a question")),
-            Some(_) => one(request_turn(neutral, approval).as_deref(), json!({"type": "approval.answered", "approval": approval, "decision": decision})),
-        },
-        Body::InputAnswer { request, answer } => match open_request(neutral, request) {
-            None => refuse("REQUEST_NOT_OPEN", msg::request_not_open(thread_id, request)),
-            Some(r) if r.kind != RequestKind::Input => refuse("WRONG_REQUEST_KIND", msg::wrong_kind("input.answer", request, "an approval")),
-            Some(_) => one(request_turn(neutral, request).as_deref(), json!({"type": "input.answered", "request": request, "answer": answer})),
-        },
-        Body::InputDismiss { request } => match open_request(neutral, request) {
-            None => refuse("REQUEST_NOT_OPEN", msg::request_not_open(thread_id, request)),
-            Some(r) if r.kind != RequestKind::Input => refuse("WRONG_REQUEST_KIND", msg::wrong_kind("input.dismiss", request, "approval")),
-            Some(_) => one(request_turn(neutral, request).as_deref(), json!({"type": "input.dismissed", "request": request})),
-        },
-        Body::QueueAdd { item, prompt, attachments, workspace, driver, model: model_name, runtime_mode, interaction_mode } => {
-            let id = item.clone().unwrap_or_else(|| (ctx.new_id)());
-            if neutral.turns.iter().any(|turn| turn.id == id) {
-                return refuse("ITEM_ALREADY_STARTED", format!("queued item {id} already started"));
-            }
-            if thread.lifecycle.queue.iter().any(|q| q.item == id) {
-                return Ok(Vec::new());
-            }
-            if workspace.is_none() && neutral.workspace.is_none() || driver.is_none() && neutral.driver.is_none() {
-                return refuse("NO_DEFAULTS", msg::no_defaults(thread_id));
-            }
-            let queued = QueuedPrompt {
-                item: id,
-                prompt: prompt.clone(),
-                attachments: attachments.clone(),
-                workspace: workspace.clone(),
-                driver: driver.clone(),
-                model: model_name.clone(),
-                runtime_mode: runtime_mode.clone(),
-                interaction_mode: interaction_mode.clone(),
-                created_at_ms: ctx.now_ms,
-            };
-            let position = thread.lifecycle.queue.len() + 1;
-            one(None, json!({"type": "queue.added", "item": queued, "position": position}))
-        }
-        Body::QueueEdit { item, prompt } => match thread.lifecycle.queue.iter().any(|q| q.item == *item) {
-            true => one(None, json!({"type": "queue.edited", "item": item, "prompt": prompt})),
-            false => refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item)),
-        },
-        Body::QueueMove { item, before } => {
-            let queue = &thread.lifecycle.queue;
-            if !queue.iter().any(|q| q.item == *item) {
-                return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
-            }
-            let mut rest: Vec<&str> = queue.iter().map(|q| q.item.as_str()).filter(|id| id != item).collect();
-            let at = match before {
-                None => rest.len(),
-                Some(before) => match rest.iter().position(|id| id == before) {
-                    Some(at) => at,
-                    None => return refuse("ITEM_NOT_QUEUED", msg::target_not_queued(before)),
-                },
-            };
-            rest.insert(at, item);
-            if rest.iter().copied().eq(queue.iter().map(|q| q.item.as_str())) {
-                return Ok(Vec::new());
-            }
-            one(None, json!({"type": "queue.moved", "order": rest}))
-        }
-        Body::QueueDelete { item } => match thread.lifecycle.queue.iter().any(|q| q.item == *item) {
-            true => one(None, json!({"type": "queue.deleted", "item": item})),
-            false => refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item)),
-        },
-        Body::QueueResume { item } => {
-            if !active(thread) {
-                return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(thread_id));
-            }
-            if let Some(item) = item {
-                if running_turn(neutral).is_some() {
-                    return refuse("NOT_STOPPED", msg::NOT_STOPPED.into());
-                }
-                if !thread.lifecycle.queue.iter().any(|q| q.item == *item) {
-                    return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
-                }
-            }
-            let mut event = json!({"type": "queue.resumed"});
-            if let Some(item) = item {
-                event["item"] = json!(item);
-            }
-            one(None, event)
-        }
-        Body::QueueStart { item } => {
-            if !active(thread) {
-                return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(thread_id));
-            }
-            if running_turn(neutral).is_some() {
-                return refuse("NOT_STOPPED", msg::NOT_STOPPED.into());
-            }
-            if thread.lifecycle.queue_held {
-                return refuse("QUEUE_HELD", msg::queue_held(thread_id));
-            }
-            if thread.lifecycle.queue.first().map(|q| q.item.as_str()) != Some(item.as_str()) {
-                return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item));
-            }
-            one(Some(item), json!({"type": "queue.started", "item": item}))
-        }
-        Body::Steer { turn, prompt, item, client_message_id } => {
-            if !active(thread) {
-                return refuse("THREAD_NOT_ACTIVE", msg::thread_not_active(thread_id));
-            }
-            let Some(running) = running_turn(neutral).filter(|r| turn.as_ref().is_none_or(|t| *t == r.id)) else {
-                return refuse("NO_TURN", msg::no_turn(thread_id, turn.as_deref()));
-            };
-            let steer = match (prompt, item) {
-                (Some(prompt), _) => (prompt.clone(), None),
-                (None, Some(item)) => match thread.lifecycle.queue.iter().find(|q| q.item == *item) {
-                    Some(queued) => (queued.prompt.clone(), Some(item.clone())),
-                    None => return refuse("ITEM_NOT_QUEUED", msg::item_not_queued(item)),
-                },
-                (None, None) => return refuse("INVALID_PARAMS", "name exactly one of prompt and item".into()),
-            };
-            let mut event = json!({"type": "turn.steered", "prompt": steer.0});
-            if let Some(item) = steer.1 {
-                event["item"] = json!(item);
-            }
-            if let Some(id) = client_message_id {
-                event["client_message_id"] = json!(id);
-            }
-            one(Some(&running.id), event)
-        }
-        Body::LifecycleArchive { archive } => match (archive, thread.archived_at.is_some()) {
-            (true, true) => refuse("ALREADY_ARCHIVED", msg::already_archived(thread_id)),
-            (false, false) => refuse("NOT_ARCHIVED", msg::not_archived(thread_id)),
-            (true, false) => one(None, json!({"type": "thread.archived", "at_ms": ctx.now_ms})),
-            (false, true) => one(None, json!({"type": "thread.unarchived", "at_ms": ctx.now_ms})),
-        },
-        Body::LifecycleDelete { only_if_unused } => {
-            if thread.deleted_at.is_some() || (*only_if_unused && !neutral.turns.is_empty()) {
-                return Ok(Vec::new());
-            }
-            one(None, json!({"type": "thread.deleted", "at_ms": ctx.now_ms}))
-        }
+        Body::ApprovalAnswer { approval, decision } => on.close(approval, RequestKind::Approval, ("approval.answer", "a question"), json!({"type": "approval.answered", "approval": approval, "decision": decision})),
+        Body::InputAnswer { request, answer } => on.close(request, RequestKind::Input, ("input.answer", "an approval"), json!({"type": "input.answered", "request": request, "answer": answer})),
+        Body::InputDismiss { request } => on.close(request, RequestKind::Input, ("input.dismiss", "approval"), json!({"type": "input.dismissed", "request": request})),
+        Body::QueueAdd { .. } => on.queue_add(body, ctx),
+        Body::QueueEdit { item, prompt } => on.change_queued(item, json!({"type": "queue.edited", "item": item, "prompt": prompt})),
+        Body::QueueMove { item, before } => on.queue_move(item, before.as_deref()),
+        Body::QueueDelete { item } => on.change_queued(item, json!({"type": "queue.deleted", "item": item})),
+        Body::QueueResume { item } => on.queue_resume(item.as_deref()),
+        Body::QueueStart { item } => on.queue_start(item),
+        Body::Steer { turn, prompt, item, client_message_id } => on.steer(turn.as_deref(), prompt.as_deref(), item.as_deref(), client_message_id.as_deref()),
+        Body::LifecycleArchive { archive } => on.archive(*archive, ctx.now_ms),
+        Body::LifecycleDelete { only_if_unused } if thread.deleted_at.is_some() || (*only_if_unused && !neutral.turns.is_empty()) => Ok(Vec::new()),
+        Body::LifecycleDelete { .. } => on.say(None, json!({"type": "thread.deleted", "at_ms": ctx.now_ms})),
         Body::SettleSet { to, until_ms, at_ms } => settle(thread_id, thread, neutral, *to, *until_ms, *at_ms, ctx),
-        Body::ForceStop { turn } => match running_turn(neutral) {
-            Some(running) if turn.as_ref().is_none_or(|t| *t == running.id) => {
-                let id = running.id.clone();
-                Ok(vec![neutral_draft(thread_id, Some(&id), json!({"type": "thread.force_stopped"})), neutral_draft(thread_id, Some(&id), json!({"type": "queue.held", "reason": "force_stop"}))])
-            }
-            Some(running) => refuse("SUPERSEDED", msg::superseded(thread_id, turn.as_deref().unwrap_or(&running.id))),
-            None => refuse("NO_TURN", msg::no_turn(thread_id, turn.as_deref())),
-        },
-        Body::WorkflowStop { turn, workflow } => match running_turn(neutral) {
-            Some(running) if running.id == *turn => {
-                let mut event = json!({"type": "workflow.stopped"});
-                if let Some(workflow) = workflow {
-                    event["workflow"] = json!(workflow);
-                }
-                one(Some(turn), event)
-            }
-            _ => refuse("NO_TURN", msg::no_turn(thread_id, Some(turn))),
-        },
-        Body::Rollback { turn, restore_files } => {
-            if running_turn(neutral).is_some() {
-                return refuse("TURN_RUNNING", msg::turn_running(thread_id));
-            }
-            let Some(at) = neutral.turns.iter().position(|t| t.id == *turn) else { return refuse("TURN_NOT_FOUND", msg::turn_not_found(thread_id, turn)) };
-            let dropped: Vec<&str> = neutral.turns[at + 1..].iter().map(|t| t.id.as_str()).collect();
-            one(None, json!({"type": "thread.rolled_back", "to_turn": turn, "dropped": dropped, "restored_files": restore_files}))
-        }
-        Body::Detach { session, reason } => match thread.session.as_ref().and_then(|s| s.provider_session_id.as_ref()) {
-            Some(own) if own == session => {
-                let mut event = json!({"type": "session.detached", "session": session});
-                if let Some(reason) = reason {
-                    event["reason"] = json!(reason);
-                }
-                one(None, event)
-            }
-            _ => refuse("SESSION_NOT_OWNED", msg::session_not_owned(thread_id, session)),
-        },
-        Body::Retry { turn, new_turn } => {
-            let Some(record) = neutral.turns.iter().find(|t| t.id == *turn) else { return refuse("TURN_NOT_FOUND", msg::turn_not_found(thread_id, turn)) };
-            if running_turn(neutral).is_some() {
-                return refuse("TURN_RUNNING", msg::turn_running(thread_id));
-            }
-            if neutral.turns.last().map(|t| t.id.as_str()) != Some(turn.as_str()) {
-                return refuse("NOT_RETRYABLE", msg::not_retryable(turn, "it is not the newest turn"));
-            }
-            if record.state != "error" {
-                return refuse("NOT_RETRYABLE", msg::not_retryable(turn, "it did not fail"));
-            }
-            one(Some(new_turn), json!({"type": "turn.retried", "retry_of": turn, "prompt": record.prompt}))
-        }
-        _ => refuse("INTERNAL", "not a lifecycle command".into()),
+        Body::ForceStop { turn } => on.force_stop(turn.as_deref()),
+        Body::WorkflowStop { turn, workflow } => on.workflow_stop(turn, workflow.as_deref()),
+        Body::Rollback { turn, restore_files } => on.rollback(turn, *restore_files),
+        Body::Detach { session, reason } => on.detach(session, reason.as_deref()),
+        Body::Retry { turn, new_turn } => on.retry(turn, new_turn),
+        _ => not_lifecycle(),
     }
 }
 

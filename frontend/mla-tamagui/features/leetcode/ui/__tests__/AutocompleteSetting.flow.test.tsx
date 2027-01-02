@@ -2,29 +2,31 @@ import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_AUTOCOMPLETE, useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { useAutocompleteSettingStore } from '../../state/autocompleteSettingStore';
+import { DEFAULT_AUTOCOMPLETE } from '../../domain/editor-settings/defaults';
+
+/** react-native-web puts the testID on the switch's box: the control is the input inside it. */
+const theSwitch = (testID: string) => screen.getByTestId(testID).querySelector('input')!;
 
 // reset before the screen mounts: a store write while a screen is still mounted is an update outside act
 beforeEach(() => useAutocompleteSettingStore.setState({ autocomplete: DEFAULT_AUTOCOMPLETE }));
 
 describe('the suggestions setting on the problem list', () => {
-  it('given suggestions off, when the person turns them on and taps On again, then the setting is on and stays on', async () => {
+  it('given suggestions off, when the person flips the switch, then the setting is on', async () => {
     useAutocompleteSettingStore.setState({ autocomplete: false });
     await app.render('/leetcode/settings');
     expect(screen.getByTestId('LeetcodeListAutocompleteRow')).toBeTruthy();
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOn'));
-    await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true));
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOn'));
+    await userEvent.click(theSwitch('LeetcodeListAutocomplete'));
 
-    expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true);
+    await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(true));
   });
 
-  it('given suggestions on, when the person taps Off, then the setting is off', async () => {
+  it('given suggestions on, when the person flips the switch, then the setting is off', async () => {
     useAutocompleteSettingStore.setState({ autocomplete: true });
     await app.render('/leetcode/settings');
 
-    await userEvent.click(screen.getByTestId('LeetcodeListAutocompleteOff'));
+    await userEvent.click(theSwitch('LeetcodeListAutocomplete'));
 
     await waitFor(() => expect(useAutocompleteSettingStore.getState().autocomplete).toBe(false));
   });

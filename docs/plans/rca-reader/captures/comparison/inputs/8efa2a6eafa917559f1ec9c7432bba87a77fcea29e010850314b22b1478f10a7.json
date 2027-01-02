@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Flight discount"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Flight discount"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Find the cheapest route from city 1 to city n. Every flight is directed.\nYou may halve the fare of a single flight, rounding down. A route exists.\nUp to 100000 cities and 200000 flights. Each fare is between 1 and 1000000000."
+    }
+  ],
+  "scope": "visible"
+}

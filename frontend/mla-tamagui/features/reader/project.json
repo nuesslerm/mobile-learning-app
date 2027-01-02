@@ -1,0 +1,74 @@
+{
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "name": "feature-reader",
+  "arch": {
+    "type": "ts-feature"
+  },
+  "$comment": "The reader feature as its own Nx project inside the app, so the e2e tests that drive it are keyed by its files alone; the app shell is not one of its dependencies",
+  "implicitDependencies": [
+    "!mla-tamagui"
+  ],
+  "targets": {
+    "test:unit": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^contract",
+        "unitShared"
+      ],
+      "options": {
+        "command": "vitest run --passWithNoTests features/reader/",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "check:imports": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "archRules",
+        "^production",
+        "{workspaceRoot}/frontend/mla-tamagui/app/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/features/shell/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/lib/**/*",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.cts",
+        "{workspaceRoot}/frontend/mla-tamagui/.dependency-cruiser*.json",
+        "{workspaceRoot}/frontend/mla-tamagui/features/feature-map.cts",
+        "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json"
+      ],
+      "options": {
+        "command": "depcruise app lib features/reader --config .dependency-cruiser.cts --ignore-known",
+        "cwd": "frontend/mla-tamagui"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "archRules"
+      ],
+      "options": {
+        "command": "oxlint -c ../.oxlintrc.json --deny-warnings features/reader",
+        "cwd": "frontend/mla-tamagui"
+      }
+    }
+  },
+  "namedInputs": {
+    "unitShared": [
+      "{workspaceRoot}/frontend/mla-tamagui/vitest*.ts",
+      "{workspaceRoot}/frontend/mla-tamagui/babel.config.ts",
+      "{workspaceRoot}/frontend/mla-tamagui/tsconfig.json",
+      "{workspaceRoot}/frontend/mla-tamagui/features/packages.ts",
+      "{workspaceRoot}/frontend/mla-tamagui/package.json",
+      "{workspaceRoot}/tsconfig.json",
+      "toolchain"
+    ],
+    "outerRings": [
+      "production",
+      "!{projectRoot}/domain/**/*",
+      "!{projectRoot}/data/**/*",
+      "!{projectRoot}/state/**/*"
+    ]
+  }
+}

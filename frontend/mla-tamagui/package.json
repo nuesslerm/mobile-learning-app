@@ -17,9 +17,9 @@
     "check:pyodide": "node scripts/pyodide-bundle.mts --check",
     "build:js-runner": "node scripts/js-runner-bundle.mts",
     "check:js-runner": "node scripts/js-runner-bundle.mts --check",
-    "lint": "oxlint -c ../.oxlintrc.json --deny-warnings $(node features/feature-map.cjs oxlint-ignore) && depcruise app lib $(node features/feature-map.cjs cruise) --config .dependency-cruiser.cjs --ignore-known",
-    "lint:affected": "oxlint -c ../.oxlintrc.json --deny-warnings $(node features/feature-map.cjs oxlint-ignore-scoped) && depcruise app lib $(node features/feature-map.cjs cruise) --config .dependency-cruiser.cjs --ignore-known",
-    "export:web": "EXPO_PUBLIC_DEVICE_LAB=\"${EXPO_PUBLIC_DEVICE_LAB-1}\" EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL=\"${EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-http://127.0.0.1:8789}\" EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN=\"${EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN:-local-e2e-token}\" EXPO_PUBLIC_AGENT_BASE_URL=\"${EXPO_PUBLIC_AGENT_BASE_URL:-http://127.0.0.1:8787}\" expo export --platform web --output-dir dist ${EXPO_EXPORT_FLAGS-} && node -e \"const fs=require('node:fs'),path=require('node:path');const mark='<!--'+String.fromCharCode(36,33)+'-->',bad=[];const walk=(d)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(f.endsWith('.html')&&fs.readFileSync(f,'utf8').includes(mark))bad.push(f)}};walk('dist');if(bad.length){fs.rmSync('dist.rejected',{recursive:true,force:true});fs.renameSync('dist','dist.rejected');process.stderr.write('the static render failed in '+bad.length+' pages (a client-rendered boundary), export moved to dist.rejected: '+bad.join(', ')+'\\\\n');process.exit(1)}fs.copyFileSync('dist/index.html','dist/404.html')\"",
+    "lint": "oxlint -c ../.oxlintrc.json --deny-warnings --ignore-pattern='features/*/**' && depcruise app lib --config .dependency-cruiser.cts --ignore-known",
+    "export:web": "EXPO_PUBLIC_DEVICE_LAB=\"${EXPO_PUBLIC_DEVICE_LAB-1}\" EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL=\"${EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL:-http://127.0.0.1:8789}\" EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN=\"${EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN:-local-e2e-token}\" EXPO_PUBLIC_AGENT_BASE_URL=\"${EXPO_PUBLIC_AGENT_BASE_URL:-http://127.0.0.1:8787}\" expo export --platform web --output-dir dist ${EXPO_EXPORT_FLAGS-} && node scripts/finish-web-export.mts dist",
+    "export:dashboards": "MLA_ONLY_FEATURE=dashboards expo export --platform web --output-dir dist-dashboards && cp dist-dashboards/index.html dist-dashboards/404.html",
     "export:eas": "expo export $EXPO_EXPORT_PLATFORM_FLAGS --output-dir dist --clear --source-maps $EXPO_EXPORT_FLAGS",
     "export:ios": "expo export --platform ios --output-dir dist-ios",
     "verify:renders": "node e2e/verify-renders.mts",
@@ -35,17 +35,9 @@
     "publish:eas": "node scripts/publish-eas-update.cts",
     "test:e2e": "node e2e/run-all.mts",
     "test:runbook": "node e2e/run-all.mts",
-    "test:unit": "vitest run --passWithNoTests --exclude 'features/leetcode/**' --exclude 'features/tamil-writing/**' --exclude lib/device-lab/__tests__/platformForks.test.ts --exclude lib/device-lab/__tests__/nativeUiResiduals.test.ts --exclude tests/unit/layerScopedCoverage.test.ts",
-    "test:layer-coverage": "vitest run tests/unit/layerScopedCoverage.test.ts",
-    "test:flow": "vitest run --config vitest.flow.config.ts --configLoader runner --exclude 'features/leetcode/**'",
-    "test:flow:leetcode": "vitest run --config vitest.flow.config.ts --configLoader runner features/leetcode",
-    "test:flow:orca": "FLOW_SKIN=orca vitest related ../libraries/orca-skin/src/index.ts ../libraries/orca-skin/src/adapters/ui.tsx ../libraries/orca-skin/src/adapters/layout/boxes.tsx ../libraries/orca-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",
-    "test:flow:shadcn": "FLOW_SKIN=shadcn vitest related ../libraries/shadcn-skin/src/index.ts ../libraries/shadcn-skin/src/adapters/ui.tsx ../libraries/shadcn-skin/src/adapters/layout/boxes.tsx ../libraries/shadcn-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",
-    "test:flow:rn": "FLOW_SKIN=rn vitest related ../libraries/rn-skin/src/index.ts ../libraries/rn-skin/src/adapters/ui.tsx ../libraries/rn-skin/src/adapters/layout/boxes.tsx ../libraries/rn-skin/src/adapters/layout/layout.tsx --run --config vitest.flow.config.ts --configLoader runner",
-    "test:flow:debug": "vitest run --config vitest.flow.config.ts --configLoader runner tests/flow/inspectorBreakpoint.flow.test.ts",
-    "test:flow:skia": "EXPO_PUBLIC_TAMIL_CANVAS=skia vitest run -c vitest.flow.config.ts --configLoader runner features/tamil-writing/ui/__tests__/tamil-strokes.flow.test.tsx features/tamil-writing/ui/__tests__/tamilWriting.flow.test.tsx",
+    "test:unit": "vitest run --passWithNoTests --exclude 'features/*/**' --exclude lib/device-lab/__tests__/platformForks.test.ts --exclude lib/device-lab/__tests__/nativeUiResiduals.test.ts",
     "test:goldens": "wf flow run --goldens",
-    "test:baselines": "wf flow run tests/flow/featureBaselines.flow.test.tsx --goldens --skin tamagui && wf flow run tests/flow/featureBaselines.flow.test.tsx --goldens --skin orca && wf flow run tests/flow/featureBaselines.flow.test.tsx --goldens --skin rn && wf flow run tests/flow/featureBaselines.flow.test.tsx --goldens --skin shadcn",
+    "test:baselines": "wf flow run tests/flow/app/features/featureBaselines.flow.test.tsx --goldens --skin tamagui && wf flow run tests/flow/app/features/featureBaselines.flow.test.tsx --goldens --skin orca && wf flow run tests/flow/app/features/featureBaselines.flow.test.tsx --goldens --skin rn && wf flow run tests/flow/app/features/featureBaselines.flow.test.tsx --goldens --skin shadcn",
     "test:goldens:update": "wf flow run --update-goldens",
     "report:capture": "node e2e/capture-report.mts",
     "report:build": "node e2e/build-report.mts",
@@ -55,6 +47,7 @@
     "verify:dark-theme": "node e2e/verify-dark-theme.mts"
   },
   "dependencies": {
+    "@azure/msal-browser": "^4.25.0",
     "@codemirror/lang-javascript": "^6.2.5",
     "@db/ci-store": "workspace:*",
     "@db/perf-store": "workspace:*",
@@ -67,6 +60,7 @@
     "@lib/code-editor-api": "workspace:*",
     "@lib/logging": "workspace:*",
     "@lib/tracing": "workspace:*",
+    "@lib/use-case": "workspace:*",
     "@lib/navigation": "workspace:*",
     "@lib/orca-skin": "workspace:*",
     "@lib/rn-skin": "workspace:*",
@@ -82,6 +76,7 @@
     "@shopify/react-native-skia": "2.14.0",
     "@tamagui/config": "^3.3.3",
     "@tamagui/core": "^3.3.3",
+    "@tamagui/stacks": "^3.3.3",
     "@tamagui/web": "^3.3.3",
     "@tanstack/react-query": "5.108.4",
     "expo": "~58.0.26",
@@ -90,12 +85,16 @@
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.8",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.5",
     "expo-haptics": "~58.0.8",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
+    "expo-screen-orientation": "~58.0.4",
+    "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.14",
     "expo-system-ui": "~58.0.7",
     "expo-updates": "~58.0.22",
@@ -115,8 +114,8 @@
     "react-native-worklets": "0.13.0",
     "sonner-native": "^0.26.4",
     "tamagui": "^3.3.3",
+    "temml": "0.14.1",
     "ts-fsrs": "5.4.1",
-    "victory-native": "42.0.1",
     "zod": "^4.4.3",
     "zustand": "^5.0.14"
   },
@@ -162,23 +161,8 @@
     "typescript": "catalog:"
   },
   "nx": {
+    "implicitDependencies": ["feature-reader"],
     "targets": {
-      "lint:affected": {
-        "cache": true,
-        "inputs": [
-          "default",
-          "archRules",
-          "{projectRoot}/features/*/project.json"
-        ]
-      },
-      "test:layer-coverage": {
-        "cache": true,
-        "inputs": [
-          "default",
-          "{workspaceRoot}/frontend/mla-tamagui/features/**/*",
-          "^production"
-        ]
-      },
       "test:unit": {
         "inputs": [
           "default",
@@ -188,7 +172,11 @@
           },
           {
             "fileset": "{workspaceRoot}/backend/leetcode-backend/service/harness/python.py"
-          }
+          },
+          "{workspaceRoot}/tooling/build-engine/feature-flow.ts",
+          "{workspaceRoot}/clis/pipeline/data/package-types.json",
+          "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/project.json",
+          "{workspaceRoot}/frontend/mla-tamagui/features/leetcode/**/*.flow.test.{ts,tsx}"
         ]
       }
     }

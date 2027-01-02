@@ -1,0 +1,10 @@
+{
+  "a": "The deployment asked for more database connections than the database allows.",
+  "b": "People could not look at the bookings they already had.",
+  "c": "New bookings failed for about half an hour.",
+  "d": "Tomas made the deployment.",
+  "e": "With the new limit, the workers stay within the connections the database allows.",
+  "f": "The alert now fires sooner than it did on 14 May.",
+  "g": "Most people whose booking failed wrote to support.",
+  "h": "The replica has a higher connection limit than the main database."
+}

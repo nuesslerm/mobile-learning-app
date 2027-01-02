@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Shared worker notes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Keep the old name argument. Alternatively accept an options object with a name and a type.\nDefault to classic. Credentials for module fetches default to same-origin.\nShow both forms and explain when credentials apply."
+    }
+  ],
+  "scope": "visible"
+}

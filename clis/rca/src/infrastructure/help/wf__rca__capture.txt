@@ -1,0 +1,25 @@
+Usage: wf rca capture --url <ws://host:port> [options] [file]
+
+Send a PNG, JPEG or WebP screenshot to the selected RCA problem. The first
+capture starts a problem. Later captures revise the same question. Call this
+command from a desktop shortcut with the screenshot path as its argument.
+Use loopback or the private tailnet and a paired device bearer.
+
+Options:
+  --cmla-fixture         Use the macOS debug sender once with a loopback ws:// origin
+  --ax <document>        CMLA AX JSON for --cmla-fixture, alone or with a PNG
+  --new                  Start another problem
+  --at <answer>          Target one answer for this capture only
+  --secret-env <name>    Environment variable holding the bearer (RCA_BEARER)
+  --directory <path>     Private queue directory for this endpoint
+  --flush                Submit saved captures in order
+  --watch                Keep the shared destination current and deliver queued
+                         captures automatically on reconnect
+  -h, --help             display help for command
+
+Run one watcher for automatic reconnect. Keep the queue directory on this
+device. It contains original screenshots until RCA acknowledges receipt.
+
+Build the test client with clis/cmla/build.sh --fixture in a trusted checkout.
+The fixture path takes a PNG, --ax, or both. It never uses the window, keychain
+or offline queue. Only --new, --url and --secret-env apply to this path.

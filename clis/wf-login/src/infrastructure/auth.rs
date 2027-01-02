@@ -101,7 +101,7 @@ fn check_command(cmd: &str, user: Option<&str>) -> Command {
 /// What the tool's validity command prints (first 200 chars), so a login that is not ready can say why; empty without one.
 pub(crate) fn check_output(d: &Descriptor, user: Option<&str>) -> String {
     let Some(cmd) = &d.valid_cmd else { return String::new() };
-    let out = check_command(&format!("{cmd} 2>&1"), user).stdin(Stdio::null()).output();
+    let out = waits::output(check_command(&format!("{cmd} 2>&1"), user).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     out.map(|o| String::from_utf8_lossy(&o.stdout).chars().take(200).collect()).unwrap_or_default()
 }
 
@@ -111,7 +111,7 @@ pub(crate) fn is_authenticated(d: &Descriptor, user: Option<&str>) -> bool {
         return descriptor::verify(probe, &|name| descriptor::env_or_vault(name)).unwrap_or(false);
     }
     if let Some(cmd) = &d.valid_cmd {
-        return check_command(cmd, user).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        return waits::status(check_command(cmd, user).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).is_ok_and(|s| s.success());
     }
     if let Some(path) = &d.valid_path {
         return expand_tilde(path).exists();
@@ -122,7 +122,7 @@ pub(crate) fn is_authenticated(d: &Descriptor, user: Option<&str>) -> bool {
 /// `Err` is an unknown tool, already reported.
 fn find_tool(id: &str) -> Result<Descriptor, i32> {
     builtin(id).ok_or_else(|| {
-        eprint!("Unknown tool: {id}\nKnown tools: {}\n", TOOLS.join(", "));
+        eprint!("Unknown tool: {id}\nKnown tools: {}, {}\n", TOOLS.join(", "), super::local::TOOLS.join(", "));
         1
     })
 }
@@ -275,7 +275,7 @@ fn clear_here(tool: &Descriptor) -> usize {
         }
     }
     if tool.id == "gcloud" {
-        let _ = Command::new("gcloud").args(["config", "unset", "account"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = waits::status(Command::new("gcloud").args(["config", "unset", "account"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE);
     }
     here
 }
@@ -301,7 +301,7 @@ fn finish_gcloud(tool: &Descriptor) -> Result<(), i32> {
     if tool.id != "gcloud" {
         return Ok(());
     }
-    let gcloud = |args: &[&str]| Command::new("gcloud").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let gcloud = |args: &[&str]| waits::output(Command::new("gcloud").args(args).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE);
     let account = gcloud(&["auth", "list", "--format=value(account)"]).ok().and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(str::to_string)).filter(|a| !a.is_empty());
     match account {
         Some(account) if gcloud(&["config", "set", "account", &account]).is_ok_and(|o| o.status.success()) => {
@@ -419,6 +419,9 @@ pub fn run(args: &[String]) -> Option<i32> {
                     None => println!("{t}: {mode}"),
                 }
             }
+            for tool in super::local::TOOLS {
+                println!("{tool}: local");
+            }
             Some(0)
         }
         "capture" => {
@@ -433,8 +436,12 @@ pub fn run(args: &[String]) -> Option<i32> {
             let p = parse(rest, &[], &[]).filter(|p| p.positional.len() == 1)?;
             exit_with(launch_url(&p.positional[0]))
         }
+        "show" => crate::infrastructure::vnc::show::command(rest),
         "listener" => crate::infrastructure::vnc::run_listener(rest),
         "login" => {
+            if let Some((tool, flags)) = rest.split_first().filter(|(tool, _)| super::local::TOOLS.contains(&tool.as_str())) {
+                return super::local::run(tool, flags);
+            }
             let p = parse(rest, &["code"], &["copy", "clear", "vnc"]).filter(|p| p.positional.len() == 1)?;
             let tool = match find_tool(&p.positional[0]) {
                 Ok(t) => t,

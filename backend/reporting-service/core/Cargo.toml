@@ -16,9 +16,13 @@ thiserror.workspace = true
 futures-util.workspace = true
 time.workspace = true
 tracing.workspace = true
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
-tokio = { workspace = true, features = ["rt", "time", "sync", "macros"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
+use-case.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+useCases = true

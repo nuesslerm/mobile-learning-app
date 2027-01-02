@@ -4,9 +4,10 @@
 //! executor's root, a directory below it, a worktree under its base), and the progress of each worktree's setup.
 
 mod application;
+mod infrastructure;
 
-pub use application::edit::{FilesEditGroup, EDIT_SERVED};
-pub use application::files::{FilesGroup, FILES_SERVED};
-pub use application::workspaces::{WorkspaceGroup, WORKSPACE_PENDING, WORKSPACE_SERVED};
-pub use application::worktrees::{WorktreesGroup, WORKTREES_PENDING, WORKTREES_SERVED};
+pub use infrastructure::edit::{FilesEditGroup, EDIT_SERVED};
+pub use infrastructure::files::{FilesGroup, FILES_SERVED};
+pub use infrastructure::workspaces::{WorkspaceGroup, WORKSPACE_PENDING, WORKSPACE_SERVED};
+pub use infrastructure::worktrees::{WorktreesGroup, WORKTREES_PENDING, WORKTREES_SERVED};
 

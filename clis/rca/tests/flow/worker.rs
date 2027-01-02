@@ -188,7 +188,7 @@ impl Setting {
             .env("CHAT_AGENT_API_SECRET", "s3cret")
             .env("RCA_HOST", "127.0.0.1")
             .env("RCA_PORT", &self.rca.port)
-            .env("VITEST", "true")
+            .env("WF_UNDER_TEST", "true")
             .env("SECRETS_BACKEND", "bitwarden")
             .env("SECRETS_LOG_BETTERSTACK", "false")
             .env("OPENCODE_DISPATCH_RUN_LOG", &at("runs.jsonl"))
@@ -388,7 +388,7 @@ fn a_worker_runs_a_plan_once_landing_what_passes_its_gate_and_releasing_what_can
     // and the implementer got the brief, the files and the gate after a frozen install, through the rca service with the unit's files
     assert!(s.prompts().contains("write u2\n\nFILES: u2.txt\nVERIFY: test -f u1.txt && test -f u2.txt"), "{}", s.prompts());
     let pnpm = std::fs::read_to_string(s.bin.join("pnpm.argv.log")).unwrap();
-    assert!(pnpm.contains("install --prefer-offline --frozen-lockfile") && !pnpm.contains("rca"), "{pnpm}");
+    assert!(pnpm.contains("install --frozen-lockfile --prefer-offline") && !pnpm.contains("rca"), "{pnpm}");
     let first = s.rca.bodies.lock().unwrap()[0].clone();
     assert_eq!((first["shape"].clone(), first["caller"].clone()), (json!("implementer:unit"), json!("worker")));
 

@@ -1,17 +1,20 @@
 use async_trait::async_trait;
-use reporting_core::application::PlanSource;
-use reporting_core::domain::plans::{pricing_from_value, DispatchRun, PlanManifest, Pricing};
+use reporting_core::application::ports::PlanSource;
+use crate::infrastructure::ListPrices;
+use reporting_core::domain::plans::{DispatchRun, PlanManifest, Pricing};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-/// Plans, dispatch runs and the price table, read from the repository on every request (they change while the service runs).
+/// Plans and dispatch runs, read from the repository on every request (they change while the service runs), and the prices of their models.
 pub struct PlanFiles {
     root: PathBuf,
+    prices: Arc<ListPrices>,
 }
 
 impl PlanFiles {
-    pub fn new(root: PathBuf) -> Self {
-        Self { root }
+    pub fn new(root: PathBuf, prices: ListPrices) -> Self {
+        Self { root, prices: Arc::new(prices) }
     }
 }
 
@@ -51,10 +54,8 @@ impl PlanSource for PlanFiles {
         tokio::task::spawn_blocking(move || read_runs(&root)).await.unwrap_or_default()
     }
 
-    async fn pricing(&self) -> Pricing {
-        let root = self.root.clone();
-        tokio::task::spawn_blocking(move || read_json(&root.join("libraries/rca-core/data/model-pricing.json")).map(|value| pricing_from_value(&value)).unwrap_or_default())
-            .await
-            .unwrap_or_default()
+    async fn pricing(&self) -> Arc<Pricing> {
+        let prices = self.prices.clone();
+        tokio::task::spawn_blocking(move || prices.read()).await.unwrap_or_default()
     }
 }

@@ -1,6 +1,6 @@
 name: Hosted stats
 description: >-
-  The two ends of a GitHub-hosted job's runner sampling (the hosted flavor of pipeline.yml): `start` runs the sampler beside the job, `upload` (the job's last
+  The two ends of a GitHub-hosted job's runner sampling (ci-compiled-graph.yml): `start` runs the sampler beside the job, `upload` (the job's last
   step, `if: always()`) hands the samples to the report job as the artifact `stats-<job>`.
 inputs:
   mode:
@@ -32,14 +32,14 @@ runs:
         gh api rate_limit -q .resources.core > "${{ runner.temp }}/runner-stats/api-start.json" 2>/dev/null || true
         # every wf GitHub call of the job appends its command and path here
         log="${{ runner.temp }}/runner-stats/api-calls.tsv"
-        echo "WF_GITHUB_API_LOG=$log" >> "$GITHUB_ENV"
+        echo "WF_CI_API_LOG=$log" >> "$GITHUB_ENV"
         # and so does every gh call of the later steps (scripts, the core-tests guard, wf's gh subprocesses), through a gh on PATH that notes its first two words
         real=$(type -P gh) || exit 0
         shim="${{ runner.temp }}/api-shim"; mkdir -p "$shim"
         printf '#!/usr/bin/env bash\n[ "$2" = rate_limit ] || printf "gh %%s %%s\\t-\\t-\\n" "$1" "$2" >> "%s"\nexec "%s" "$@"\n' "$log" "$real" > "$shim/gh"
         chmod +x "$shim/gh"
         echo "$shim" >> "$GITHUB_PATH"
-    # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed), a refreshed run comment and the
+    # a job that went red says so at once (`wf ci failed --notify`): the failed step as a Better Stack log line (ci.job.failed) and the
     # failure hook, while the rest of the run still goes; best effort, never a second failure (the Actions API shows a step's result at once, a job's log only when it ends)
     - name: Report the failure now
       if: ${{ always() && inputs.mode == 'upload' && job.status != 'success' }}
@@ -52,7 +52,7 @@ runs:
         GITHUB_SHA: ${{ github.sha }}
       run: |
         command -v wf > /dev/null || exit 0
-        # `wf ci failed` sends the ci.job.failed log line, refreshes the run comment and posts to CI_FAILURE_HOOK_URL itself
+        # `wf ci failed` sends the ci.job.failed log line and posts to CI_FAILURE_HOOK_URL itself
         out=$(timeout 120 wf ci failed --notify 2>/dev/null) || true
         [ "$(jq -r '(.failed_steps // []) | length' <<<"$out" 2>/dev/null || echo 0)" -gt 0 ] || exit 0
         echo "$out"

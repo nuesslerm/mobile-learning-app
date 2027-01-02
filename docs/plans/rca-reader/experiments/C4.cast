@@ -1,0 +1,4 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798839015, "title": "Reader experiments C4"}
+[6e-05, "o", "$ clis/target/debug/wf rca experiment budget-check \"$t/private\"\r\n"]
+[1.27787, "o", "{\"competingWorkers\":[\"cap\",\"admitted\"],\"exploration\":[{\"calls\":1,\"completed\":1,\"estimatedTokens\":18775,\"interrupted\":0,\"measured\":1,\"reportedTokens\":123,\"running\":0,\"sub\":\"claude\",\"unknownQuota\":0},{\"calls\":2,\"completed\":1,\"estimatedTokens\":53878,\"interrupted\":1,\"measured\":1,\"reportedTokens\":123,\"running\":0,\"sub\":\"codex\",\"unknownQuota\":1}],\"live\":0,\"ok\":true,\"routine\":[{\"calls\":1,\"completed\":1,\"estimatedTokens\":18775,\"interrupted\":0,\"measured\":1,\"reportedTokens\":123,\"running\":0,\"sub\":\"claude\",\"unknownQuota\":1}],\"sharedReserve\":[\"reserve\",\"reserve\"]}\r\n"]
+[1.28337, "o", "exit 0\r\n"]

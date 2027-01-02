@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
 import { InNativeStack } from '@lib/navigation';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -5,7 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { agentDock, useAgentDock } from '../../state/agentDock';
+import { useAgentDock } from '../../state/agentDock';
 import { MemoryAgentNavProvider } from '../../state/agentNav';
 import { useDockStatus } from '../../state/useDockStatus';
 import { useDockToggle } from '../../state/useDockToggle';
@@ -31,7 +32,8 @@ export function AgentDock({
   Container: ComponentType<{ children: ReactNode }>;
   Overlay?: ComponentType<{ children: ReactNode }>;
 }) {
-  const { open, opened } = useAgentDock();
+  const reader = usePathname() === '/reader';
+  const { open, opened, destination } = useAgentDock();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useDerivedValue(() => withTiming(open ? 1 : 0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
@@ -53,14 +55,14 @@ export function AgentDock({
 
   const pull = Gesture.Pan()
     .onEnd((event) => {
-      if (event.translationY > 16) runOnJS(agentDock.open)();
+      if (event.translationY > 16) runOnJS(useAgentDock.open)();
     });
   const push = Gesture.Pan()
     .onUpdate((event) => {
       drag.value = Math.max(0, event.translationY);
     })
     .onEnd((event) => {
-      if (event.translationY > 100 || event.velocityY > 800) runOnJS(agentDock.close)();
+      if (event.translationY > 100 || event.velocityY > 800) runOnJS(useAgentDock.close)();
       drag.value = withSpring(0, { damping: 28, stiffness: 260 });
     });
 
@@ -73,7 +75,7 @@ export function AgentDock({
         style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
         pointerEvents={open ? 'auto' : 'none'}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={agentDock.close} accessibilityLabel="Close the agent" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={useAgentDock.close} accessibilityLabel="Close the agent" />
       </Animated.View>
       {opened ? (
         <Animated.View
@@ -84,7 +86,7 @@ export function AgentDock({
           importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
         >
           <Container>
-            <MemoryAgentNavProvider focused={open}>
+            <MemoryAgentNavProvider key={destination?.key} thread={destination?.thread} focused={open}>
               <InNativeStack.Provider value={false}>
                 <AgentRoutes />
               </InNativeStack.Provider>
@@ -98,14 +100,14 @@ export function AgentDock({
       {status.kind === 'working' ? (
         <Animated.View testID="AgentGlow" pointerEvents="none" style={[styles.glow, glowStyle]} />
       ) : null}
-      {!open ? (
+      {!open && !reader ? (
         <GestureDetector gesture={pull}>
           <View testID="AgentPullZone" style={[styles.pullZone, { height: Math.max(insets.top, 12) }]} />
         </GestureDetector>
       ) : null}
-      <Overlay>
+      {(!reader || open) && <Overlay>
         <EdgeMascot status={status} open={open} onToggle={toggle} />
-      </Overlay>
+      </Overlay>}
     </View>
   );
 }
@@ -138,3 +140,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
 });
+
+export const openAgent = (thread?: string) => thread ? useAgentDock.openThread(thread) : useAgentDock.open();

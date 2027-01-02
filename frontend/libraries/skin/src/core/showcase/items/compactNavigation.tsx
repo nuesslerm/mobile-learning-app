@@ -24,7 +24,7 @@ export function CompactNavigationItem() {
   const [page, setPage] = useState(0);
 
   return (
-    <View style={{ backgroundColor: compact.background, minHeight: 310, borderRadius: 20, paddingTop: 8 }}>
+    <View style={{ backgroundColor: compact.background, flex: 1, minHeight: 310, borderRadius: 20, paddingTop: 8 }}>
       <skin.CompactHeader
         title={selected}
         onClose={() => {

@@ -22,10 +22,12 @@ test = false
 
 
 [dependencies]
-waits = { version = "0.3", registry = "mla" }
+toolchain = { path = "../toolchain" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 yaml-rust2 = { version = "0.10", default-features = false }

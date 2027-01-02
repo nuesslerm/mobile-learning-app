@@ -6,21 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-/// Where Playwright keeps its browsers: `PLAYWRIGHT_BROWSERS_PATH`, else the per-user cache a CI install fills, else the image's `/opt/pw-browsers`.
-pub fn browsers_dir() -> String {
-    if let Ok(dir) = std::env::var("PLAYWRIGHT_BROWSERS_PATH") {
-        return dir;
-    }
-    let cache = std::env::var("HOME").map(|h| format!("{h}/.cache/ms-playwright")).unwrap_or_default();
-    if Path::new(&cache).is_dir() { cache } else { "/opt/pw-browsers".into() }
-}
-
 /// A browser test needs a Chromium and the built device-frame harness: a machine without them fails the test and names what is missing,
 /// so a green run always means the browser ran.
 pub fn require_browser() {
-    let browsers = browsers_dir();
-    let chromium = std::fs::read_dir(&browsers).map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("chromium-"))).unwrap_or(false);
-    assert!(chromium, "no Chromium under {browsers} (PLAYWRIGHT_BROWSERS_PATH): install it with `pnpm --filter @lib/browser-client exec playwright install chromium`");
+    assert!(super::find_chromium().is_some_and(|path| path.is_file()), "no Chromium found: install it with `pnpm --filter @lib/browser-client exec playwright install chromium`");
     let dist = repo_root().join("tooling/browser-harness/dist/index.html");
     assert!(dist.exists(), "{} is not built: run `pnpm --filter @tooling/browser-harness run build`", dist.display());
 }
@@ -75,7 +64,7 @@ impl BrowserSession {
         // the daemon serves the device frame from the checkout it runs in; a target dir outside the repo gives it no other way
         std::fs::create_dir_all(repo.join("tooling/browser-harness")).unwrap();
         std::os::unix::fs::symlink(repo_root().join("tooling/browser-harness/dist"), repo.join("tooling/browser-harness/dist")).unwrap();
-        let mut server = node_script(server_script).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let mut server = waits::spawn(node_script(server_script).stdout(Stdio::piped()).stderr(Stdio::null())).unwrap();
         let mut first = String::new();
         BufReader::new(server.stdout.take().unwrap()).read_line(&mut first).unwrap();
         let port: u16 = first.trim().parse().expect("the page server prints its port");
@@ -87,7 +76,12 @@ impl BrowserSession {
     }
 
     pub fn wf_env(&self, args: &[&str], env: &[(&str, &str)]) -> RunResult {
-        let mut full = vec!["browser"];
+        self.noun("browser", args, env)
+    }
+
+    /// A verb of another noun that drives this session's devices, e.g. `design capture`.
+    pub fn noun(&self, noun: &str, args: &[&str], env: &[(&str, &str)]) -> RunResult {
+        let mut full = vec![noun];
         full.extend_from_slice(args);
         let mut opts = RunOpts::default().cwd(&self.repo).timeout(Duration::from_secs(90)).env("WF_REGISTRY_DIR", &self.reg_dir.display().to_string()).env("WF_BROWSER_DAEMON", "rust");
         for (key, value) in env {

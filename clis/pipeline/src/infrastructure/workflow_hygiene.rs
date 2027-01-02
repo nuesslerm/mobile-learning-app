@@ -1,7 +1,9 @@
 //! Supply-chain rules over the workflow files (docs/plans/ci-scoped-vault-access/plan.md, Phase 5): a third-party action is pinned by commit
-//! sha, no cache or artifact step uploads a generated `.env`, and no workflow hands every secret to a called workflow.
+//! sha, no cache or artifact step uploads a generated `.env`, and no workflow hands every secret to a called workflow. `lint` runs `actionlint`.
 use regex::Regex;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 use yaml_rust2::{Yaml, YamlLoader};
 
 /// `owner/repo@<reason>` entries that may stay unpinned; an entry needs the reason its sha could not be resolved.
@@ -78,4 +80,18 @@ pub fn secrets_inherit(root: &Path) -> Vec<String> {
         found.extend(content_lines(&text).filter(|(_, l)| inherit.is_match(l)).map(|(n, _)| format!("{}:{n}", rel(root, &file))));
     }
     found
+}
+
+/// What `actionlint` says about the workflows. Its shellcheck findings are left out: they are about the scripts, not the workflow.
+pub fn lint(root: &Path) -> Vec<String> {
+    if !root.join(".github/workflows").is_dir() {
+        return Vec::new();
+    }
+    let mut command = Command::new("actionlint");
+    command.args(["-shellcheck=", "-oneline"]).current_dir(root);
+    match waits::output(&mut command, Duration::from_secs(120)) {
+        Ok(out) if out.status.success() => Vec::new(),
+        Ok(out) => String::from_utf8_lossy(&out.stdout).lines().map(|line| format!("actionlint: {line}")).collect(),
+        Err(why) => vec![format!("actionlint did not run ({why}); `mise install` provides it")],
+    }
 }

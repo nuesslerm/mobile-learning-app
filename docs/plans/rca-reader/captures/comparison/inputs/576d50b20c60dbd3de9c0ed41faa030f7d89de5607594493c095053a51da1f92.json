@@ -1,0 +1,9 @@
+{
+  "blocks": [
+    {
+      "role": "AXTextArea",
+      "text": "// Incident report / unexpected cache hit\n// Reproduce both failures and give a minimal TypeScript patch.\n// A cached entry is valid on [inserted, deadline).\n// Reading an expired key should evict only that entry.\n// Preserve valid falsy values. A miss returns undefined.\n\ntype Entry<T> = { value: T; deadline: number };\n\nclass TimedCache<T> {\n  private entries = new Map<string, Entry<T>>();\n"
+    }
+  ],
+  "scope": "visible"
+}

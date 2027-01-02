@@ -37,6 +37,15 @@ describe('Tamil writing stroke guide', () => {
     expect((await screen.findByTestId('TamilWriteVerdict')).textContent).toBe('Your strokes followed the guide.');
   });
 
+  it('given a letter with a guide, when one stroke is drawn, then the canvas says the second is next', async () => {
+    const session = await guidedPad();
+    expect(screen.getByTestId('TamilStrokeProgress').textContent).toContain('Stroke 1 of 2');
+
+    await traceGuide(session, 1);
+
+    expect(screen.getByTestId('TamilStrokeProgress').textContent).toContain('Stroke 2 of 2');
+  });
+
   it.each([
     ['backwards', { reverse: true }, 'wrong way'],
     ['off the start dot', { offset: { x: -0.3, y: 0.1 } }, 'marked dot'],

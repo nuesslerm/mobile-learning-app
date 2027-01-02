@@ -30,10 +30,9 @@ Initial catalogue (each row maps to the inventory):
 | --- | --- | --- |
 | `verify-secrets <app>` | per key: present and usable | `wf secret verify` in the ship preflight |
 | `deploy <app> --ref <sha>` | the deploy result | request signing for `vm-ops-api` in `wf ship` |
-| `build-env <app>` | the allowlisted public keys (see below) | `wf secret get` of `EXPO_PUBLIC_*` in `pipeline.yml`, `e2e-tests.yml` |
+| `build-env <app>` | the allowlisted public keys (see below) | `wf secret get` of `EXPO_PUBLIC_*` in `e2e-tests.yml` |
 | `eas-publish` | the update link | EAS token on the runner |
 | `rotate-ts-key`, `check-ts-key-expiry` | result only | the two `tailscale-*` workflows and their BWS tokens |
-| `tailscale-acl apply` | result only | `tailscale-acl.yml` |
 | `gem-sync` | result only | `gcloud` credentials file written on the runner |
 
 New operations are added to the catalogue in code and to the policy file together; an operation absent from either is denied.
@@ -108,5 +107,5 @@ Per `docs/solutions/architecture/hexagonal-architecture-by-package-type.md`:
 
 - Secrets never leave the VM.
 - Every new secret use needs a catalogue entry and a policy rule, which is the point and the cost.
-- The broker is a single point of failure for deploys and secret-using CI; the VM's own recoverability rules (`infra/oracle-cloud/AGENTS.md`) apply to it.
+- The broker is a single point of failure for deploys and secret-using CI; the VM's own recoverability rules (`docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`) apply to it.
 - Open: whether `build-env` signatures are verified by the workflow or by `wf`; decide in the implementation plan.

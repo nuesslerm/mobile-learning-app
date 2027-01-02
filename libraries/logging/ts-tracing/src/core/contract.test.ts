@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ATTR, UI_FCP, UI_LCP, dbSpan, httpClientSpan, httpServerSpan } from './contract';
+import { ATTR, LLM_CHAT, UI_FCP, UI_LCP, dbSpan, httpClientSpan, httpServerSpan, appSpan } from './contract';
 
 type Contract = {
   spans: Record<string, { attributes: string[] }>;
@@ -13,6 +13,8 @@ describe('span contract shared with the Rust telemetry crate', () => {
   it('builds every example name of the contract', () => {
     // Given the shared contract file, when TypeScript builds each example, then the names match
     const build: Record<string, (w: Record<string, string>) => string> = {
+      llm: () => LLM_CHAT,
+      app: (w) => appSpan(w.use_case!),
       db: (w) => dbSpan(w.store!, w.op!),
       'http.client': (w) => httpClientSpan(w.method!, w.route!),
       'http.server': (w) => httpServerSpan(w.method!, w.route!),

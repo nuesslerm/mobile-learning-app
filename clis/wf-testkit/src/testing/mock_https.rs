@@ -197,7 +197,7 @@ fn decode_basic_user(encoded: &str) -> Option<String> {
 impl Drop for MockHttps {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        let _ = std::net::TcpStream::connect(("127.0.0.1", self.port));
+        let _ = waits::connect(("127.0.0.1", self.port), waits::CONNECT_DEADLINE);
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }

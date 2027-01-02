@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540">
+  <rect width="1000" height="540" fill="#faf8f3"/>
+  <g font-family="Helvetica, sans-serif" fill="#15242c">
+    <text x="54" y="61" font-size="17" font-weight="bold" letter-spacing="3" fill="#006657">ROUTE PLANNER   /   01</text>
+    <text x="54" y="112" font-size="35" font-weight="bold">Find the cheapest route from A to D.</text>
+    <text x="54" y="151" font-size="23">These lines run both ways. Give the stops and total fare in euros.</text>
+    <g stroke="#057665" fill="none" stroke-width="8" stroke-linejoin="round">
+      <path d="M140 336L500 226L860 336L500 446Z"/>
+    </g>
+    <g font-size="29" font-weight="bold" text-anchor="middle" stroke="#faf8f3" stroke-width="18" stroke-linejoin="round" paint-order="stroke">
+      <text x="320" y="290">€2</text><text x="680" y="290">€3</text>
+      <text x="320" y="400">€7</text><text x="680" y="400">€4</text>
+    </g>
+    <g fill="#15242c">
+      <circle cx="140" cy="336" r="36"/><circle cx="500" cy="226" r="36"/>
+      <circle cx="500" cy="446" r="36"/><circle cx="860" cy="336" r="36"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold" font-size="32" fill="#fff">
+      <text x="140" y="347">A</text><text x="500" y="237">B</text>
+      <text x="500" y="457">C</text><text x="860" y="347">D</text>
+    </g>
+  </g>
+</svg>

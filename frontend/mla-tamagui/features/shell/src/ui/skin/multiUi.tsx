@@ -1,35 +1,38 @@
-import { DESIGN_LABELS, SkinThemeProvider, useSkinTheme, type ScreenScrollProps, type Skin, type SkinId } from '@lib/skin';
-import { createContext, createElement, useContext, useMemo, useState, type Attributes, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { SkinThemeProvider, useSkinTheme, type ScreenScrollProps, type Skin, type SkinId, type SkinTheme } from '@lib/skin';
+import { createContext, createElement, useContext, useState, type Attributes, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 
 import { resolveBootSkin } from './bootSkin';
-import { OrcaNativeAppearance, SKIN_BUNDLES, useOrcaSkinTheme } from './labSkins';
+import { OrcaNativeAppearance, SKIN_BUNDLES, labRoot, useOrcaSkinTheme, useRnSkinTheme, useShadcnSkinTheme } from './labSkins';
 import { withLeading } from './leadingUi';
 import { RenderSkinContext, useRenderSkin } from './renderSkin';
 
 const bundles = SKIN_BUNDLES!;
-const { tamagui, orca } = bundles;
-const tamaguiHeaders = withLeading(tamagui.ui);
-const orcaHeaders = withLeading(orca.ui);
+const { tamagui, orca, rn, shadcn } = bundles;
+const headers = {
+  tamagui: withLeading(tamagui.ui),
+  orca: withLeading(orca.ui),
+  rn: withLeading(rn.ui),
+  shadcn: withLeading(shadcn.ui),
+} satisfies Record<SkinId, unknown>;
 
 export const skinName = resolveBootSkin();
 export const skin = bundles[skinName].skin;
 export const debugStores = tamagui.ui.debugStores;
 export const RootProvider = tamagui.Root;
-export const PlacedText = tamagui.ui.PlacedText;
-export const PlacedInput = tamagui.ui.PlacedInput;
+export const PlacedText = labRoot('PlacedText', tamagui.ui.PlacedText);
+export const PlacedInput = labRoot('PlacedInput', tamagui.ui.PlacedInput);
 
 function ThemeSelection({ children }: { children: ReactNode }) {
   const skinId = useRenderSkin();
-  const tamaguiTheme = useSkinTheme();
-  const orcaTheme = useOrcaSkinTheme();
-  const theme = useMemo(() => {
-    if (skinId === 'tamagui') return tamaguiTheme;
-    if (skinId === 'orca') return orcaTheme;
-    return { ...orcaTheme, appearanceName: DESIGN_LABELS[skinId] };
-  }, [skinId, tamaguiTheme, orcaTheme]);
+  const themes: Record<SkinId, SkinTheme> = {
+    tamagui: useSkinTheme(),
+    orca: useOrcaSkinTheme(),
+    rn: useRnSkinTheme(),
+    shadcn: useShadcnSkinTheme(),
+  };
   return (
-    <SkinThemeProvider value={theme}>
+    <SkinThemeProvider value={themes[skinId]}>
       {skinId !== 'tamagui' && <OrcaNativeAppearance />}
       {children}
     </SkinThemeProvider>
@@ -59,20 +62,24 @@ export function useReducedMotion() {
   return skinId === 'tamagui' ? tamaguiMotion : orcaMotion;
 }
 
-export function useScreenHeaderOptions(props: Parameters<typeof tamaguiHeaders.useScreenHeaderOptions>[0]) {
+export function useScreenHeaderOptions(props: Parameters<typeof headers.tamagui.useScreenHeaderOptions>[0]) {
   const skinId = useRenderSkin();
-  const tamaguiOptions = tamaguiHeaders.useScreenHeaderOptions(props);
-  const orcaOptions = orcaHeaders.useScreenHeaderOptions(props);
-  return skinId === 'tamagui' ? tamaguiOptions : orcaOptions;
+  const options = {
+    tamagui: headers.tamagui.useScreenHeaderOptions(props),
+    orca: headers.orca.useScreenHeaderOptions(props),
+    rn: headers.rn.useScreenHeaderOptions(props),
+    shadcn: headers.shadcn.useScreenHeaderOptions(props),
+  };
+  return options[skinId];
 }
 
 export function ScreenHeader(props: ComponentProps<Skin['ScreenHeader']>) {
-  const Header = useRenderSkin() === 'tamagui' ? tamaguiHeaders.ScreenHeader : orcaHeaders.ScreenHeader;
+  const Header = headers[useRenderSkin()].ScreenHeader;
   return <Header {...props} />;
 }
 
 export function HomeTabHeader(props: ComponentProps<Skin['HomeTabHeader']>) {
-  const Header = useRenderSkin() === 'tamagui' ? tamaguiHeaders.HomeTabHeader : orcaHeaders.HomeTabHeader;
+  const Header = headers[useRenderSkin()].HomeTabHeader;
   return <Header {...props} />;
 }
 
@@ -221,6 +228,8 @@ export const DenseActionRow = entry('DenseActionRow');
 export const FloatingBar = entry('FloatingBar');
 export const FloatingSurface = entry('FloatingSurface');
 export const MarqueeLabel = entry('MarqueeLabel');
+export const TabDock = entry('TabDock');
+export const CollectionHero = entry('CollectionHero');
 export const MenuPanel = entry('MenuPanel');
 export const MenuScreenHeader = entry('MenuScreenHeader');
 export const SearchPill = entry('SearchPill');

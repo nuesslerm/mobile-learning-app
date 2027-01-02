@@ -1,62 +1,75 @@
 import type { Breakpoint } from '@lib/skin';
+import { Logger } from '@lib/logging';
 import { Stack, Text } from '@lib/skin/layout';
-import { ScreenScroll } from '@lib/skin/ui';
+import { ScreenScroll, SegmentedControl } from '@lib/skin/ui';
+import { useState } from 'react';
+import { View } from 'react-native';
 
-import { aggregatesFor, cacheBars, compilerRows, runsIn, runStamps } from '../../domain/ci/ciView';
-import { isWhole, stripOf, windowOf } from '../../domain/timeWindow';
-import { useCiReport } from '../../state/ciQueries';
-import { Columns, PageColumn } from '../shared/layout';
+import { newestRun } from '../../domain/ci/runAnswers';
+import { useRunIndex } from '../../state/ciQueries';
+import { PageColumn } from '../shared/layout';
 import { ReportState } from '../shared/StatusCard';
-import { WindowControl, type WindowPick } from '../shared/WindowControl';
+import type { WindowPick } from '../shared/WindowControl';
 
-import { CacheCard } from './CacheCard';
-import { CompilerCard } from './CompilerCard';
-import { RunHistory, RunTiles } from './RunHistory';
-import { RuntimeChart } from './RuntimeChart';
-import { StepLeaderboard } from './StepLeaderboard';
+import { CiHistory } from './CiHistory';
+import { RunPicker } from './run/RunPicker';
+import { RunView } from './run/RunView';
 
-/** The step leaderboard and the run history of the picked window; a run opens its detail. */
-export function CiTab({ window: pick, onWindow, breakpoint }: { window: WindowPick; onWindow: (pick: WindowPick) => void; breakpoint: Breakpoint }) {
-  const result = useCiReport();
-  const wide = breakpoint === 'wide';
-  const compact = breakpoint === 'compact';
+const PARTS = [
+  { value: 'run', label: 'One run' },
+  { value: 'history', label: 'Over time' },
+] as const;
+
+function OneRun({ breakpoint }: { breakpoint: Breakpoint }) {
+  const result = useRunIndex();
+  const [picked, setPicked] = useState<string | null>(null);
   return (
-    <ReportState result={result} label="CI" testID="CiTab">
-      {(doc) => {
-        const strip = stripOf(runStamps(doc));
-        const window = windowOf(strip, pick.range);
-        const runs = runsIn(doc, window);
-        const aggregates = aggregatesFor(doc, window, isWhole(strip, pick.range));
+    <ReportState result={result} label="run" testID="CiRuns">
+      {(index) => {
+        const runId = picked ?? newestRun(index)?.runId;
         return (
-          <Stack fill testID="CiTab-Content">
-            <Stack paddingX="lg" paddingTop="sm" paddingBottom="sm">
+          <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
+            <Stack paddingX="lg" paddingBottom="lg">
               <PageColumn>
-                <WindowControl strip={strip} pick={pick} onPick={onWindow} compact={compact} noun="runs" testID="CiWindow" />
+                {runId === undefined ? (
+                  <Text variant="muted" testID="CiRuns-Empty">No run has been recorded yet.</Text>
+                ) : (
+                  <Stack gap="md">
+                    <RunPicker runs={index.runs} picked={runId} onPick={setPicked} most={breakpoint === 'compact' ? 20 : 50} />
+                    <RunView key={runId} runId={runId} />
+                  </Stack>
+                )}
               </PageColumn>
             </Stack>
-            <ScreenScroll testID="DashboardsTabsScreen-ScrollView">
-              <Stack gap="md" paddingX="lg" paddingBottom="lg">
-                <PageColumn>
-                  {runs.length === 0 ? (
-                    <Text variant="muted" testID="CiTab-Empty">No CI run in this window.</Text>
-                  ) : (
-                    <Stack gap="md">
-                      <RunTiles runs={runs} />
-                      <Columns wide={wide}>
-                        <RuntimeChart runs={runs} compact={compact} />
-                        <CacheCard bars={cacheBars(doc)} />
-                      </Columns>
-                      <CompilerCard rows={compilerRows(doc)} />
-                      <StepLeaderboard aggregates={aggregates} wide={wide} />
-                      <RunHistory runs={runs} />
-                    </Stack>
-                  )}
-                </PageColumn>
-              </Stack>
-            </ScreenScroll>
-          </Stack>
+          </ScreenScroll>
         );
       }}
     </ReportState>
+  );
+}
+
+/** The newest run and what it did; the runs over time are one press away. */
+export function CiTab({ window, onWindow, breakpoint }: { window: WindowPick; onWindow: (pick: WindowPick) => void; breakpoint: Breakpoint }) {
+  const [part, setPart] = useState<string>('run');
+  return (
+    <Stack fill testID="CiTab">
+      <Stack paddingX="lg" paddingY="sm">
+        <PageColumn>
+          <View style={breakpoint === 'compact' ? undefined : { width: 260 }}>
+            <SegmentedControl
+              options={PARTS}
+              value={part}
+              size="compact"
+              onChange={(value) => {
+                Logger.info('dashboards.ci.part_picked', { part: value });
+                setPart(value);
+              }}
+              testID="CiPart"
+            />
+          </View>
+        </PageColumn>
+      </Stack>
+      {part === 'run' ? <OneRun breakpoint={breakpoint} /> : <CiHistory window={window} onWindow={onWindow} breakpoint={breakpoint} />}
+    </Stack>
   );
 }

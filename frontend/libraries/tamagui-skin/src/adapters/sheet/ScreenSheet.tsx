@@ -46,7 +46,13 @@ export function ScreenSheet({ onClose, children, snapPoints = [45], handleLabel,
       </View>
     );
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      supportedOrientations={['portrait', 'landscape']}
+      onRequestClose={onClose}
+    >
       {/* a Modal is a window of its own, and Android delivers gestures only under a root view inside it */}
       <GestureHandlerRootView style={StyleSheet.absoluteFill}>{sheet}</GestureHandlerRootView>
     </Modal>

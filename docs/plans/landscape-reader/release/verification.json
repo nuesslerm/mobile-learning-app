@@ -1,0 +1,983 @@
+{
+  "revision": "43567a6c16735bbd08293d5f281de7192e2b15b6",
+  "tests": {
+    "unit": [
+      {
+        "name": "Given only reader and its providers, When Metro serializes, Then it can ship",
+        "status": "passed",
+        "durationMs": 0.7971669999999733
+      },
+      {
+        "name": "Given only dashboards and its providers, When Metro serializes, Then it can ship",
+        "status": "passed",
+        "durationMs": 0.08883400000001984
+      },
+      {
+        "name": "Given an accidental dependency on app?ctx=123, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.09395800000001486
+      },
+      {
+        "name": "Given an accidental dependency on dashboards-app?ctx=123, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.1548750000000041
+      },
+      {
+        "name": "Given an accidental dependency on dashboards-app/_layout.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.058875000000000455
+      },
+      {
+        "name": "Given an accidental dependency on app/leetcode/[id].tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.05741599999998925
+      },
+      {
+        "name": "Given an accidental dependency on features/leetcode/ui/Editor.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.045833000000016
+      },
+      {
+        "name": "Given an accidental dependency on features/coding-agent/src/ui/AgentDock.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.03920800000000213
+      },
+      {
+        "name": "Given an accidental dependency on features/shell/src/ui/AppDrawerContent.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.3477919999999983
+      },
+      {
+        "name": "Given an accidental dependency on features/dashboards/routes/index.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.08549999999999613
+      },
+      {
+        "name": "Given an accidental dependency on features/tamil-writing/routes/index.tsx, When serializing the reader, Then identify the offending module",
+        "status": "passed",
+        "durationMs": 0.08500000000000796
+      },
+      {
+        "name": "Given the router opened / with default undefined, when native startup supplies exp://localhost:8173/--/reader, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.5108749999999986
+      },
+      {
+        "name": "Given the router opened / with default /reader, when native startup supplies exp://localhost:8173/--/leetcode/two-sum?source=library, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.09062500000001705
+      },
+      {
+        "name": "Given the router opened /reader with default /reader, when native startup supplies exp://u.expo.dev/p/group/g/--/coding-agent/thread-1, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.03420900000000415
+      },
+      {
+        "name": "Given the router opened /reader with default /reader, when native startup supplies exp://u.expo.dev/p/group/g/--/reader, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.0870830000000069
+      },
+      {
+        "name": "Given the router opened / with default /reader, when native startup supplies exp://u.expo.dev/p/group/g, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.04179200000001515
+      },
+      {
+        "name": "Given the router opened / with default /reader, when native startup supplies null, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.03683399999999892
+      },
+      {
+        "name": "Given the router opened / with default /, when native startup supplies exp://localhost:8173/--/?runId=case, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.024042000000008557
+      },
+      {
+        "name": "Given the router opened / with default undefined, when native startup supplies https://example.org/--/reader, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.01995900000000006
+      },
+      {
+        "name": "Given the router opened / with default undefined, when native startup supplies exp://localhost:8173/--//bad.host, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.17683300000001623
+      },
+      {
+        "name": "Given the router opened / with default undefined, when native startup supplies exp://localhost:8173/--/https://bad.host, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.044582999999988715
+      },
+      {
+        "name": "Given the router opened / with default undefined, when native startup supplies exp://localhost:8173/?next=/--/reader, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.059499999999985675
+      },
+      {
+        "name": "Given the router opened /leetcode/two-sum with default /reader, when native startup supplies exp://localhost:8173/--/reader, then recover only an unhandled internal screen",
+        "status": "passed",
+        "durationMs": 0.017540999999994256
+      },
+      {
+        "name": "Given a pending voice save, when a screenshot arrives, then the online reader sends both in order on their original paths",
+        "status": "passed",
+        "durationMs": 362.61479099999997
+      },
+      {
+        "name": "Given a pending voice save, when a screenshot arrives, then the reopened reader sends both in order on their original paths",
+        "status": "passed",
+        "durationMs": 414.85908299999994
+      },
+      {
+        "name": "Given a new capture, When alternatives arrive, Then the base is complete and all highlighted lines exist",
+        "status": "passed",
+        "durationMs": 1.8117909999999995
+      },
+      {
+        "name": "Given a closed reader, When work completes, Then nothing else is delivered",
+        "status": "passed",
+        "durationMs": 0.5641660000000002
+      },
+      {
+        "name": "Given a long first function, When splitting a spread, Then keep the other two helpers together",
+        "status": "passed",
+        "durationMs": 0.5127499999999827
+      },
+      {
+        "name": "Given a collapsed first helper, When balancing columns, Then count only its visible fold",
+        "status": "passed",
+        "durationMs": 0.054000000000002046
+      },
+      {
+        "name": "Given one function, When the reader opens, Then all its lines stay together",
+        "status": "passed",
+        "durationMs": 0.05216599999999971
+      },
+      {
+        "name": "Given simultaneous questions, When an earlier answer arrives last and is replayed, Then capture order and the active question survive",
+        "status": "passed",
+        "durationMs": 0.8206250000000068
+      },
+      {
+        "name": "Given an older answer, When nesting an alternative and switching problems before delivery, Then the answer stays with its captured branch",
+        "status": "passed",
+        "durationMs": 0.33037500000000364
+      },
+      {
+        "name": "Given an RCA response, When prose surrounds the JSON, Then parse the question but reject incomplete implementations",
+        "status": "passed",
+        "durationMs": 1.852292000000034
+      },
+      {
+        "name": "Given a photo with a single result, When the summary invents an all-results task, Then the visible request and constraints govern generation",
+        "status": "passed",
+        "durationMs": 2.040124999999989
+      },
+      {
+        "name": "Given a complete screenshot transcription, When fragments repeat phrases, Then only the distinct constraints are added",
+        "status": "passed",
+        "durationMs": 0.45083300000004556
+      },
+      {
+        "name": "Given a partial diagram with Unicode, when a duplicated frame and a stale attempt arrive, then replay appends exactly once and a gap is detected",
+        "status": "passed",
+        "durationMs": 2.311125000000004
+      },
+      {
+        "name": "Given Q1 with an optimization, when Q2 and Q3 fork from that choice, then siblings stay separate and Q1 is read once",
+        "status": "passed",
+        "durationMs": 1.600040999999976
+      },
+      {
+        "name": "Given an older completion and a newer revision, when a late result arrives, then the corrected text remains selected until deletion",
+        "status": "passed",
+        "durationMs": 0.8353329999999914
+      },
+      {
+        "name": "Given corrections to one optimization, when viewing Sources, then only its own revisions and evidence appear",
+        "status": "passed",
+        "durationMs": 0.34704099999999016
+      },
+      {
+        "name": "Given invalid Focus metadata, when reopening a solution, then the code survives without an invalid range",
+        "status": "passed",
+        "durationMs": 0.09666600000002745
+      },
+      {
+        "name": "Given a retry and a new child in a recovery snapshot, when the old attempt finishes, then the newer text and child remain",
+        "status": "passed",
+        "durationMs": 0.3347500000000423
+      },
+      {
+        "name": "Given a held optimization, when a new revision arrives during relaunch, then Sources and questions still refer to the displayed code",
+        "status": "passed",
+        "durationMs": 0.3282499999999686
+      },
+      {
+        "name": "Given a live answer with a table, when projected, then the numbers stay readable and code retains its syntax",
+        "status": "passed",
+        "durationMs": 0.09479099999998652
+      },
+      {
+        "name": "Given a real improvement with section metadata, when focusing, then only its emphasized sections qualify and the base remains whole",
+        "status": "passed",
+        "durationMs": 0.2291670000000181
+      },
+      {
+        "name": "Given a preferred solution, when returning after navigation and sync, then the choice survives only on its own path until reset",
+        "status": "passed",
+        "durationMs": 0.30716699999999264
+      },
+      {
+        "name": "Given a short excerpt and a long answer, When switching Auto and manual columns, Then both use identical pages with no phantom destinations",
+        "status": "passed",
+        "durationMs": 3.486750000000029
+      },
+      {
+        "name": "Given a reflow, When the saved line or step disappears, Then reading resumes in that step or at the next visible line and clamps at the end",
+        "status": "passed",
+        "durationMs": 0.5457920000000058
+      },
+      {
+        "name": "Given folded context, When toggling imports and comments, Then the fold, highlighting and actual Python source stay independent",
+        "status": "passed",
+        "durationMs": 0.2877080000000092
+      },
+      {
+        "name": "Given two overlapping captures, When the newer constraint finishes first, Then the older answer cannot replace it or duplicate a source",
+        "status": "passed",
+        "durationMs": 0.6863329999999905
+      },
+      {
+        "name": "Given a repeated helper, When the model highlights both copies, Then one implementation keeps all referenced lines and focus",
+        "status": "passed",
+        "durationMs": 1.64387499999998
+      },
+      {
+        "name": "Given a chat edit, When the final reply lands, Then keep the very same code, example and cost in the reader",
+        "status": "passed",
+        "durationMs": 0.4677499999999668
+      },
+      {
+        "name": "Given an explanation with a Python snippet, When the final reply lands, Then keep the original implementation and the example",
+        "status": "passed",
+        "durationMs": 0.08941700000002584
+      },
+      {
+        "name": "Given two complete helpers filling one column, When two columns fit, Then separate the helpers and offer no empty third column",
+        "status": "passed",
+        "durationMs": 0.2094579999999837
+      },
+      {
+        "name": "Given two shortest paths, When drawing the example, Then shared steps appear once and each branch keeps its order",
+        "status": "passed",
+        "durationMs": 0.249416999999994
+      },
+      {
+        "name": "Given unrelated, uneven or long examples, When explaining the solution, Then the reader keeps the original text",
+        "status": "passed",
+        "durationMs": 0.1139999999999759
+      },
+      {
+        "name": "Given a short excerpt, When tapping either end of the map, Then every line stays visible",
+        "status": "passed",
+        "durationMs": 0.07120899999995345
+      },
+      {
+        "name": "Given a long answer, When scrubbing to the last line, Then the lens ends at the edge including clearance",
+        "status": "passed",
+        "durationMs": 0.1730829999999628
+      },
+      {
+        "name": "Given three visible columns, When dragging across a long spread, Then movement is continuous and stops at the last page",
+        "status": "passed",
+        "durationMs": 0.06824999999997772
+      },
+      {
+        "name": "Given full columns, When reaching the end of a long spread, Then the answer clears the controls without losing lines",
+        "status": "passed",
+        "durationMs": 0.6171249999999873
+      }
+    ],
+    "tamagui": [
+      {
+        "name": "Given an empty cache, When RCA pauses mid-sentence and mid-function, Then the reader shows each prefix before completion and keeps the selected question",
+        "status": "passed",
+        "durationMs": 4385.214
+      },
+      {
+        "name": "Given RCA Word Ladder II answers, When reading the example and its optimization before the count, Then the reader marks each question exactly once",
+        "status": "passed",
+        "durationMs": 323.21700000000055
+      },
+      {
+        "name": "Given an answer I have opened, When a correction finishes, Then I can keep reading and open the update when ready",
+        "status": "passed",
+        "durationMs": 130.39833299999918
+      },
+      {
+        "name": "Given an open demo, When pairing with an empty server, Then the answer stays visible and a question sends its code without a local parent",
+        "status": "passed",
+        "durationMs": 1061.344459
+      },
+      {
+        "name": "Given a capture, When code arrives first, Then each part appears independently and the current view stays selected",
+        "status": "passed",
+        "durationMs": 4790.3349579999995
+      },
+      {
+        "name": "Given a capture, When explanation arrives first, Then each part appears independently and the current view stays selected",
+        "status": "passed",
+        "durationMs": 183.88316699999996
+      },
+      {
+        "name": "Given paired captures, When an upload fails and is retried, Then the previous solution remains available and a branch appears only once",
+        "status": "passed",
+        "durationMs": 379.04199999999946
+      },
+      {
+        "name": "Given overlapping screenshots, When a correction completes first, Then the answer keeps the correction and each source once",
+        "status": "passed",
+        "durationMs": 455.8069169999999
+      },
+      {
+        "name": "Given a new capture, When cancelled before its first answer, Then a late response cannot leave an empty problem or replace the previous solution",
+        "status": "passed",
+        "durationMs": 1145.4555419999997
+      },
+      {
+        "name": "Given an unpaired reader, When connecting and preparing a question, Then neither flow exposes an editable field or sends clipboard text on its own",
+        "status": "passed",
+        "durationMs": 210.42783300000156
+      },
+      {
+        "name": "Given a long Dark solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2179.244208
+      },
+      {
+        "name": "Given a long OLED solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2244.639833000001
+      },
+      {
+        "name": "Given a long Light solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2144.1532499999994
+      },
+      {
+        "name": "Given MLA, When opening /reader, Then the learner starts a blank problem",
+        "status": "passed",
+        "durationMs": 5557.905042
+      },
+      {
+        "name": "Given reader only, When opening /reader, Then the learner starts a blank problem",
+        "status": "passed",
+        "durationMs": 946.9032079999997
+      },
+      {
+        "name": "Given two improvements, When switching between them, Then the answer stays at 1/1 and Focus survives the original",
+        "status": "passed",
+        "durationMs": 1369.907083
+      },
+      {
+        "name": "Given two follow-ups, When reading out of order, Then alternatives share read status and the original sequence stays intact",
+        "status": "passed",
+        "durationMs": 1428.7927920000002
+      },
+      {
+        "name": "Given a complete solution, When adjusting the rendering, Then language, minimap and defaults have independent effects",
+        "status": "passed",
+        "durationMs": 1430.886125000001
+      },
+      {
+        "name": "Given the demo, When cancelling a new problem, Then nothing is added and the selected answer stays available",
+        "status": "passed",
+        "durationMs": 1013.6825420000005
+      },
+      {
+        "name": "Given Word Ladder, When starting Two Sum and branching, Then each problem keeps its own code, sources and questions",
+        "status": "passed",
+        "durationMs": 1734.4545000000016
+      },
+      {
+        "name": "Given custom reading defaults, When resetting one tab, Then the other tabs and the current solution keep their choices",
+        "status": "passed",
+        "durationMs": 1514.3589589999974
+      },
+      {
+        "name": "Given two related questions, When inspecting Sources, Then only the current answer and its inputs appear, newest first",
+        "status": "passed",
+        "durationMs": 1194.721042000001
+      },
+      {
+        "name": "reader: every screen has a render budget given the route files, when the budget table is read, then it lists exactly those and every exemption says why",
+        "status": "passed",
+        "durationMs": 0.768500000000131
+      },
+      {
+        "name": "reader: a route mounts in a bounded number of commits, goes quiet, and unmounts clean given reader, when it mounts, settles, idles and unmounts, then it stayed in budget and left no listener or interval behind",
+        "status": "passed",
+        "durationMs": 1791.3761250000007
+      }
+    ],
+    "orca": [
+      {
+        "name": "Given an empty cache, When RCA pauses mid-sentence and mid-function, Then the reader shows each prefix before completion and keeps the selected question",
+        "status": "passed",
+        "durationMs": 3952.9520840000005
+      },
+      {
+        "name": "Given RCA Word Ladder II answers, When reading the example and its optimization before the count, Then the reader marks each question exactly once",
+        "status": "passed",
+        "durationMs": 279.09641699999975
+      },
+      {
+        "name": "Given an answer I have opened, When a correction finishes, Then I can keep reading and open the update when ready",
+        "status": "passed",
+        "durationMs": 108.77783400000044
+      },
+      {
+        "name": "Given an open demo, When pairing with an empty server, Then the answer stays visible and a question sends its code without a local parent",
+        "status": "passed",
+        "durationMs": 999.3089999999993
+      },
+      {
+        "name": "Given a capture, When code arrives first, Then each part appears independently and the current view stays selected",
+        "status": "passed",
+        "durationMs": 4337.688709
+      },
+      {
+        "name": "Given a capture, When explanation arrives first, Then each part appears independently and the current view stays selected",
+        "status": "passed",
+        "durationMs": 170.59341700000095
+      },
+      {
+        "name": "Given paired captures, When an upload fails and is retried, Then the previous solution remains available and a branch appears only once",
+        "status": "passed",
+        "durationMs": 308.9225000000006
+      },
+      {
+        "name": "Given overlapping screenshots, When a correction completes first, Then the answer keeps the correction and each source once",
+        "status": "passed",
+        "durationMs": 451.08300000000054
+      },
+      {
+        "name": "Given a new capture, When cancelled before its first answer, Then a late response cannot leave an empty problem or replace the previous solution",
+        "status": "passed",
+        "durationMs": 1116.4813750000012
+      },
+      {
+        "name": "Given an unpaired reader, When connecting and preparing a question, Then neither flow exposes an editable field or sends clipboard text on its own",
+        "status": "passed",
+        "durationMs": 189.21683400000074
+      },
+      {
+        "name": "Given a long Dark solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2166.0368340000005
+      },
+      {
+        "name": "Given a long OLED solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2052.531500000001
+      },
+      {
+        "name": "Given a long Light solution, When adjusting the reader, Then each picker applies the selected value without closing the solution",
+        "status": "passed",
+        "durationMs": 2352.0035419999986
+      },
+      {
+        "name": "Given MLA, When opening /reader, Then the learner starts a blank problem",
+        "status": "passed",
+        "durationMs": 5135.442000000001
+      },
+      {
+        "name": "Given reader only, When opening /reader, Then the learner starts a blank problem",
+        "status": "passed",
+        "durationMs": 897.1695839999993
+      },
+      {
+        "name": "Given two improvements, When switching between them, Then the answer stays at 1/1 and Focus survives the original",
+        "status": "passed",
+        "durationMs": 1291.1831669999992
+      },
+      {
+        "name": "Given two follow-ups, When reading out of order, Then alternatives share read status and the original sequence stays intact",
+        "status": "passed",
+        "durationMs": 1354.6591250000001
+      },
+      {
+        "name": "Given a complete solution, When adjusting the rendering, Then language, minimap and defaults have independent effects",
+        "status": "passed",
+        "durationMs": 1338.6002079999998
+      },
+      {
+        "name": "Given the demo, When cancelling a new problem, Then nothing is added and the selected answer stays available",
+        "status": "passed",
+        "durationMs": 965.8075829999998
+      },
+      {
+        "name": "Given Word Ladder, When starting Two Sum and branching, Then each problem keeps its own code, sources and questions",
+        "status": "passed",
+        "durationMs": 1770.318291999998
+      },
+      {
+        "name": "Given custom reading defaults, When resetting one tab, Then the other tabs and the current solution keep their choices",
+        "status": "passed",
+        "durationMs": 1576.4785840000004
+      },
+      {
+        "name": "Given two related questions, When inspecting Sources, Then only the current answer and its inputs appear, newest first",
+        "status": "passed",
+        "durationMs": 1240.3945419999982
+      },
+      {
+        "name": "reader: every screen has a render budget given the route files, when the budget table is read, then it lists exactly those and every exemption says why",
+        "status": "passed",
+        "durationMs": 0.753208000000086
+      },
+      {
+        "name": "reader: a route mounts in a bounded number of commits, goes quiet, and unmounts clean given reader, when it mounts, settles, idles and unmounts, then it stayed in budget and left no listener or interval behind",
+        "status": "passed",
+        "durationMs": 1517.0729579999997
+      }
+    ],
+    "nav": [
+      {
+        "name": "Dynamic routes opened cold from the web export given the app routes, when one has a [param], then it has a cold path listed here",
+        "status": "passed",
+        "durationMs": 0.854750000000422
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /coding-agent/[threadId] at /coding-agent/thread-1, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 1011.2116659999992
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /coding-agent/[threadId]/settings at /coding-agent/thread-1/settings, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 132.17079199999898
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /coding-agent/runs/[runId] at /coding-agent/runs/run-1, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 157.68970900000022
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /dashboards/ci/run/[id] at /dashboards/ci/run/48263295634, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 434.72449999999844
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /dashboards/ci/step/[id] at /dashboards/ci/step/iOS%20simulator%20sample%201%20~%20Run%20learner%20journeys, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 129.49454200000037
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /dashboards/ci/steps/[id] at /dashboards/ci/steps/48263295634, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 135.86266699999942
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /dashboards/tests/[id] at /dashboards/tests/crate-wf%20~%20flow%20~%20pipeline%3A%3Apublished_runs_are_found_by_a_query_over_the_index_and_the_table, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 118.12287499999911
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id] at /leetcode/two-sum, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 1196.0858750000007
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/history at /leetcode/two-sum/history, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 72.16974999999911
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/problem at /leetcode/two-sum/problem, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 115.3505839999998
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/rename at /leetcode/two-sum/rename, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 124.77087500000016
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/reset-code at /leetcode/two-sum/reset-code, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 119.89345800000046
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/submission/[submissionId] at /leetcode/two-sum/submission/submission-1, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 58.079084000000876
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /leetcode/[id]/unsaved at /leetcode/two-sum/unsaved, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 97.67062500000065
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /tamil/lessons/[groupId]/[taskId] at /tamil/lessons/colors/colors-1, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 148.4400829999995
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /tamil/lessons/[groupId]/index at /tamil/lessons/colors, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 120.51483400000143
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /tamil/write/[subjectId] at /tamil/write/uyir-a, when the browser hydrates the page the export holds for it, then React reports nothing",
+        "status": "passed",
+        "durationMs": 157.12212499999987
+      },
+      {
+        "name": "Dynamic routes opened cold from the web export given a cold load of /tamil/review?lessonId=, when the browser hydrates the prerendered page, then React reports nothing",
+        "status": "passed",
+        "durationMs": 123.90858300000036
+      },
+      {
+        "name": "feature routes mount under their providers given the route /, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 625.8212910000002
+      },
+      {
+        "name": "feature routes mount under their providers given the route /leetcode/login, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 98.76629200000025
+      },
+      {
+        "name": "feature routes mount under their providers given the route /tamil, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 218.8264589999999
+      },
+      {
+        "name": "feature routes mount under their providers given the route /tamil/review, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 241.22404199999983
+      },
+      {
+        "name": "feature routes mount under their providers given the route /tamil/write/uyir-a, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 353.35033399999884
+      },
+      {
+        "name": "feature routes mount under their providers given the route /dashboards, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 219.2576250000002
+      },
+      {
+        "name": "feature routes mount under their providers given the route /dashboards/infra, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 110.14545899999939
+      },
+      {
+        "name": "feature routes mount under their providers given the route /dashboards/agents, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 112.28062499999942
+      },
+      {
+        "name": "feature routes mount under their providers given the route /coding-agent, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 250.40483400000085
+      },
+      {
+        "name": "feature routes mount under their providers given the route /coding-agent/fx-thread-fx-basic, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 117.37962499999958
+      },
+      {
+        "name": "feature routes mount under their providers given the route /coding-agent/runs/fx-run-finished, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 111.66433399999914
+      },
+      {
+        "name": "feature routes mount under their providers given the route /settings/appearance, when the whole app tree renders it, then no screen throws for a missing provider",
+        "status": "passed",
+        "durationMs": 136.58945800000038
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a baked route, When the app cold-starts on a bare Expo Go link, Then it opens that route",
+        "status": "passed",
+        "durationMs": 1.0002919999997175
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a baked route, When a deep link or a later link arrives, Then the link wins",
+        "status": "passed",
+        "durationMs": 0.13425000000006548
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When opening mla-tamagui://leetcode/two-sum cold, Then the explicit screen wins",
+        "status": "passed",
+        "durationMs": 0.12129099999992832
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When opening mla-tamagui:///coding-agent/thread-1 cold, Then the explicit screen wins",
+        "status": "passed",
+        "durationMs": 0.061916999999994005
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When opening https://example.org/leetcode/two-sum cold, Then the explicit screen wins",
+        "status": "passed",
+        "durationMs": 0.036207999999987805
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When opening exp://localhost:8129/--/leetcode/two-sum cold, Then the explicit screen wins",
+        "status": "passed",
+        "durationMs": 0.04591600000003382
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When Expo supplies a bare path , Then only the initial link opens the reader",
+        "status": "passed",
+        "durationMs": 0.0887920000000122
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When Expo supplies a bare path /, Then only the initial link opens the reader",
+        "status": "passed",
+        "durationMs": 0.07641700000021956
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When Expo supplies a bare path exp://u.expo.dev/p/group/g, Then only the initial link opens the reader",
+        "status": "passed",
+        "durationMs": 0.16920799999979863
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When Expo supplies a bare path https://u.expo.dev/p/group/g, Then only the initial link opens the reader",
+        "status": "passed",
+        "durationMs": 0.08558399999992616
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given a reader preview, When Expo supplies a bare path exp://localhost:8129/--/?runId=case, Then only the initial link opens the reader",
+        "status": "passed",
+        "durationMs": 0.037250000000312866
+      },
+      {
+        "name": "the native intent (wf ship eas --initial-route) Given no baked route or the root, When the app cold-starts, Then the path is untouched",
+        "status": "passed",
+        "durationMs": 0.03774999999995998
+      }
+    ]
+  },
+  "simulator": {
+    "model": "iPhone 14 Pro",
+    "os": "iOS 27.0",
+    "points": [
+      852,
+      393
+    ],
+    "runtime": "Expo Go 58.0.7",
+    "route": "/reader",
+    "runs": {
+      "pairc": {
+        "runId": "run-59a6cf1dfb59714e",
+        "started": "2026-12-30T16:10:40.267Z",
+        "durationS": 8.7,
+        "verdict": "pass"
+      },
+      "paird": {
+        "runId": "run-3d1846538e20a05b",
+        "started": "2026-12-30T16:11:18.479Z",
+        "durationS": 4.5,
+        "verdict": "pass"
+      },
+      "prefs2": {
+        "runId": "run-420067aef75394bf",
+        "started": "2026-12-30T16:12:11.532Z",
+        "durationS": 22.2,
+        "verdict": "pass"
+      },
+      "nested1": {
+        "runId": "run-77f6a163a87cbb26",
+        "started": "2026-12-30T16:12:49.813Z",
+        "durationS": 4.7,
+        "verdict": "pass"
+      },
+      "nested2": {
+        "runId": "run-2ddad951a3756a1f",
+        "started": "2026-12-30T16:13:06.984Z",
+        "durationS": 14.9,
+        "verdict": "pass"
+      },
+      "threadsrc": {
+        "runId": "run-bafe81f53d561a56",
+        "started": "2026-12-30T16:13:37.761Z",
+        "durationS": 317.9,
+        "verdict": "pass"
+      },
+      "reopen5": {
+        "runId": "run-71c9b5c7dd6804f1",
+        "started": "2026-12-30T16:18:55.889Z",
+        "durationS": 28.7,
+        "verdict": "pass"
+      },
+      "origin1": {
+        "runId": "run-3db65b9a3fad9ab3",
+        "started": "2026-12-30T16:19:36.835Z",
+        "durationS": 2.2,
+        "verdict": "pass"
+      },
+      "origin2": {
+        "runId": "run-1eaffd56c2889d77",
+        "started": "2026-12-30T16:19:49.395Z",
+        "durationS": 2.2,
+        "verdict": "pass"
+      },
+      "origin3": {
+        "runId": "run-026730d45dd80d0b",
+        "started": "2026-12-30T16:20:04.143Z",
+        "durationS": 19.7,
+        "verdict": "pass"
+      },
+      "final-open": {
+        "runId": "run-2bd5abdb3921f177",
+        "started": "2026-12-30T16:43:37.910Z",
+        "durationS": 13.4,
+        "verdict": "pass"
+      },
+      "rca/finalsteps": {
+        "runId": "run-2b15565e9926e6ec",
+        "started": "2026-12-30T16:44:03.220Z",
+        "durationS": 15.0,
+        "verdict": "pass"
+      },
+      "rca/final-live": {
+        "runId": "run-d6cc2dea82f847f2",
+        "started": "2026-12-30T16:44:26.691Z",
+        "durationS": 21.0,
+        "verdict": "pass"
+      },
+      "final-route": {
+        "runId": "run-07fc98e2e999212d",
+        "started": "2026-12-30T16:45:00.390Z",
+        "durationS": 13.3,
+        "verdict": "pass"
+      },
+      "rca/correct6": {
+        "runId": "run-cdce1e0496a78710",
+        "started": "2026-12-30T16:45:56.457Z",
+        "durationS": 3.0,
+        "verdict": "pass"
+      },
+      "rca/correct-live": {
+        "runId": "run-0f9edd9654b7a7b8",
+        "started": "2026-12-30T16:46:07.694Z",
+        "durationS": 27.5,
+        "verdict": "pass"
+      },
+      "rca/done6": {
+        "runId": "run-453ff1570ffec349",
+        "started": "2026-12-30T16:46:51.687Z",
+        "durationS": 6.9,
+        "verdict": "pass"
+      },
+      "correct-open": {
+        "runId": "run-e910816e84b7aee7",
+        "started": "2026-12-30T16:47:00.156Z",
+        "durationS": 13.2,
+        "verdict": "pass"
+      },
+      "final-two": {
+        "runId": "run-ba4a2181d433553b",
+        "started": "2026-12-30T16:43:01.562Z",
+        "durationS": 13.3,
+        "verdict": "pass"
+      },
+      "final-chat": {
+        "runId": "run-21d05a17bee910ef",
+        "started": "2026-12-30T16:43:18.245Z",
+        "durationS": 13.6,
+        "verdict": "pass"
+      }
+    }
+  },
+  "metro": {
+    "reader-prod": {
+      "bytes": 7219666,
+      "seconds": 21.78,
+      "map": 3788,
+      "mapOther": 0,
+      "graph": 3941,
+      "graphOther": 0,
+      "transform": 3855,
+      "transformOther": 0
+    },
+    "reader-dev": {
+      "bytes": 18325253,
+      "seconds": 13.72,
+      "map": 4116,
+      "mapOther": 0,
+      "graph": 4109,
+      "graphOther": 0,
+      "transform": 4010,
+      "transformOther": 0
+    },
+    "full-prod": {
+      "bytes": 64514086,
+      "seconds": 72.68,
+      "map": 5777,
+      "mapOther": 649,
+      "graph": 6009,
+      "graphOther": 689,
+      "transform": 5855,
+      "transformOther": 650
+    },
+    "full-dev": {
+      "bytes": 84481555,
+      "seconds": 49.09,
+      "map": 6818,
+      "mapOther": 693,
+      "graph": 6811,
+      "graphOther": 693,
+      "transform": 6640,
+      "transformOther": 654
+    }
+  },
+  "cold": {
+    "reader": {
+      "seconds": 11.22,
+      "bytes": 15620336,
+      "transforms": 3312,
+      "graph": 3335
+    },
+    "full": {
+      "seconds": 23.64,
+      "bytes": 35448288,
+      "transforms": 5914,
+      "graph": 6072
+    }
+  },
+  "published": {
+    "id": "01a2c7d5-6105-75a4-8b7e-5c4a4ae83295",
+    "hash": "6ydolDceelDc0TO0rIqAUVKieyzjlyV2P4wORd62wWQ",
+    "bytes": 19004540,
+    "files": [
+      "app/_layout.tsx",
+      "lib/launch.ts",
+      "features/reader/domain/journal.ts",
+      "features/reader/domain/problems.ts",
+      "features/reader/ui/ReaderScreen.tsx",
+      "features/reader/data/problems.ts",
+      "features/reader/data/deviceModules.native.ts",
+      "features/reader/ui/PasteField.ios.tsx"
+    ],
+    "group": "3ac9a20e-0593-43de-90da-ac4eb513c8d0",
+    "runtime": "exposdk:58.0.0",
+    "status": 200
+  },
+  "parity": [
+    {
+      "question": "How does the loop handle two equal numbers at different indices? Please trace [4, 4, 4] and target 8 using the same nested loops.",
+      "length": 1022,
+      "readerAndChatSha256": "171b7869460fe957567f5aea00dd51cbfcd418d79f7530052cfe5514c487efb4",
+      "screenshotReferences": 3
+    },
+    {
+      "question": "The visible count_pairs function returns a count, not a list. Show the corrected Python function with count += 1 and return count, then explain the exact count for [4, 4, 4] and target 8. Keep the two nested loops. What is the extra space for the counter?",
+      "length": 1543,
+      "readerAndChatSha256": "0724f381f3ea8ee2ce5612ef8969376ab56aeb7be54975765fe67b26cb6bed0c",
+      "screenshotReferences": 3
+    }
+  ]
+}

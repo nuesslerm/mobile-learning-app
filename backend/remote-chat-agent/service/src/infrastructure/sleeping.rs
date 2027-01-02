@@ -1,6 +1,7 @@
 //! The sleeping workspaces of the terminal group (`rca_group_terminal::SleepStore`) as one JSON file on the state volume, written beside the target
 //! and renamed over it, so a sleep survives a restart of the service.
-use rca_service_core::application::agent_groups::{SleepStore, SleepingWorkspace};
+use rca_service_core::infrastructure::{SleepStore, SleepingWorkspace};
+use service_kit::trace::db_span;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -17,6 +18,7 @@ impl SleepFile {
 
 impl SleepStore for SleepFile {
     fn load(&self) -> Result<Vec<SleepingWorkspace>, String> {
+        let _span = db_span("sleeping_terminals", "load").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         match std::fs::read_to_string(&self.path) {
             Ok(text) => serde_json::from_str(&text).map_err(|e| format!("the sleeping terminals file is not readable: {e}")),
@@ -26,6 +28,7 @@ impl SleepStore for SleepFile {
     }
 
     fn save(&self, all: &[SleepingWorkspace]) -> Result<(), String> {
+        let _span = db_span("sleeping_terminals", "save").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let dir = self.path.parent().ok_or("the sleeping terminals file has no directory")?;
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -48,7 +51,7 @@ impl SleepStore for SleepFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rca_service_core::application::agent_groups::SleptTerminal;
+    use rca_service_core::infrastructure::SleptTerminal;
 
     #[test]
     fn given_a_sleep_saved_when_the_file_is_read_again_then_it_is_the_same_and_a_missing_file_is_nothing_sleeping() {

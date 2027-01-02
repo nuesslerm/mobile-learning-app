@@ -1,7 +1,7 @@
 //! `wf test publish <dir>`: one run of any harness becomes a run bundle in a local folder, the standard evidence a workflow
-//! uploads as a GitHub Actions artifact: `bundle.json` (schema 1) with every file's path inside the bundle, the report (HTML and
+//! uploads as an artifact of the run: `bundle.json` (schema 1) with every file's path inside the bundle, the report (HTML and
 //! JSON), screenshots, recordings, the debugger hits, the timing lines and the metrics row, under `<out>/<runId>/`, listed
-//! newest first in `<out>/index.json`. `<out>` is `--out`, else `WF_TEST_RUNS_DIR`, else `$RUNNER_TEMP/test-runs`. The same call posts the run's `HEALTH_RPT.TEST_RUNS` row with the bundle's
+//! newest first in `<out>/index.json`. `<out>` is `--out`, else `WF_TEST_RUNS_DIR`, else `test-runs` in the job's temporary folder. The same call posts the run's `HEALTH_RPT.TEST_RUNS` row with the bundle's
 //! report URL as `report_path`, so the dashboards and the reporter see one record per run. The bundle's `cache` block is what the
 //! build-cache shim did since the last publish (`cache_runs`), `null` when no shim ran. Its `traces` list the method-hit traces
 //! (`trace.json`) of an integration chain beside its run record, which `wf mimic coverage --traces` reads, and `traceRuns` each trace's run
@@ -9,8 +9,8 @@
 use crate::infrastructure::test_metrics;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-use wf_bucket::artifacts::content_type_for;
-use wf_bucket::cache_runs;
+use ci_database::artifacts::content_type_for;
+use build_cache::cache_runs;
 
 const SCHEMA: u64 = 1;
 const INDEX_KEEP: usize = 500;
@@ -202,7 +202,7 @@ fn index_entry(bundle: &Value) -> Value {
     json!({
         "runId": bundle["runId"], "kind": bundle["kind"], "harness": bundle["harness"], "suiteOrRunbook": bundle["suiteOrRunbook"], "sha": bundle["sha"],
         "verdict": bundle["verdict"], "durationS": bundle["durationS"], "publishedAt": bundle["publishedAt"],
-        "bundle": format!("{}/bundle.json", bundle["runId"].as_str().unwrap_or("")), "report": bundle["report"]["html"],
+        "replay":bundle["replay"], "bundle": format!("{}/bundle.json", bundle["runId"].as_str().unwrap_or("")), "report": bundle["report"]["html"],
         "screenshots": bundle["screenshots"].as_array().map_or(0, Vec::len), "recordings": bundle["recordings"].as_array().map_or(0, Vec::len), "traces": bundle["traces"].as_array().map_or(0, Vec::len),
         "args": bundle["args"], "screen": bundle["screen"], "warnings": bundle["warnings"], "wallS": bundle["timingSummary"]["wallS"],
         "byVerb": bundle["timingSummary"]["byVerb"].as_array().map_or(0, Vec::len), "readBack": bundle["readBack"]["ok"],
@@ -235,19 +235,15 @@ pub struct Published {
     recorded: Value,
 }
 
-/// The folder the bundles are written to: `out`, else `WF_TEST_RUNS_DIR`, else `$RUNNER_TEMP/test-runs`.
+/// The folder the bundles are written to: `out`, else `WF_TEST_RUNS_DIR`, else `test-runs` in the job's temporary folder.
 fn out_dir(out: Option<&str>) -> PathBuf {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    out.map(PathBuf::from).or_else(|| env("WF_TEST_RUNS_DIR").map(PathBuf::from)).unwrap_or_else(|| env("RUNNER_TEMP").map_or_else(|| std::env::temp_dir().join("wf-test-runs"), |t| PathBuf::from(t).join("test-runs")))
+    out.map(PathBuf::from).or_else(|| env("WF_TEST_RUNS_DIR").map(PathBuf::from)).unwrap_or_else(|| ci_host::job::temp_dir().map_or_else(|| std::env::temp_dir().join("wf-test-runs"), |dir| dir.join("test-runs")))
 }
 
 /// Where a person opens the run's artifacts: the Actions run page in CI, else the bundle's folder.
 fn run_page(folder: &Path) -> String {
-    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    match (env("GITHUB_SERVER_URL"), env("GITHUB_REPOSITORY"), env("GITHUB_RUN_ID")) {
-        (Some(server), Some(repo), Some(id)) => format!("{}/{repo}/actions/runs/{id}", server.trim_end_matches('/')),
-        _ => folder.display().to_string(),
-    }
+    ci_host::job::run_url().unwrap_or_else(|| folder.display().to_string())
 }
 
 /// Writes the run in `dir` as a bundle under `out/<runId>/` and, unless `record` is false, posts its metrics row with the run page as `report_path`.
@@ -268,9 +264,11 @@ pub fn publish(dir: &Path, ran_on: &str, record: bool, out: Option<&str>) -> Res
     bundle["traceRuns"] = json!(trace_runs(dir, &files));
     let taken = cache_runs::pending(now_ms());
     bundle["cache"] = cache_runs::block(&taken);
+    let mut harness = None;
     if let Some(rel) = files.iter().map(|(r, _)| r.as_str()).find(|r| *r == "report.json" || *r == "rec/report.json") {
         if let Some(report) = std::fs::read_to_string(dir.join(rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
             add_run_facts(&mut bundle, &report);
+            harness = Some(report);
         }
     }
     let mut bytes = 0u64;
@@ -279,18 +277,26 @@ pub fn publish(dir: &Path, ran_on: &str, record: bool, out: Option<&str>) -> Res
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        std::fs::copy(dir.join(rel), &to).map_err(|e| format!("{rel}: {e}"))?;
+        // A previous bundle can share an inode with the original recording or screenshot.
+        let staged = tempfile::NamedTempFile::new_in(to.parent().unwrap()).map_err(|e| format!("{rel}: {e}"))?;
+        std::fs::copy(dir.join(rel), staged.path()).map_err(|e| format!("{rel}: {e}"))?;
+        staged.persist(&to).map_err(|e| format!("{rel}: {e}"))?;
         bytes += n;
     }
+    if let Some(report) = harness {
+        bytes += super::reader_replay::attach(&folder, &report, &mut bundle)?;
+    }
+    let count = bundle["files"].as_array().map_or(0, Vec::len);
     bundle["readBack"] = read_back(&bundle, &folder);
     std::fs::write(folder.join("bundle.json"), serde_json::to_string_pretty(&bundle).map_err(|e| e.to_string())?).map_err(|e| format!("{}/bundle.json: {e}", folder.display()))?;
     let index_path = root.join("index.json");
     let index = merged_index(std::fs::read_to_string(&index_path).ok().as_deref(), index_entry(&bundle));
     std::fs::write(&index_path, index.to_string()).map_err(|e| format!("{}: {e}", index_path.display()))?;
+    if bundle["replay"].is_string() { super::reader_replay::catalog(&root, &index)?; }
     cache_runs::consume(&taken);
     row.insert("note".into(), json!(format!("bundle {run_id}/bundle.json in {base}{}", row.get("note").and_then(Value::as_str).filter(|n| !n.is_empty()).map(|n| format!("; {n}")).unwrap_or_default())));
     let recorded = if record { test_metrics::post_best_effort(&row) } else { json!({ "posted": false, "reason": "no-record" }) };
-    Ok(Published { run_id, base, folder: folder.display().to_string(), index: index_path.display().to_string(), bundle, files: files.len(), bytes, recorded })
+    Ok(Published { run_id, base, folder: folder.display().to_string(), index: index_path.display().to_string(), bundle, files: count, bytes, recorded })
 }
 
 fn now_ms() -> i64 {
@@ -302,7 +308,7 @@ pub(crate) fn run(dir: &str, record: bool, ran_on: Option<&str>, out: Option<&st
     let ran_on = ran_on.map(str::to_string).unwrap_or_else(|| std::env::var("WF_SITE").unwrap_or_else(|_| wf_kit::proc::hostname()));
     match publish(Path::new(dir), &ran_on, record, out) {
         Ok(p) => {
-            println!("{}", json!({ "runId": p.run_id, "base": p.base, "dir": p.folder, "bundle": format!("{}/bundle.json", p.folder), "report": p.bundle["report"]["html"], "cache": p.bundle["cache"], "files": p.files, "bytes": p.bytes, "index": p.index, "recorded": p.recorded }));
+            println!("{}", json!({ "runId": p.run_id, "base": p.base, "dir": p.folder, "bundle": format!("{}/bundle.json", p.folder), "report": p.bundle["report"]["html"], "replay":p.bundle["replay"], "cache": p.bundle["cache"], "files": p.files, "bytes": p.bytes, "index": p.index, "recorded": p.recorded }));
             0
         }
         Err(e) => {

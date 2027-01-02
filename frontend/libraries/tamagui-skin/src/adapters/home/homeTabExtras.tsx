@@ -103,7 +103,7 @@ export function HomeAgentSection(props: HomeAgentSectionProps) {
 export function HomeActionSheet(props: HomeActionSheetProps) {
   if (!props.visible) return null;
   return (
-    <ScreenSheet onClose={props.onClose} handleLabel="Close" testID="skin-home-actions">
+    <ScreenSheet onClose={props.onClose} handleLabel="Close" testID={props.testID ?? 'skin-home-actions'}>
       <YStack gap="3" pb="4">
         {props.groups.map((group, index) => (
           <InsetGroup key={index} testID="skin-home-actions-group">

@@ -1,0 +1,93 @@
+{
+  "model": "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro",
+  "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+  "orientation": "landscape",
+  "points": [
+    852,
+    393
+  ],
+  "app": "Expo Go 58.0.7",
+  "route": "/reader",
+  "updateSource": "6f91474c807baeab36047cb7528d12314755a64f",
+  "updateGroup": "b431a050-05ef-46db-83bb-f2bf9e206a2c",
+  "runs": [
+    {
+      "case": "normal-commit",
+      "run": "run-748b5df0c21e9e2b",
+      "at": "2026-12-30T14:33:11.180Z",
+      "harnessCheckout": "d9614c48575a7b25990c8ac6f9fb2447e5a4eec8",
+      "result": "pass",
+      "durationS": 19.6,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    },
+    {
+      "case": "restricted-commit",
+      "run": "run-f8a2a15bde96d3f3",
+      "at": "2026-12-30T14:32:46.481Z",
+      "harnessCheckout": "d9614c48575a7b25990c8ac6f9fb2447e5a4eec8",
+      "result": "pass",
+      "durationS": 16.7,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    },
+    {
+      "case": "eas-bare",
+      "run": "run-de49ebaf9f3ef6ac",
+      "at": "2026-12-30T14:38:52.350Z",
+      "harnessCheckout": "5cee9b92cb600d7d5785d168f81c1fa2f1aae658",
+      "result": "pass",
+      "durationS": 15.8,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    },
+    {
+      "case": "eas-explicit",
+      "run": "run-6aa4a376f4bbbcf6",
+      "at": "2026-12-30T14:39:15.698Z",
+      "harnessCheckout": "5cee9b92cb600d7d5785d168f81c1fa2f1aae658",
+      "result": "pass",
+      "durationS": 13.4,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    },
+    {
+      "case": "repeat-explicit",
+      "run": "run-554f8135bab862b3",
+      "at": "2026-12-30T14:39:45.731Z",
+      "harnessCheckout": "5cee9b92cb600d7d5785d168f81c1fa2f1aae658",
+      "result": "pass",
+      "durationS": 16.9,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    },
+    {
+      "case": "repeat-bare",
+      "run": "run-11468f03934eec74",
+      "at": "2026-12-30T14:40:10.230Z",
+      "harnessCheckout": "5cee9b92cb600d7d5785d168f81c1fa2f1aae658",
+      "result": "pass",
+      "durationS": 13.4,
+      "afterFirstTap": [
+        "ReaderPair",
+        "ReaderDemo"
+      ],
+      "blankAtPointScaleSHA256": "eaea21a646d8bc466b570556484828ec527f4b7e8dec7045125dffef9ef821e4"
+    }
+  ]
+}

@@ -1,40 +1,23 @@
-import { useCodingAgentPorts } from '../state/ports';
 import { AvailabilityNotice } from './AvailabilityNotice';
-import { type HostWorkspaceListProps } from '@lib/skin';
 import { HostWorkspaceList, WorkspaceActions } from '@lib/skin/ui';
+import { useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Pairing } from '../domain/mobile';
-import { WorktreeMissing, RcaUnavailable, type T3MobilePort } from '../domain/t3Mobile';
-import {
-  chatRoute, workspaceTabRoute,
-  resolveWorkspaceStatus,
-  desktopPlatform,
-  type CheckoutSessions,
-  type WorkspaceCatalog,
-  type CheckoutRow,
-  type WorkspaceStatus,
-  type CheckoutEdit,
-} from '../domain/workspaceCatalog';
+import { chatRoute, desktopPlatform, type WorkspaceCatalog, type CheckoutRow } from '../domain/workspaceCatalog';
 import { useWorkspacePreferences, useWorkspaceStatuses } from '../state/workspaceQueries';
 import { T3WorkspaceOptions } from './T3WorkspaceOptions';
 
+import { useCheckoutOpening } from '../state/useCheckoutOpening';
 import { useWorkspaceDisclosure } from '../state/useWorkspaceDisclosure';
+import { useWorkspaceEditing } from '../state/useWorkspaceEditing';
+import { hostWorkspaceSections } from './hostWorkspaceSections';
 import { T3SourceControl } from './T3SourceControl';
 import { useAgentNav } from '../state/agentNav';
+import { useCodingAgent } from '../state/useCases';
 
-export function T3HostWorkspaces({
-  api,
-  pair,
-  catalog,
-  offline,
-  onReconnect,
-  onUpdated,
-  onCatalogUpdated,
-  onBack,
-}: {
-  api: T3MobilePort;
+type Props = {
   pair: Pairing;
   catalog: WorkspaceCatalog;
   offline: boolean;
@@ -42,293 +25,170 @@ export function T3HostWorkspaces({
   onUpdated: (row: CheckoutRow) => void;
   onCatalogUpdated: (next: WorkspaceCatalog) => void;
   onBack: () => void;
-}) {
-  const nav = useAgentNav();
-  const { workspaceTabs } = useCodingAgentPorts();
-  const { data: preferences, isPending: readingPreferences } = useWorkspacePreferences(api, pair);
-  const disclosure = useWorkspaceDisclosure(api, pair);
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] =
-    useState<WorkspaceCatalog['checkouts'][number]>();
-  const [actionRow, setActionRow] = useState<CheckoutRow>();
-  const [sourceCheckout, setSourceCheckout] = useState<CheckoutRow>();
-  const [mutationError, setMutationError] = useState('');
-  const [statusPicker, setStatusPicker] = useState<{ choices?: WorkspaceStatus[]; selected?: string; failed: boolean }>();
-  const statusRequest = useRef<AbortController | undefined>(undefined);
-  const groupByStatus = preferences?.groupBy === 'workspace-status';
-  const {
-    statuses: statusGroups,
-    failed: groupError,
-    reload: reloadGroups,
-    remember: rememberStatuses,
-  } = useWorkspaceStatuses(api, pair, groupByStatus);
-  const readingGroups = readingPreferences || (groupByStatus && !statusGroups && !groupError) || (!disclosure.ready && !disclosure.error);
+};
 
-  async function openStatuses() {
-    if (!actionRow) return;
-    statusRequest.current?.abort();
-    const controller = new AbortController();
-    statusRequest.current = controller;
-    setStatusPicker({ failed: false });
-    setMutationError('');
-    try {
-      const choices = await api.workspaceStatuses(pair, controller.signal);
-      if (controller.signal.aborted) return;
-      if (groupByStatus) rememberStatuses(choices);
-      const selected = resolveWorkspaceStatus(choices, actionRow.workspaceStatus);
-      setStatusPicker({ choices, selected: selected?.id, failed: false });
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      Logger.withError(cause).warn('coding_agent.t3.workspace_statuses_failed');
-      setStatusPicker({ failed: true });
-    }
-  }
-  const [catalogError, setCatalogError] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  const pending = useRef(false);
-  const catalogRead = useRef<AbortController | undefined>(undefined);
+/** Reading the desktop's workspaces again. */
+function useCatalogRefresh({ pair, onCatalogUpdated }: Props) {
+  const { run } = useCodingAgent();
+  const [error, setError] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
-
-  async function reloadCatalog() {
-    setCatalogError(undefined);
-    catalogRead.current?.abort();
+  const request = useRef<AbortController | undefined>(undefined);
+  const stop = () => request.current?.abort();
+  useOnUnmount(stop);
+  async function reload() {
+    setError(undefined);
+    stop();
     const controller = new AbortController();
-    catalogRead.current = controller;
+    request.current = controller;
     setRefreshing(true);
     try {
-      const result = await api.workspaces(pair, controller.signal);
+      const result = await run({ kind: 'ListWorkspaces', pair, signal: controller.signal });
       if (!controller.signal.aborted) onCatalogUpdated(result);
     } catch (cause) {
       if (!controller.signal.aborted) {
         Logger.withError(cause).warn('coding_agent.t3.checkout_refresh_failed');
-        setCatalogError('Could not refresh workspaces.');
+        setError('Could not refresh workspaces.');
       }
     } finally {
-      if (catalogRead.current === controller) setRefreshing(false);
+      if (request.current === controller) setRefreshing(false);
     }
   }
+  return { error, refreshing, stop, reload: () => void reload() };
+}
 
-  async function returnFromSource(changed: boolean) {
-    setSourceCheckout(undefined);
-    if (changed) await reloadCatalog();
-  }
-  async function edit(patch: CheckoutEdit) {
-    if (!actionRow || pending.current) return;
-    catalogRead.current?.abort();
-    pending.current = true;
-    setSaving(true);
-    setMutationError('');
-    try {
-      const saved = await api.editWorkspace(pair, actionRow.id, patch);
-      onUpdated(saved);
-      setActionRow(undefined);
-    } catch {
-      Logger.warn('coding_agent.t3.workspace_edit_failed');
-      setMutationError('Could not save the change. Try again.');
-    } finally {
-      pending.current = false;
-      setSaving(false);
-    }
-  }
-  const [sessions, setSessions] = useState<CheckoutSessions>();
-  const [error, setError] = useState('');
-  const [availability, setAvailability] = useState<'missing' | 'offline'>();
-  const request = useRef<AbortController | undefined>(undefined);
-  const bindHost = useCallback((view: ComponentRef<typeof View> | null) => {
-    if (view) return;
-    statusRequest.current?.abort();
-    catalogRead.current?.abort();
-    request.current?.abort();
-  }, []);
-  const open = async (id: string) => {
-    const row = catalog.checkouts.find((r) => r.id === id);
-    if (!row) return;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setSelected(row);
-    setAvailability(undefined);
-    setSessions(undefined);
-    setError('');
-    if (row.missing) {
-      setAvailability('missing');
-      return;
-    }
-    try {
-      const found = await api.checkoutSessions(pair, id, controller.signal);
-      if (controller.signal.aborted) return;
-      if(workspaceTabs) {
-        const resourceTabs = await workspaceTabs.layout(pair, id);
-        if(controller.signal.aborted) return;
-        if(resourceTabs.active || !found.sessions.length) {
-          setSelected(undefined);
-          nav.push(workspaceTabRoute(id,row.name));
-          return;
-        }
-      }
-      if (found.active) {
-        setSelected(undefined);
-        nav.push(chatRoute(found.active, row.name, row.id));
-      } else setSessions(found);
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      Logger.warn('coding_agent.t3.checkout_open_failed');
-      setAvailability(cause instanceof WorktreeMissing ? 'missing' : cause instanceof RcaUnavailable ? 'offline' : undefined);
-      setError(cause instanceof WorktreeMissing || cause instanceof RcaUnavailable ? cause.message : 'Could not load workspace chats.');
-    }
+/** How the workspaces are grouped, read from the desktop: `ready` once nothing about it is still to come. */
+function useGrouping(pair: Pairing) {
+  const { data: preferences, isPending } = useWorkspacePreferences(pair);
+  const disclosure = useWorkspaceDisclosure(pair);
+  const byStatus = preferences?.groupBy === 'workspace-status';
+  const { statuses, failed, reload, remember } = useWorkspaceStatuses(pair, byStatus);
+  const waitsForStatuses = byStatus && !statuses && !failed;
+  const waitsForDisclosure = !disclosure.ready && !disclosure.error;
+  const retryStatuses = failed ? () => void reload() : undefined;
+  return {
+    preferences,
+    disclosure,
+    statuses,
+    ready: !isPending && !waitsForStatuses && !waitsForDisclosure,
+    error: disclosure.error ?? (failed ? 'Could not load status groups.' : undefined),
+    retry: disclosure.error ? disclosure.reload : retryStatuses,
+    remember: byStatus ? remember : () => undefined,
   };
+}
+
+/** A workspace that could not be left for its active chat: its chats, or why they are not there. */
+function OpenedWorkspace({ row, opening, onGone }: { row: CheckoutRow; opening: ReturnType<typeof useCheckoutOpening>; onGone: () => void }) {
+  const nav = useAgentNav();
+  const { sessions, error, availability } = opening;
+  const loaded = sessions?.length === 0 ? 'No chats in this workspace.' : undefined;
+  const retry = () => opening.open(row);
+  function leave() {
+    opening.close();
+    if (availability === 'missing') onGone();
+  }
+  return (
+    <HostWorkspaceList
+      key={row.id}
+      title={row.name}
+      sections={[{ key: 'chats', rows: (sessions ?? []).map((s) => ({ id: s.id, name: s.title })) }]}
+      notice={availability ? undefined : error || (sessions ? loaded : 'Opening workspace…')}
+      availability={availability && <AvailabilityNotice missing={availability === 'missing'} onAction={availability === 'offline' ? retry : leave} />}
+      retry={!availability && error ? retry : undefined}
+      onBack={leave}
+      onSelect={(id) => nav.push(chatRoute(id, row.name, row.id))}
+    />
+  );
+}
+
+function RowActions({ row, editing, onSourceControl }: { row: CheckoutRow; editing: ReturnType<typeof useWorkspaceEditing>; onSourceControl: () => void }) {
+  return (
+    <WorkspaceActions
+      key={row.id}
+      name={row.name}
+      branch={row.branch}
+      automaticName={row.automaticName ?? row.name}
+      pinned={!!row.pinned}
+      unread={!!row.unread}
+      onSourceControl={onSourceControl}
+      statusPicker={editing.statusPicker}
+      onOpenStatuses={editing.openStatuses}
+      onStatus={id => editing.edit({ workspaceStatus: id })}
+      onToggleRead={() => editing.edit({ isUnread: !row.unread })}
+      saving={editing.saving}
+      error={editing.error}
+      onClose={editing.close}
+      onPin={() => editing.edit({ isPinned: !row.pinned })}
+      onRename={(name) => name === row.name ? editing.leave() : editing.edit({ displayName: name })}
+    />
+  );
+}
+
+export function T3HostWorkspaces(props: Props) {
+  const { pair, catalog, offline } = props;
+  const grouping = useGrouping(pair);
+  const refresh = useCatalogRefresh(props);
+  const opening = useCheckoutOpening(pair);
+  const editing = useWorkspaceEditing(pair, { onSave: refresh.stop, onSaved: props.onUpdated, onStatuses: grouping.remember });
+  const [search, setSearch] = useState('');
+  const [sourceCheckout, setSourceCheckout] = useState<CheckoutRow>();
+  const rowOf = (id: string) => catalog.checkouts.find((r) => r.id === id);
   if (sourceCheckout) return (
-    <View ref={bindHost} style={hostStyle}>
-      <T3SourceControl api={api} pair={pair} checkout={sourceCheckout} onBack={(changed) => void returnFromSource(changed)} />
+    <View style={hostStyle}>
+      <T3SourceControl pair={pair} checkout={sourceCheckout} onBack={(changed) => {
+        setSourceCheckout(undefined);
+        if (changed) refresh.reload();
+      }} />
     </View>
   );
-  if (selected)
+  if (opening.selected)
     return (
-      <View ref={bindHost} style={hostStyle}>
-        <HostWorkspaceList
-          key={selected.id}
-          title={selected.name}
-          sections={[{ key: 'chats', rows: (sessions?.sessions ?? []).map((s) => ({
-            id: s.id,
-            name: s.title,
-          })) }]}
-          notice={
-            availability ? undefined : error ||
-            (!sessions
-              ? 'Opening workspace…'
-              : sessions.sessions.length
-                ? undefined
-                : 'No chats in this workspace.')
-          }
-          availability={availability && <AvailabilityNotice missing={availability === 'missing'} onAction={() => {
-            if (availability === 'offline') void open(selected.id);
-            else { setSelected(undefined); void returnFromSource(true); }
-          }} />}
-          retry={!availability && error ? () => void open(selected.id) : undefined}
-          onBack={() => {
-            request.current?.abort();
-            setSelected(undefined);
-            if (availability === 'missing') void returnFromSource(true);
-          }}
-          onSelect={(id) => nav.push(chatRoute(id, selected.name, selected.id))}
-        />
+      <View style={hostStyle}>
+        <OpenedWorkspace row={opening.selected} opening={opening} onGone={refresh.reload} />
       </View>
     );
-  const filters = preferences?.filters;
   const query = search.trim().toLowerCase();
-  const rows = catalog.checkouts.filter(
-    (r) =>
-      (!filters?.filterRepoIds.length ||
-        filters.filterRepoIds.includes(catalog.repo)) &&
-      !(filters?.hideDefaultBranchWorkspace && r.main) &&
-      !(filters?.hideDetachedHeadWorkspaces && !r.branch) &&
-      (r.name.toLowerCase().includes(query) ||
-        r.branch?.toLowerCase().includes(query))
-  );
-  if (preferences?.sortBy === 'name')
-    rows.sort((a, b) => a.name.localeCompare(b.name));
-  else if (preferences?.sortBy !== 'manual')
-    rows.sort(
-      (a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name)
-    );
-  type Section = HostWorkspaceListProps['sections'][number];
-  const sections: Section[] = [];
-  const pinned: Section = { key: 'pinned', label: 'Pinned', icon: 'pin', rows: [] };
-  const byStatus = new Map<string, Section>();
-  for (const status of statusGroups ?? []) {
-    byStatus.set(status.id, { key: 'workspace-status:' + encodeURIComponent(status.id), label: status.label, rows: [] });
-  }
-  const projectGroup = preferences?.groupBy === 'repo';
-  const other: Section = { key: projectGroup ? 'repo:' + catalog.repo : 'all', label: projectGroup ? catalog.repo : undefined,
-    icon: projectGroup ? 'folder' : undefined, rows: [] };
-  for (const row of rows) {
-    const status = groupByStatus && statusGroups && resolveWorkspaceStatus(statusGroups, row.workspaceStatus);
-    const section = row.pinned ? pinned : (status && byStatus.get(status.id)) || other;
-    const detailed = preferences?.cardLayout !== 'compact';
-    section.rows.push({
-      id: row.id, name: row.name, unread: row.unread,
-      project: detailed && groupByStatus ? catalog.repo : undefined,
-      projectInTitle: !detailed && groupByStatus,
-      detail: row.missing ? 'Worktree unavailable' : detailed ? row.branch ?? undefined : undefined,
-    });
-  }
-  if (pinned.rows.length) sections.push(pinned);
-  for (const section of byStatus.values()) {
-    if (section.rows.length) sections.push(section);
-  }
-  if (other.rows.length || projectGroup) sections.push(other);
+  const sections = grouping.ready ? hostWorkspaceSections(catalog, grouping.preferences, grouping.statuses, query) : [];
+  const isEmpty = !sections.some((section) => section.rows.length > 0);
+  const settled = isEmpty ? (query ? 'No matching workspaces.' : 'No workspaces.') : undefined;
+  const offersRefresh = !offline && grouping.ready && !grouping.error && !catalog.checkouts.length && !query;
   return (
-    <View ref={bindHost} style={hostStyle}>
+    <View style={hostStyle}>
       <HostWorkspaceList
         title={catalog.host.name}
         platform={offline ? 'Offline' : desktopPlatform(catalog.host.os)}
         offline={offline}
-        availability={offline && <AvailabilityNotice reconnecting onAction={onReconnect} />}
-        sections={readingGroups ? [] : sections}
-        disclosure={disclosure}
-        retry={disclosure.error ? disclosure.reload : groupError ? () => { void reloadGroups(); } : undefined}
-        onActions={(id) => {
-          setMutationError('');
-          statusRequest.current?.abort();
-          setStatusPicker(undefined);
-          setActionRow(catalog.checkouts.find((r) => r.id === id));
+        availability={offline && <AvailabilityNotice reconnecting onAction={props.onReconnect} />}
+        sections={sections}
+        disclosure={grouping.disclosure}
+        retry={grouping.retry}
+        onActions={(id) => editing.start(rowOf(id))}
+        onSelect={(id) => {
+          const row = rowOf(id);
+          if (row) opening.open(row);
         }}
-        onSelect={(id) => void open(id)}
-        notice={
-          catalogError ?? disclosure.error ?? (groupError ? 'Could not load status groups.' : undefined) ?? (readingGroups ? 'Loading workspaces…' : rows.length
-            ? undefined
-            : query
-              ? 'No matching workspaces.'
-              : 'No workspaces.')
-        }
-        emptyAction={!offline && !readingGroups && !groupError && !disclosure.error && !catalog.checkouts.length && !query
+        notice={refresh.error ?? grouping.error ?? (grouping.ready ? settled : 'Loading workspaces…')}
+        emptyAction={offersRefresh
           ? {
               description: 'Open a project in Orca on your computer, then refresh this list.',
-              label: refreshing ? 'Refreshing workspaces…' : 'Refresh workspaces',
-              pending: refreshing,
-              onPress: () => void reloadCatalog(),
+              label: refresh.refreshing ? 'Refreshing workspaces…' : 'Refresh workspaces',
+              pending: refresh.refreshing,
+              onPress: refresh.reload,
             }
           : undefined}
         search={{ value: search, onChange: setSearch }}
-        onBack={onBack}
+        onBack={props.onBack}
         options={
           <T3WorkspaceOptions
-            api={api}
             pair={pair}
             projects={[{ id: catalog.repo, title: catalog.repo }]}
           />
         }
       />
-      {actionRow && (
-        <WorkspaceActions
-          key={actionRow.id}
-          name={actionRow.name}
-          branch={actionRow.branch}
-          automaticName={actionRow.automaticName ?? actionRow.name}
-          pinned={!!actionRow.pinned}
-          unread={!!actionRow.unread}
-          onSourceControl={() => {
-            setSourceCheckout(actionRow);
-            setActionRow(undefined);
-          }}
-          statusPicker={statusPicker}
-          onOpenStatuses={() => void openStatuses()}
-          onStatus={id => void edit({ workspaceStatus: id })}
-          onToggleRead={() => void edit({ isUnread: !actionRow.unread })}
-          saving={saving}
-          error={mutationError}
-          onClose={() => {
-            if (pending.current) return;
-            statusRequest.current?.abort();
-            setActionRow(undefined);
-          }}
-          onPin={() => void edit({ isPinned: !actionRow.pinned })}
-          onRename={(name) =>
-            name === actionRow.name
-              ? setActionRow(undefined)
-              : void edit({ displayName: name })
-          }
-        />
+      {editing.row && (
+        <RowActions row={editing.row} editing={editing} onSourceControl={() => {
+          setSourceCheckout(editing.row);
+          editing.leave();
+        }} />
       )}
     </View>
   );

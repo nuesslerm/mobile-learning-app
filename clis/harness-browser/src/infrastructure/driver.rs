@@ -1,12 +1,16 @@
 //! The browser driver: one named session of the browser daemon, driven in process over its `POST /call`. Selectors resolve
 //! in read-only page JS (`browser_find.js`): the app page first, then its same-origin frames (the editor's web view), with
 //! bounds clipped to the screen and to every clipping ancestor. Tap units are the app screen's CSS px.
+use base64::Engine as _;
 use harness_core::device::{Device, Element, Key, Level, Logpoint, Part, Rect, Sel};
 use serde_json::{json, Map, Value};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::{Duration, Instant};
 
 const FIND: &str = include_str!("browser_find.js");
+const LAYERS: &str = include_str!("browser_layers.mts");
+/// Node prints a TypeScript source from its stdin with the types blanked out.
+const STRIP_TYPES: &str = "import { stripTypeScriptTypes } from 'node:module'; let source = ''; process.stdin.setEncoding('utf8'); for await (const chunk of process.stdin) source += chunk; process.stdout.write(stripTypeScriptTypes(source).replace(/^export /gm, ''));";
 
 /// The longest one page observer waits before the run's stop flag is read again.
 const WAIT_SLICE_MS: u64 = 1000;
@@ -27,6 +31,28 @@ pub(crate) fn visible_hierarchy_with_markup() -> String {
     format!("({}).tree", finder(&json!({ "mode": "tree", "markup": true })))
 }
 
+/// A TypeScript page script as the JavaScript a page runs: Node (`WF_NODE`, else `node`) blanks its types out.
+pub fn page_script(source: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let node = std::env::var_os("WF_NODE").unwrap_or_else(|| "node".into());
+    let mut child = waits::spawn(Command::new(node)
+        .args(["--input-type=module", "--disable-warning=ExperimentalWarning", "-e", STRIP_TYPES])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped()))
+        .map_err(|e| format!("cannot start node to read the page script: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(source.as_bytes());
+    }
+    let out = child.wait_with_output().map_err(|e| format!("node: {e}"))?;
+    if !out.status.success() {
+        let said = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("node could not read the page script (it needs Node 22.13 or later): {}", said.lines().last().unwrap_or_default()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// The page finder as a function of its spec.
 fn find_fn() -> &'static str {
     FIND.trim().trim_end_matches(';').trim_end_matches("(WF_FIND_SPEC)")
@@ -41,7 +67,6 @@ const KEYBOARD: &str = "(() => { const st = window.__shell && typeof window.__sh
 /// Without a device frame a phone raises its keyboard for the focused editable element, one inside a web view too.
 const FOCUSED_EDITABLE: &str = "(()=>{let a=document.activeElement;while(a&&a.tagName==='IFRAME'){try{a=a.contentDocument.activeElement}catch{return true}}return !!a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName))})()";
 
-const MICROPHONE: &str = "(globalThis.__mcpFakeMicState ? globalThis.__mcpFakeMicState() : null)";
 
 const SUMMARY: &str = "(()=>{const ids=[...document.querySelectorAll('[data-testid]')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0}).map(e=>e.getAttribute('data-testid'));return {url:location.href,title:document.title,testids:[...new Set(ids)].slice(0,60),text:((document.body&&document.body.innerText)||'').slice(0,400)}})()";
 
@@ -98,7 +123,7 @@ impl DaemonClient {
     }
 }
 
-pub(crate) struct BrowserDevice {
+pub struct BrowserDevice {
     client: DaemonClient,
     /// A test's own session: it opens it on the first open_link and closes it at the end. An attached one is left as it is.
     owned: bool,
@@ -197,8 +222,53 @@ impl BrowserDevice {
     }
 
     /// A session someone else opened (a CLI verb's): it is driven as it is and never closed here.
-    pub(crate) fn attach(session: String) -> Self {
+    pub fn attach(session: String) -> Self {
         BrowserDevice { client: DaemonClient::new(session, false), owned: false, opened: Cell::new(true), video: RefCell::default(), points: RefCell::default(), stubs: RefCell::default(), screen: RefCell::default() }
+    }
+
+    /// Whether the session shows the page inside a phone frame, so that a screen shot is of the frame too.
+    pub fn framed(&self) -> Result<bool, String> {
+        let list = self.client.call("list", json!({}))?;
+        let mine = list.as_array().into_iter().flatten().find(|s| s["name"].as_str() == Some(self.client.session.as_str()));
+        mine.map(|s| s["renderMode"] == "device-frame").ok_or_else(|| format!("no browser session '{}' is open", self.client.session))
+    }
+
+    /// The screen as a PNG at `path`; with `height`, a screen grown to that many CSS pixels for the shot.
+    pub fn picture(&self, path: &str, height: Option<f64>) -> Result<(u32, u32), String> {
+        let r = self.client.call("screenshot", height.map_or(json!({}), |height| json!({ "height": height })))?;
+        let src = r["path"].as_str().ok_or("screenshot: the daemon named no file")?;
+        if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        std::fs::copy(src, path).map_err(|e| format!("screenshot: cannot copy {src} to {path}: {e}"))?;
+        harness_core::device::png_size(path)
+    }
+
+    /// The element with this test id, or a member's drawn root, as a tree of drawn layers: boxes relative to it, paints, text and layout.
+    pub fn layers(&self, spec: &Value) -> Result<Value, String> {
+        let expression = format!("(() => {{ {}\nreturn readLayers({spec}); }})()", page_script(LAYERS)?);
+        let mut read = self.client.eval(true, &expression)?;
+        if let Some(error) = read["error"].as_str() {
+            return Err(error.to_string());
+        }
+        if spec["screen"] == true && !self.framed()? {
+            self.picture_closed_pages(&mut read["root"])?;
+        }
+        Ok(read)
+    }
+
+    /// A page inside the page that gives no access to its layers is shown as the picture of its place.
+    fn picture_closed_pages(&self, layer: &mut Value) -> Result<(), String> {
+        if layer["type"] == "iframe" && layer["unread"].is_string() {
+            let shot = self.client.call("screenshot", json!({ "of": [layer["x"], layer["y"], layer["width"], layer["height"]] }))?;
+            let file = shot["path"].as_str().ok_or("screenshot: the daemon named no file")?;
+            let png = std::fs::read(file).map_err(|e| format!("screenshot: cannot read {file}: {e}"))?;
+            if let Some(fields) = layer.as_object_mut() {
+                fields.remove("unread");
+                fields.insert("pixels".into(), json!(cdp::BASE64.encode(png)));
+            }
+        }
+        layer["children"].as_array_mut().into_iter().flatten().try_for_each(|child| self.picture_closed_pages(child))
     }
 
     fn debug_set(&self, p: &Logpoint) -> Result<Value, String> {
@@ -375,12 +445,6 @@ if(unknown||t0-w.at<={look_ms}+20)wake();else w.wake=wake;timer=setTimeout(()=>d
         Ok(json!({ "visible": self.client.eval(true, FOCUSED_EDITABLE)? == Value::Bool(true), "bounds": null }))
     }
 
-    fn microphone(&self) -> Result<Value, String> {
-        let m = self.client.eval(true, MICROPHONE)?;
-        let last = |k: &str| m[k].as_array().and_then(|a| if k == "queued" { a.first() } else { a.last() }).cloned();
-        let consumed = m["consumed"].as_array().is_some_and(|a| !a.is_empty());
-        Ok(json!({ "input": last("queued").or_else(|| last("consumed")), "consumed": consumed }))
-    }
 }
 
 impl Device for BrowserDevice {
@@ -392,6 +456,11 @@ impl Device for BrowserDevice {
         self.ensure_open()?;
         self.client.call("navigate", json!({ "url": link }))?;
         Ok(())
+    }
+
+    fn relaunch_link(&self, link: &str) -> Result<(), String> {
+        // A new document keeps the tab's session storage, as a browser reload does.
+        self.open_link(link)
     }
 
     fn tap_at(&self, x: f64, y: f64) -> Result<(), String> {
@@ -441,9 +510,8 @@ impl Device for BrowserDevice {
         Ok(json!({ "strokes": r["strokes"], "points": r["samples"] }))
     }
 
-    fn set_microphone_input(&self, path: &str) -> Result<Value, String> {
-        let r = self.client.call("audioInject", json!({ "path": absolute(path), "replace": true }))?;
-        Ok(json!({ "path": path, "bytes": r["bytes"] }))
+    fn set_microphone_input(&self, _: &str) -> Result<Value, String> {
+        Err("Use wf fixtures upload microphone with an enabled device lab build".into())
     }
 
     fn run_shell(&self, _cmd: &str) -> Result<(String, i32), String> {
@@ -451,13 +519,7 @@ impl Device for BrowserDevice {
     }
 
     fn take_screenshot(&self, path: &str) -> Result<(u32, u32), String> {
-        let r = self.client.call("screenshot", json!({}))?;
-        let src = r["path"].as_str().ok_or("screenshot: the daemon named no file")?;
-        if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        std::fs::copy(src, path).map_err(|e| format!("screenshot: cannot copy {src} to {path}: {e}"))?;
-        harness_core::device::png_size(path)
+        self.picture(path, None)
     }
 
     /// Before the test's session exists the recording starts with it, so the video holds the first page.
@@ -534,7 +596,7 @@ impl Device for BrowserDevice {
             let v = match part {
                 Part::Screen => self.screen()?,
                 Part::Keyboard => self.keyboard()?,
-                Part::Microphone => self.microphone()?,
+                Part::Microphone => Value::Null,
             };
             out.insert(part.name().into(), v);
         }
@@ -593,7 +655,7 @@ impl Device for BrowserDevice {
                 Err(e) if e.contains("Shell not loaded") => return self.poll_visibility(sel, want, end),
                 // a page whose main thread runs a long synchronous script (a program stuck in a loop until its own limit stops it) cannot answer
                 // a slice: that is "not yet", asked again until the deadline, not a failed wait
-                Err(e) if e.contains("never reported") => {
+                Err(e) if between_documents(&e) || e.contains("never reported") => {
                     harness_core::run_stop::check()?;
                     if Instant::now() >= end {
                         return Ok(false);
@@ -713,11 +775,14 @@ impl harness_core::platform::Platform for BrowserPlatform {
     }
 
     fn usage_options(&self) -> (&'static str, &'static str) {
-        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL]")
+        (" [--logpoint file:line[:cond]]...", " [--screen-size P] [--frame screen|bezel|document] [--cdp-endpoint URL | --reuse-device]")
     }
 
     /// `--screen-size` and `--frame` become the driver's WF_BROWSER_SCREEN_SIZE and WF_BROWSER_FRAME.
     fn check_options(&self, p: &wf_kit::args::Parsed) -> Result<(), String> {
+        if p.flag("reuse-device") && (p.val("device").is_none() || p.val("cdp-endpoint").is_some()) {
+            return Err("--reuse-device needs --device NAME and cannot attach to a CDP endpoint".into());
+        }
         if let Some(endpoint) = p.val("cdp-endpoint") {
             cdp::attached::validate_loopback_endpoint(endpoint)?;
         }
@@ -743,6 +808,13 @@ impl harness_core::platform::Platform for BrowserPlatform {
                 f.device = Some("desktop".into());
                 BrowserDevice::open_attached_run(session, endpoint)?
             }
+            None if p.flag("reuse-device") => {
+                let active = crate::infrastructure::browser::sessions()?;
+                let current = active.iter().find(|s| s["name"] == session && s["owner"].is_null())
+                    .ok_or_else(|| format!("start an unowned browser with wf browser start-device --device {session} first"))?;
+                f.device = current["devicePreset"].as_str().map(str::to_string);
+                BrowserDevice::attach(session)
+            }
             None => {
                 f.device = std::env::var("WF_BROWSER_SCREEN_SIZE").ok();
                 BrowserDevice::new(session)
@@ -764,7 +836,7 @@ impl harness_core::platform::Platform for BrowserPlatform {
 }
 
 /// The browser session a verb drives: `--device`, else the only open one. Exit 2 when several are open, 1 when none is.
-pub(crate) fn browser_session(given: Option<&str>) -> Result<String, (i32, String)> {
+pub fn browser_session(given: Option<&str>) -> Result<String, (i32, String)> {
     if let Some(n) = given {
         return Ok(n.to_string());
     }

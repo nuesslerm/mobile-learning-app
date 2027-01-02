@@ -3,6 +3,7 @@
 //! with `xctrace` and reads the app's physical footprint from the host kernel. The scenario scrolls each route and then
 //! opens two routes in turn, so the footprint growth across the cycles is a leak signal.
 use super::domain::summarize;
+use super::spans::Spans;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::process::Command;
@@ -142,7 +143,7 @@ pub fn parse_hitch_durations_ms(xml: &str) -> Vec<f64> {
 }
 
 fn sh(program: &str, args: &[&str]) -> Res<String> {
-    let out = Command::new(program).args(args).output().map_err(|e| format!("cannot run {program}: {e}"))?;
+    let out = waits::output(Command::new(program).args(args), waits::TOOL_DEADLINE).map_err(|e| format!("cannot run {program}: {e}"))?;
     if !out.status.success() {
         return Err(format!("{program} {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -172,26 +173,24 @@ struct Android {
 }
 
 impl Android {
-    fn adb(&self, args: &[&str]) -> Res<String> {
-        let mut full = vec!["-s", self.serial.as_str()];
-        full.extend_from_slice(args);
-        sh("adb", &full)
+    fn shell(&self, words: &[&str]) -> Res<String> {
+        wf_harness::android::shell(&self.serial, words)
     }
 }
 
 impl Target for Android {
     fn open(&self, route: &str) -> Res<()> {
-        self.adb(&["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("{}{route}", self.url)]).map(|_| ())
+        self.shell(&["am", "start", "-a", "android.intent.action.VIEW", "-d", &format!("{}{route}", self.url)]).map(|_| ())
     }
     fn swipe(&self, up: bool, ms: u64) -> Res<()> {
         let (from, to) = if up { ("1400", "500") } else { ("500", "1400") };
-        self.adb(&["shell", "input", "swipe", "540", from, "540", to, &ms.to_string()]).map(|_| ())
+        self.shell(&["input", "swipe", "540", from, "540", to, &ms.to_string()]).map(|_| ())
     }
     fn begin_frames(&mut self, _seconds: u64) -> Res<()> {
-        self.adb(&["shell", "dumpsys", "gfxinfo", &self.package, "reset"]).map(|_| ())
+        self.shell(&["dumpsys", "gfxinfo", &self.package, "reset"]).map(|_| ())
     }
     fn end_frames(&mut self, _dir: &Path) -> Res<Vec<(&'static str, &'static str, f64)>> {
-        let g = parse_gfxinfo(&self.adb(&["shell", "dumpsys", "gfxinfo", &self.package])?)?;
+        let g = parse_gfxinfo(&self.shell(&["dumpsys", "gfxinfo", &self.package])?)?;
         Ok(vec![
             ("frames", "frames", g.total),
             ("jankyFrames", "frames", g.janky),
@@ -202,7 +201,7 @@ impl Target for Android {
         ])
     }
     fn memory_bytes(&self) -> Res<f64> {
-        Ok(parse_meminfo_pss_kb(&self.adb(&["shell", "dumpsys", "meminfo", &self.package])?)? * 1024.0)
+        Ok(parse_meminfo_pss_kb(&self.shell(&["dumpsys", "meminfo", &self.package])?)? * 1024.0)
     }
 }
 
@@ -246,14 +245,13 @@ impl Target for Ios {
     fn begin_frames(&mut self, seconds: u64) -> Res<()> {
         let trace_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
         let trace = trace_dir.path().join("frames.trace");
-        let child = Command::new("xcrun")
+        let child = waits::spawn(Command::new("xcrun")
             .args(["xctrace", "record", "--template", "Animation Hitches", "--device", &self.udid, "--attach", &self.app])
             .args(["--time-limit", &format!("{seconds}s"), "--output"])
             .arg(&trace)
             .args(["--no-prompt"])
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::inherit())
-            .spawn()
+            .stderr(std::process::Stdio::inherit()))
             .map_err(|e| format!("cannot run xctrace: {e}"))?;
         self.recording = Some(child);
         self.trace_dir = Some(trace_dir);
@@ -319,7 +317,7 @@ fn review_phase(params: &Value, journey: &str, phase: &str, recording: Option<&P
             command.arg("--test-output-dir").arg(Path::new(&dir).join(phase));
         }
     }
-    let output = command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0").output()
+    let output = waits::output(command.current_dir(wf_kit::root::repo_root()).env("WF_TEST_PUBLISH", "0"), std::time::Duration::MAX)
         .map_err(|e| format!("cannot run {journey} benchmark phase {phase}: {e}"))?;
     if output.status.success() {
         Ok(())
@@ -384,6 +382,7 @@ fn run_review(params: &Value, journey: &str, version: u32, runs: f64) -> Res<Val
     if std::fs::read_dir(&evidence).map_err(|e| e.to_string())?.next().is_some() {
         return Err(format!("benchmark output directory must be empty: {}", evidence.display()));
     }
+    let spans = params["spans"].as_str().map(|port| Spans::start(&evidence, port)).transpose()?;
     review_sample(params, journey, target.as_mut(), &evidence.join("warmup"))?;
     pause(cooldown);
     let mut values: Map<String, Value> = Map::new();
@@ -410,6 +409,7 @@ fn run_review(params: &Value, journey: &str, version: u32, runs: f64) -> Res<Val
         "suite": "frames",
         "metrics": values,
         "memorySamplesBytes": memory_samples,
+        "spans": spans.map(Spans::finish).transpose()?,
         "env": { "platform": platform, "device": params["device"], "url": params["url"], "journey": journey, "journeyVersion": version, "discardedWarmups": 1 }
     }))
 }

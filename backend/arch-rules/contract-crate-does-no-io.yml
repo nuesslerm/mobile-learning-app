@@ -4,7 +4,7 @@ severity: error
 message: "A wire-contract crate (a package of type rust-contract) is pure; it parses and encodes, and does no file, socket, process or environment access. Its loader of recorded exchanges lives in src/testing.rs."
 note: "The globs are generated from package-types.json (`wf check --layout --write`). `wf check --budget` reads them to check these crates' manifests too (core_purity, `backend-core-io-violations`), so keep one glob per line."
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/t3-serve/contracts/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-accounts/src/**/*.rs"
   - "**/libraries/agent-api/agent-api-agent/src/**/*.rs"
@@ -29,7 +29,7 @@ files:
   - "**/libraries/agent-api/exec-proc/src/**/*.rs"
   - "**/libraries/agent-api/exec-proto/src/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/**/*.rs"
-  # END generated:ast-grep-files
+  # END generated:rule-files
 ignores:
   - "**/libraries/agent-api/*/src/testing.rs"
   - "**/libraries/agent-api/*/src/testing/**"

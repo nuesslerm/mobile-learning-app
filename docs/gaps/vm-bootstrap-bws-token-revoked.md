@@ -28,7 +28,7 @@ History: `BWS_ADMIN_ACCESS_TOKEN` leaked to OCI console history via `set -x` in
 
 The token is the credential that opens the vault, so the VM cannot fetch it from the vault: it reaches
 the host only through `bws_read_access_token` in tfvars at instance creation. The recreate is
-authorized (`infra/oracle-cloud/CLAUDE.md`), but the auto-mode classifier denies the replace step
+authorized (`docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`), but the auto-mode classifier denies the replace step
 (`wf vm terraform exec ... -replace=oci_core_instance.main`) and an agent must not grant itself a refused permission.
 Minting a machine-account token is web-vault-only (`bws` has no token subcommand).
 

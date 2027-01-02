@@ -41,7 +41,7 @@ fn linked_crates() -> Vec<PathBuf> {
 /// its committed text.
 fn help_table() -> Vec<HelpEntry> {
     let row = Regex::new(r#"^ {4}\(("[^"]*"), (true|false), include_str!\("help/([^"]+)"\)\),$"#).unwrap();
-    let source = |dir: &PathBuf| ["src", "src/infrastructure"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
+    let source = |dir: &PathBuf| ["src", "src/infrastructure", "src/api"].into_iter().map(|d| dir.join(d)).find(|d| d.join("help_table.rs").is_file());
     let mut crates: Vec<PathBuf> = linked_crates().into_iter().filter(|dir| source(dir).is_some()).collect();
     crates.sort();
     crates
@@ -103,16 +103,16 @@ fn only_json_line(stdout: &str) -> Value {
 }
 
 #[test]
-fn fuzzer_saves_and_reuses_path_segments() {
+fn ui_saves_and_reuses_path_segments() {
     // Given a fixture that exposes two successive screens.
     let root = repo_root();
 
-    // When the fuzzer records and reuses a saved segment, then its normalized
+    // When `wf ui` records and reuses a saved segment, then its normalized
     // observations are deduplicated and replay stays within that fixture.
     let result = Command::new("python3")
         .current_dir(&root)
         .env("PYTHONPATH", root.join("clis"))
-        .args(["-B", "-m", "unittest", "discover", "-s", "clis/fuzzer/tests"])
+        .args(["-B", "-m", "unittest", "discover", "-s", "clis/ui/tests"])
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -147,14 +147,14 @@ fn given_legacy_crawl_when_imported_twice_then_wf_queries_the_named_route() {
     let database = scratch.path().join("dataset.sqlite");
     let database = database.to_str().unwrap();
     let options = RunOpts::default().cwd(&root);
-    let args = ["fuzzer", "dataset", "import", "--database", database, "--store", scratch.path().to_str().unwrap()];
+    let args = ["ui", "crawl", "dataset", "import", "--database", database, "--store", scratch.path().to_str().unwrap()];
     for imported in [1, 0] {
         let run = run_wf(&args, &options);
         assert_eq!(run.exit_code, 0, "{} {}", run.stdout, run.stderr);
         assert_eq!(only_json_line(&run.stdout)["imported"], imported);
     }
     let run = run_wf(&[
-        "fuzzer", "dataset", "journey", "--database", database, "--platform", "browser",
+        "ui", "crawl", "dataset", "journey", "--database", database, "--platform", "browser",
         "--fixture", "settings", "--build", "snapshot", "--journey", "open-settings",
     ], &options);
     assert_eq!(run.exit_code, 0, "{} {}", run.stdout, run.stderr);
@@ -165,17 +165,17 @@ fn given_legacy_crawl_when_imported_twice_then_wf_queries_the_named_route() {
 }
 
 #[test]
-fn fuzzer_probe_requires_an_explicit_device_for_mobile() {
-    // Given a checkout with the fuzzer library.
+fn ui_probe_requires_an_explicit_device_for_mobile() {
+    // Given a checkout with the ui library.
     let root = repo_root();
 
     // When a caller selects Android without selecting a provisioned device.
     let run = run_wf(
-        &["fuzzer", "probe", "--platform", "android"],
+        &["ui", "fuzz", "probe", "--platform", "android"],
         &RunOpts::default().cwd(&root),
     );
 
-    // Then the fuzzer returns a machine-readable error before it touches a device.
+    // Then it returns a machine-readable error before it touches a device.
     assert_eq!(run.exit_code, 1, "{} {}", run.stdout, run.stderr);
     assert_eq!(only_json_line(&run.stdout), json!({
         "schema": "fuzzer-probe/1",
@@ -240,7 +240,7 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert_eq!(top.exit_code, 0);
     assert!(top.stdout.contains("Usage: wf") && top.stdout.contains("Dev workflow CLI"), "{}", top.stdout);
     let names: Vec<&str> = top.stdout.lines().skip_while(|l| *l != "Commands:").skip(1).filter_map(|l| l.strip_prefix("  ")).filter(|l| !l.starts_with(' ')).filter_map(|l| l.split_whitespace().next()).collect();
-    assert_eq!(names, ["check", "ship", "rca", "flow", "test", "fuzzer", "ci", "ios", "android", "browser", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
+    assert_eq!(names, ["run", "check", "ship", "rca", "flow", "test", "ui", "ci", "fixtures", "ios", "android", "browser", "design", "vm", "secret", "buoy", "agent-config", "perf", "bench", "content", "knowledge", "cache", "lib", "conductor-serve", "orca-serve", "t3", "exec", "mimic", "help"]);
 
     // When every command of the table is asked for its help
     for entry in &table {
@@ -275,7 +275,6 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
         (vec!["perf", "frames", "--help"], "Usage: wf perf frames"),
         (vec!["perf", "renders", "--help"], "Usage: wf perf renders"),
         (vec!["agent-config", "sync", "--help"], "Usage: wf agent-config sync"),
-        (vec!["knowledge", "rank", "--help"], "Usage: wf knowledge rank"),
         (vec!["rca", "ladder", "clear-cooldown", "--help"], "Usage: wf rca ladder clear-cooldown"),
     ] {
         let r = run_wf(&args, &RunOpts::default());
@@ -294,11 +293,11 @@ fn a_new_caller_learns_the_commands_from_the_version_and_the_help_of_every_comma
     assert!(missing.is_empty(), "commands without a section in docs/reference/wf-cli.md (regenerate it): {missing:?}");
 }
 
-/// The binaries CI installs beside `wf` (`bins=` in the install-wf action), `wf` itself left out.
+/// The external binaries that the deployment targets install beside `wf`.
 fn installed_beside_wf() -> Vec<String> {
-    let action = std::fs::read_to_string(repo_root().join(".github/actions/install-wf/action.yml")).expect("the install-wf action");
-    let bins = Regex::new(r#"\bbins="([^"]+)""#).unwrap().captures(&action).expect("bins=\"...\" in the install-wf action")[1].to_string();
-    bins.split_whitespace().filter(|b| *b != "wf").map(str::to_string).collect()
+    let bins: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(include_str!("../../src/infrastructure/external-binaries.json")).expect("wf external binaries");
+    bins.into_values().collect()
 }
 
 /// `dir/<name>`, standing in for a separate binary: one JSON line with its name, where it was put, its pid and its argv; exit 7.
@@ -502,7 +501,7 @@ fn the_program_options_mean_the_same_wherever_the_caller_puts_them() {
     // and the shape the browser SDK sends reaches the browser command
     let sdk = wf_in(s, &["browser", "--json", "status"]);
     assert!(!sdk.stderr.contains("does not support these arguments") && !sdk.stderr.contains("unknown command"), "{}", sdk.stderr);
-    // and the state ref verbs the CI pipeline calls reach wf-bucket, not the unsupported-arguments answer
+    // and the state ref verbs the CI pipeline calls reach ci-database, not the unsupported-arguments answer
     for args in [["bucket", "state", "read", "eas/latest-dev.json"], ["bucket", "state", "write", "eas/latest-dev.json"]] {
         let state = wf_in(s, &args);
         assert!(!state.stderr.contains("does not support these arguments") && !state.stderr.contains("unknown command"), "{args:?}: {}", state.stderr);

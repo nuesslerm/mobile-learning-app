@@ -17,8 +17,12 @@ async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+use-case.workspace = true
 
+[dev-dependencies]
+tokio.workspace = true
 
 [package.metadata.arch]
 type = "rust-service"
 pure = true
+useCases = true

@@ -1,4 +1,5 @@
 references/
 **/target/
 frontend/mla-tamagui/dist/
+frontend/mla-tamagui/dist-dashboards/
 /.context/

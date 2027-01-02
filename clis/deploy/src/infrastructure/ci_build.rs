@@ -23,11 +23,10 @@ impl Docker for DockerCli {
     fn run(&self, args: &[String], stdin: Option<&str>) -> Result<i32, String> {
         // stdout joins stderr so the verb's own stdout stays the one JSON line
         let out = std::io::stderr().as_fd().try_clone_to_owned().map_err(|e| e.to_string())?;
-        let mut child = Command::new("docker")
+        let mut child = waits::spawn(Command::new("docker")
             .args(args)
             .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::from(out))
-            .spawn()
+            .stdout(Stdio::from(out)))
             .map_err(|e| format!("docker could not start: {e}"))?;
         if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
             pipe.write_all(text.as_bytes()).map_err(|e| format!("docker closed its stdin: {e}"))?;
@@ -118,7 +117,7 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
     for (image, hash) in &b.images {
         let spec = pipeline::image_hash::IMAGES.iter().find(|i| i.name == image).ok_or_else(|| format!("{image} has no build spec"))?;
         let reference = format!("docker.io/{NAMESPACE}/{image}");
-        let existing = format!("{reference}:nx-{hash}");
+        let existing = format!("{reference}:inputs-{hash}");
         let reused = b.output == Output::Registry && !b.fresh && docker.run(&strings(&["buildx", "imagetools", "inspect", &existing]), None)? == 0;
         let tagged = format!("{reference}:{}", b.tag);
         if reused {
@@ -140,17 +139,6 @@ fn run_build(docker: &dyn Docker, b: &Build) -> Result<Value, String> {
                 args.push("--no-cache".into());
             } else if b.output != Output::Local {
                 args.extend(strings(&["--cache-from", &cache]));
-            }
-            if b.output != Output::Local && !b.fresh && ["t3-serve", "orca-serve"].contains(&image.as_str()) {
-                if let Some(token) = std::env::var("AZURE_FEDERATED_TOKEN_FILE").ok().filter(|path| !path.is_empty()) {
-                    args.extend(strings(&[
-                        "--secret", &format!("id=sccache-oidc,src={token}"),
-                        "--secret", "id=sccache-client,env=AZURE_CLIENT_ID",
-                        "--secret", "id=sccache-tenant,env=AZURE_TENANT_ID",
-                        "--secret", "id=sccache-account,env=SCCACHE_AZURE_STORAGE_ACCOUNT",
-                        "--secret", "id=sccache-container,env=SCCACHE_AZURE_BLOB_CONTAINER",
-                    ]));
-                }
             }
             if b.cache_push && b.output == Output::Registry {
                 args.extend(strings(&["--cache-to", &format!("{cache},mode=max")]));

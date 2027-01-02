@@ -12,7 +12,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::Router;
 use capture_core::application::ports::{Backend, PortError, Ports, Registration};
-use capture_core::application::Capture;
+use capture_core::application::capture::CaptureCookieHandler;
 use capture_core::domain::config::{CaptureConfig, Mode};
 use capture_core::domain::cookies::Cookie;
 use capture_core::testing::{Events, FakeBackend, FakeBrowser, FakeClock, FakeDisplays, FakeNotifier};
@@ -31,6 +31,7 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tower::ServiceExt;
 use upstream::{eventually, Seen, Upstream};
+use use_case::UseCase;
 
 const SECRET: &str = "trigger-secret";
 const ADMIN: &str = "admin-secret";
@@ -64,7 +65,7 @@ fn config(mode: Mode) -> CaptureConfig {
 }
 
 fn app(mode: Mode, ports: Ports) -> Router {
-    api::app(Arc::new(Capture::new(config(mode), ports)), SecretString::from(SECRET))
+    api::app(UseCase::bind(CaptureCookieHandler::new(config(mode), ports)), SecretString::from(SECRET))
 }
 
 async fn send(app: &Router, peer: [u8; 4], method: &str, path: &str, secret: Option<&str>) -> Answer {

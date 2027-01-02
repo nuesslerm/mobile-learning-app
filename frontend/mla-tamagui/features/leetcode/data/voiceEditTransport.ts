@@ -93,18 +93,23 @@ async function appendAudioFile(
   let byteSize: number | 'unknown' = 'unknown';
   let blob: Blob | undefined;
   try {
-    const probe = await tracedFetch(audioUri);
-    blob = await probe.blob();
+    if (audioUri.startsWith('data:')) {
+      const bytes = Uint8Array.from(atob(audioUri.slice(audioUri.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+      blob = new Blob([bytes], { type: mimeType });
+    } else {
+      const probe = await tracedFetch(audioUri);
+      blob = await probe.blob();
+    }
     byteSize = blob.size;
   } catch (err) {
     Logger.withError(err).warn('voice_edit.size_probe_failed');
   }
-  Logger.withMetadata({ audioUri, mimeType, filename, byteSize }).info(
+  Logger.withMetadata({ mimeType, filename, byteSize }).info(
     'voice_edit.audio_file'
   );
 
   if (!blob) {
-    throw new Error(`Could not read recording at ${audioUri} for upload`);
+    throw new Error('Could not read the recording for upload.');
   }
   form.append('audio', blob, filename);
 }

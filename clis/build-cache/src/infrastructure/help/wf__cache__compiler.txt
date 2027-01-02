@@ -1,0 +1,23 @@
+Usage: wf cache compiler [options] <command...>
+
+Run a command with Rust compiles served from the shared store. A loopback server
+starts in front of the store, the compiler cache starts behind a free port of this
+run, and the command gets the environment that sends its compiles there. When the
+command exits both stop. The command's exit code is this verb's. A store that cannot
+be used, or a compiler cache that is not installed, fails the verb before the
+command starts.
+
+A hit costs one request, a miss one read and one write; the run is capped by
+`requestsPerRun` and `bytesPerRun` of the `compiler` row in
+clis/blob-cache/data/budget.json. Keep CARGO_TARGET_DIR the same between runs: a
+compile's key includes it.
+
+Output: the command's own, then one stderr JSON event `cache.session.finished` of
+kind `compiler`. `compiler` has hits, misses and writeErrors. `webdav` has gets, puts
+and failures. `store` has provider counters, latency and write verification.
+
+Arguments:
+  command     the command to run, after an optional --
+
+Options:
+  -h, --help  display help for command

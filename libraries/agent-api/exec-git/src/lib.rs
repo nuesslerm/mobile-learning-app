@@ -1,4 +1,4 @@
-//! The git actions of the executor contract (`docs/plans/rca-client/protocol.md`): `git_diff`, the worktree actions and the repository
+//! The git actions of the executor contract (`docs/solutions/architecture/rca-executor-channel.md`): `git_diff`, the worktree actions and the repository
 //! actions of `vcs` (`git_status` .. `git_watch`, `docs/plans/rca-parity/plan.md`, section 2). A worktree lives at
 //! `<worktree base>/<name>`, the base being the executor's own setting, so a request names a worktree and never a path.
 mod domain;

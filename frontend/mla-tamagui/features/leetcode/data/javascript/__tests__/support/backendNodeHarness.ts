@@ -18,12 +18,12 @@ export type BackendRun = { ok?: boolean; results?: TestResult[]; error?: string 
  */
 export function runBackendHarness(payload: Pick<JudgePayload, 'code' | 'methodName' | 'testCases'>): Promise<BackendRun> {
   return new Promise((resolve, reject) => {
-    const handlers: Record<string, (chunk?: string) => void> = {};
+    const listeners: Record<string, (chunk?: string) => void> = {};
     let polluted = false;
     const fakeProcess = {
       stdin: {
         on: (event: string, handler: (chunk?: string) => void) => {
-          handlers[event] = handler;
+          listeners[event] = handler;
         },
       },
       stdout: {
@@ -41,7 +41,7 @@ export function runBackendHarness(payload: Pick<JudgePayload, 'code' | 'methodNa
       },
     };
     runInContext(backendHarnessSource(), createContext(sandbox), { filename: 'backend-node-harness.js' });
-    handlers.data?.(JSON.stringify(payload));
-    handlers.end?.();
+    listeners.data?.(JSON.stringify(payload));
+    listeners.end?.();
   });
 }

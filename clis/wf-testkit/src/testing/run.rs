@@ -77,7 +77,7 @@ pub fn node_path() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join("node")).find(|candidate| candidate.is_file())
 }
 
-/// `node -e <script>` for a helper whose stdout a test parses: Nx runs tasks with FORCE_COLOR set, and node then colours a
+/// `node -e <script>` for a helper whose stdout a test parses: target runs tasks with FORCE_COLOR set, and node then colours a
 /// logged number.
 pub fn node_script(script: &str) -> Command {
     let mut command = Command::new(node_path().expect("node on PATH"));
@@ -108,7 +108,7 @@ fn isolate(command: &mut Command) {
         if ["GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"].contains(&&*name) {
             command.env_remove(&key);
         }
-        // the outer `wf test run` hands its Nx the build-cache shim: a fixture's own Nx must not replay from the real bucket
+        // the outer `wf test run` hands its the build engine the build-cache shim: a fixture's own the build engine must not replay from the real bucket
         if ["BWS_", "AWS_", "CLOUDSDK_", "NX_SELF_HOSTED_"].iter().any(|p| name.starts_with(p)) || ["GH_TOKEN", "GITHUB_TOKEN"].contains(&&*name) || registered.iter().any(|r| *r == name) {
             command.env_remove(&key);
         }
@@ -118,7 +118,7 @@ fn isolate(command: &mut Command) {
     for channel in ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"] {
         command.env_remove(channel);
     }
-    // a `--fresh` outer Nx hands its tasks NX_SKIP_NX_CACHE=true: a fixture's own Nx would never replay under it
+    // a `--fresh` run hands this to its targets, and a fixture's own run would never replay under it
     for skip in ["NX_SKIP_NX_CACHE", "NX_DISABLE_NX_CACHE"] {
         command.env_remove(skip);
     }
@@ -127,10 +127,8 @@ fn isolate(command: &mut Command) {
     // CI's e2e job exports a speed; only a test that sets one runs faster than a user
     command.env_remove("WF_TEST_SPEED");
     // Fixture stores are selected by the test, independently of the outer job's cache configuration.
-    for key in ["WF_BLOB_CACHE", "WF_NX_AZURE_ACCOUNT"] {
-        command.env_remove(key);
-    }
-    command.env("WF_CACHE_DEFAULT", "blob");
+    command.env_remove("WF_BLOB_CACHE");
+    command.env("WF_CACHE_DEFAULT", "local");
     // inside a hosted job a fixture's `wf` would write its usage rows into that job's real CI database
     command.env("WF_CI_DB", "off");
     command.env("WF_TAILNET_SOCKS", "127.0.0.1:1").env("SECRETS_BACKEND", "bitwarden").env("SECRETS_LOG_BETTERSTACK", "false");
@@ -138,8 +136,9 @@ fn isolate(command: &mut Command) {
     let real = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into()));
     command.env("CARGO_HOME", std::env::var_os("CARGO_HOME").map_or_else(|| real.join(".cargo"), PathBuf::from));
     command.env("RUSTUP_HOME", std::env::var_os("RUSTUP_HOME").map_or_else(|| real.join(".rustup"), PathBuf::from));
-    let cache = real.join(".cache/ms-playwright");
-    if std::env::var_os("PLAYWRIGHT_BROWSERS_PATH").is_none() && cache.is_dir() {
+    // Playwright installs under ~/Library/Caches on a Mac; the empty test home below hides either from the daemon
+    let cache = [".cache/ms-playwright", "Library/Caches/ms-playwright"].iter().map(|at| real.join(at)).find(|dir| dir.is_dir());
+    if let (None, Some(cache)) = (std::env::var_os("PLAYWRIGHT_BROWSERS_PATH"), cache) {
         command.env("PLAYWRIGHT_BROWSERS_PATH", cache);
     }
     command.env("HOME", test_home());
@@ -202,14 +201,12 @@ pub fn run_wf(args: &[&str], opts: &RunOpts) -> RunResult {
     }
     // The vault copy is off unless a test opts in, so no test reads or writes the real one and each sees its own fixture;
     // likewise no run posts a test-metrics row unless the test names a stub ORDS.
-    // The shard weights a run pins are the fixture's, so a verb that deals shards reads them in a test as it reads the run's pinned file in CI.
-    command.env("WF_SHARD_WEIGHTS_FILE", crate::repo_root().join("clis/pipeline/data/shard-weights.fixture.json"));
     command.env("WF_SECRETS_CACHE", "off").env("TEST_RUNS_ORDS_BASE_URL", "").env("WF_USAGE", "off").envs(&opts.env);
     if let Some(cwd) = &opts.cwd {
         command.current_dir(cwd);
     }
     command.stdin(if opts.input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().unwrap_or_else(|e| panic!("cannot start {}: {e}", wf_binary().display()));
+    let mut child = waits::spawn(&mut command).unwrap_or_else(|e| panic!("cannot start {}: {e}", wf_binary().display()));
     if let (Some(input), Some(mut stdin)) = (&opts.input, child.stdin.take()) {
         use std::io::Write;
         let _ = stdin.write_all(input.as_bytes());
@@ -264,7 +261,7 @@ pub fn spawn_bin(bin: &Path, args: &[&str], opts: &RunOpts) -> Spawned {
         command.current_dir(cwd);
     }
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().unwrap_or_else(|e| panic!("cannot start {}: {e}", bin.display()));
+    let mut child = waits::spawn(&mut command).unwrap_or_else(|e| panic!("cannot start {}: {e}", bin.display()));
     let out = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let mut readers = Vec::new();
     for pipe in [child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>), child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>)].into_iter().flatten() {
@@ -290,7 +287,7 @@ impl Spawned {
     }
 
     pub fn signal(&self, name: &str) {
-        let _ = Command::new("kill").args([&format!("-{name}"), &self.child.id().to_string()]).status();
+        let _ = waits::status(Command::new("kill").args([&format!("-{name}"), &self.child.id().to_string()]), waits::TOOL_DEADLINE);
     }
 
     /// The exit code once the process ends (waits up to `within`); `None` if it is still running.
@@ -326,7 +323,7 @@ mod tests {
 
     #[test]
     fn given_an_outer_fresh_nx_run_when_wf_is_spawned_then_the_nx_skip_switches_are_dropped() {
-        // Given a test process an outer `--fresh` Nx run left NX_SKIP_NX_CACHE=true in
+        // Given a test process an outer `--fresh` target run left NX_SKIP_NX_CACHE=true in
         std::env::set_var("NX_SKIP_NX_CACHE", "true");
         // When a command is isolated
         let mut command = Command::new("true");

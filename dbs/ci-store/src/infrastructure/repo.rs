@@ -9,7 +9,7 @@ use sea_orm_migration::MigratorTrait;
 use super::entities::{ci_cache_event, ci_command, ci_concurrency, ci_job, ci_run, ci_step, ci_task, ci_test, ci_unit};
 use super::migrations::Migrator;
 use crate::application::ports::{CiReader, CiReport, CiWriter, StoreError};
-use crate::domain::records::{CiCacheEvent, CiJobHitRate, CiMissReason, CiTask, CiTaskResources};
+use crate::domain::records::{CiCacheEvent, CiJobHitRate, CiTask, CiTaskResources};
 
 fn backend(e: DbErr) -> StoreError {
     StoreError::Backend(e.to_string())
@@ -53,12 +53,15 @@ impl SqliteCiStore {
         let options = SqliteConnectOptions::new().filename(path).create_if_missing(true).journal_mode(SqliteJournalMode::Delete).busy_timeout(Duration::from_secs(10));
         let pool = SqlitePoolOptions::new().max_connections(1).connect_with(options).await.map_err(|e| StoreError::Backend(e.to_string()))?;
         let db = SqlxSqliteConnector::from_sqlx_sqlite_pool(pool);
+        // held over the check and the change: another process may be creating the same file
+        db.execute_unprepared("BEGIN IMMEDIATE").await.map_err(backend)?;
         Migrator::up(&db, None).await.map_err(backend)?;
+        db.execute_unprepared("COMMIT").await.map_err(backend)?;
         Ok(Self { db })
     }
 
-    pub async fn close(self) -> Result<(), StoreError> {
-        self.db.close().await.map_err(backend)
+    pub async fn close(&self) -> Result<(), StoreError> {
+        self.db.close_by_ref().await.map_err(backend)
     }
 }
 
@@ -95,21 +98,6 @@ impl CiWriter for SqliteCiStore {
         for r in rows {
             ci_task::Entity::update_many()
                 .set(ci_task::ActiveModel { cores_used: Set(Some(r.cores_used)), concurrent: Set(Some(r.concurrent)), cpu_avg: Set(r.cpu_avg), mem_peak_mb: Set(r.mem_peak_mb), ..Default::default() })
-                .filter(ci_task::Column::RunId.eq(r.run_id.as_str()))
-                .filter(ci_task::Column::Task.eq(r.task.as_str()))
-                .filter(ci_task::Column::Hash.eq(r.hash.as_str()))
-                .exec(&tx)
-                .await
-                .map_err(backend)?;
-        }
-        tx.commit().await.map_err(backend)
-    }
-
-    async fn set_miss_reasons(&self, rows: &[CiMissReason]) -> Result<(), StoreError> {
-        let tx = self.db.begin().await.map_err(backend)?;
-        for r in rows {
-            ci_task::Entity::update_many()
-                .set(ci_task::ActiveModel { miss_reason: Set(Some(r.reason.clone())), miss_detail: Set(Some(r.detail.clone())), ..Default::default() })
                 .filter(ci_task::Column::RunId.eq(r.run_id.as_str()))
                 .filter(ci_task::Column::Task.eq(r.task.as_str()))
                 .filter(ci_task::Column::Hash.eq(r.hash.as_str()))
@@ -191,22 +179,6 @@ impl CiReader for SqliteCiStore {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    async fn earlier_executions(&self, task: &str, hash: &str, excluding_run: &str, until_ts: i64, limit: u64) -> Result<Vec<CiTask>, StoreError> {
-        let rows = ci_task::Entity::find()
-            .filter(ci_task::Column::Task.eq(task))
-            .filter(ci_task::Column::Hash.eq(hash))
-            .filter(ci_task::Column::Passed.eq(1))
-            .filter(ci_task::Column::Outcome.eq("ran"))
-            .filter(ci_task::Column::RunId.ne(excluding_run))
-            .filter(ci_task::Column::Ts.lte(until_ts))
-            .order_by_desc(ci_task::Column::Ts)
-            .limit(limit)
-            .all(&self.db)
-            .await
-            .map_err(backend)?;
-        Ok(rows.into_iter().map(Into::into).collect())
-    }
-
     async fn job_hit_rates(&self, runs: u64) -> Result<Vec<CiJobHitRate>, StoreError> {
         let rows = self.db.query_all_raw(Statement::from_sql_and_values(DatabaseBackend::Sqlite, JOB_HIT_RATES, [(runs as i64).into()])).await.map_err(backend)?;
         rows.iter()
@@ -227,7 +199,7 @@ mod tests {
     fn full_report(run_id: &str) -> CiReport {
         let r = || run_id.to_string();
         CiReport {
-            run: Some(CiRun { run_id: r(), workflow: some_str("ci"), wall_s: Some(10.0), runner_s: Some(20.0), peak_jobs: Some(3), avg_jobs: Some(1.5), queue_s_total: Some(2.0), queue_s_max: Some(1.0), jobs: Some(1), critical_path_job: some_str("build"), critical_path_s: Some(9.0), parallel_efficiency: Some(0.5), baseline_run_id: None, suggestion: None }),
+            run: Some(CiRun { run_id: r(), workflow: some_str("ci"), wall_s: Some(10.0), runner_s: Some(20.0), peak_jobs: Some(3), avg_jobs: Some(1.5), queue_s_total: Some(2.0), queue_s_max: Some(1.0), jobs: Some(1), critical_path_job: some_str("build"), critical_path_s: Some(9.0), parallel_efficiency: Some(0.5), }),
             jobs: vec![CiJob {
                 area: String::new(),
                 run_id: r(), job: "build".into(), sha: "abc".into(), ts: 100, kind: "hosted".into(), secs: 9, queued: 1, conclusion: some_str("success"), started: Some(99), group_key: some_str("g"), step: some_str("s"), excerpt: None, queued_s: Some(1),
@@ -239,9 +211,9 @@ mod tests {
             tasks: vec![CiTask {
                 area: String::new(),
                 run_id: r(), task: "lint".into(), hash: "h".into(), sha: "abc".into(), ts: 100, job: "build".into(), outcome: "hit".into(), ms: 5, passed: 1, started_ms: Some(1), ended_ms: Some(6), cpu_s: Some(0.1), workflow: some_str("ci"), gh_job: some_str("b"),
-                cache_stage: some_str("lint"), attempt: some_str("1"), restored_key: None, dir_has_hash: Some(1), db_has_hash: Some(1), miss_reason: None, miss_detail: None, cores_used: Some(1.0), concurrent: Some(2), cpu_avg: Some(0.4), mem_peak_mb: Some(50.0),
+                attempt: some_str("1"), cores_used: Some(1.0), concurrent: Some(2), cpu_avg: Some(0.4), mem_peak_mb: Some(50.0), shard: some_str("build 1/2"),
             }],
-            cache_events: vec![CiCacheEvent { run_id: r(), ts: 100, attempt: some_str("1"), workflow: some_str("ci"), job: "build".into(), stage: "lint".into(), shard: "0".into(), layer: "nx".into(), phase: "restore".into(), key_requested: some_str("k"), key_matched: some_str("k"), match_kind: "exact".into(), size_bytes: Some(10), duration_ms: Some(3), outcome: "hit".into(), reason: None, entries: Some(2), db_rows: Some(4), wal_bytes: Some(0) }],
+            cache_events: vec![CiCacheEvent { run_id: r(), ts: 100, attempt: some_str("1"), workflow: some_str("ci"), job: "build".into(), stage: "lint".into(), shard: "0".into(), layer: "targets".into(), phase: "restore".into(), key_requested: some_str("k"), key_matched: some_str("k"), match_kind: "exact".into(), size_bytes: Some(10), duration_ms: Some(3), outcome: "hit".into(), reason: None, entries: Some(2), db_rows: Some(4), wal_bytes: Some(0) }],
             units: vec![CiUnit { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), started_ms: 1, ended_ms: Some(5), ms: Some(4), outcome: "passed".into() }],
             tests: vec![CiTest { run_id: r(), job: "build".into(), stage: "unit".into(), unit: "app".into(), suite: "s".into(), test: "t".into(), ms: 2, outcome: "passed".into(), basis: "junit".into(), failure: None, location: None, stack: None }],
             concurrency: vec![CiConcurrency { run_id: r(), phase: "start".into(), ts: 100, workflow: "ci".into(), busy: 1, queued: 0, runs_active: 1, cap: 20, headroom: 19 }],
@@ -341,16 +313,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn given_executions_of_a_hash_when_the_earlier_ones_are_asked_then_only_passed_ran_rows_of_other_runs_no_later_than_the_task_return_newest_first() {
-        let mut failed = task("2", "a", "h", 15, "ran");
-        failed.passed = 0;
-        let store = store_with(vec![task("1", "a", "h", 10, "ran"), failed, task("3", "a", "h", 20, "ran"), task("4", "a", "h", 25, "hit"), task("5", "a", "h", 90, "ran"), task("6", "a", "other", 10, "ran")]).await;
-        let found = store.earlier_executions("a", "h", "9", 30, 20).await.unwrap();
-        assert_eq!(found.iter().map(|t| t.run_id.as_str()).collect::<Vec<_>>(), ["3", "1"]);
-        assert_eq!(store.earlier_executions("a", "h", "3", 30, 1).await.unwrap().iter().map(|t| t.run_id.as_str()).collect::<Vec<_>>(), ["1"]);
-    }
-
-    #[tokio::test]
     async fn given_runs_of_replayed_and_executed_tasks_when_hit_rates_are_asked_then_each_job_splits_into_replayed_new_hash_and_seen_before() {
         let store = store_with(vec![
             task("1", "a", "h1", 10, "ran"),
@@ -365,19 +327,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn given_stored_tasks_when_resources_and_reasons_are_set_then_those_rows_change_and_unknown_rows_are_skipped() {
+    async fn given_stored_tasks_when_resources_are_set_then_those_rows_change_and_unknown_rows_are_skipped() {
         let mut ran = task("1", "a", "h", 10, "ran");
         ran.cores_used = None;
         ran.concurrent = None;
         let store = store_with(vec![ran, task("1", "b", "h", 10, "ran")]).await;
         let resources = |task: &str| CiTaskResources { run_id: "1".into(), task: task.into(), hash: "h".into(), cores_used: 2.5, concurrent: 3, cpu_avg: Some(55.0), mem_peak_mb: None };
         store.set_task_resources(&[resources("a"), resources("missing")]).await.unwrap();
-        store.set_miss_reasons(&[CiMissReason { run_id: "1".into(), task: "b".into(), hash: "h".into(), reason: "never-stored".into(), detail: "no earlier run".into() }]).await.unwrap();
         let rows = store.tasks(Some("1"), None).await.unwrap();
         let a = rows.iter().find(|t| t.task == "a").unwrap();
         let b = rows.iter().find(|t| t.task == "b").unwrap();
-        assert_eq!((rows.len(), a.cores_used, a.concurrent, a.cpu_avg, a.mem_peak_mb, a.miss_reason.clone()), (2, Some(2.5), Some(3), Some(55.0), None, None));
-        assert_eq!((b.miss_reason.as_deref(), b.miss_detail.as_deref(), b.cores_used), (Some("never-stored"), Some("no earlier run"), Some(1.0)));
+        assert_eq!((rows.len(), a.cores_used, a.concurrent, a.cpu_avg, a.mem_peak_mb), (2, Some(2.5), Some(3), Some(55.0), None));
+        assert_eq!(b.cores_used, Some(1.0));
     }
 
     #[tokio::test]
@@ -392,6 +353,25 @@ mod tests {
         let (report, sidecars) = (reopened.report("100").await.unwrap(), std::fs::read_dir(&dir).unwrap().count());
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((report, sidecars), (full_report("100"), 1));
+    }
+
+    #[tokio::test]
+    async fn given_no_file_yet_when_several_stores_open_it_at_once_then_each_opens_with_every_table() {
+        // Given a path where no database is yet
+        let dir = std::env::temp_dir().join(format!("ci-store-race-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for round in 0..10 {
+            let file = dir.join(format!("{round}.sqlite"));
+            // When four stores open it at once
+            let opening: Vec<_> = (0..4).map(|_| tokio::spawn({ let file = file.clone(); async move { SqliteCiStore::open(&file).await } })).collect();
+            // Then none fails, and what each writes is stored
+            for (i, store) in opening.into_iter().enumerate() {
+                let store = store.await.unwrap().unwrap();
+                store.write(&full_report(&i.to_string())).await.unwrap();
+                assert_eq!(store.report(&i.to_string()).await.unwrap(), full_report(&i.to_string()));
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]
@@ -432,11 +412,11 @@ mod tests {
 
         let reopened = SqliteCiStore::open(&file).await.unwrap();
         let failed = CiTest { run_id: "1".into(), job: "j".into(), stage: "s".into(), unit: "u".into(), suite: "flow".into(), test: "new".into(), ms: 9, outcome: "failed".into(), basis: "reported".into(), failure: Some("boom".into()), location: Some("a.rs:3".into()), stack: None };
-        crate::application::ports_units::UnitsWriter::replace_tests(&reopened, std::slice::from_ref(&failed)).await.unwrap();
+        crate::application::ports::units::UnitsWriter::replace_tests(&reopened, std::slice::from_ref(&failed)).await.unwrap();
 
-        let tests = crate::application::ports_units::UnitsReader::tests_of(&reopened, &["1".into()]).await.unwrap();
+        let tests = crate::application::ports::units::UnitsReader::tests_of(&reopened, &["1".into()]).await.unwrap();
         assert_eq!(tests.iter().map(|t| (t.test.as_str(), t.failure.as_deref())).collect::<Vec<_>>(), [("new", Some("boom")), ("old", None)]);
-        assert!(crate::application::ports_units::UnitsReader::test_steps_of(&reopened, &["1".into()]).await.unwrap().is_empty());
+        assert!(crate::application::ports::units::UnitsReader::test_steps_of(&reopened, &["1".into()]).await.unwrap().is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

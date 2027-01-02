@@ -1,0 +1,7 @@
+function page(feed: Row[], count: number, after?: Row): Page {
+  const available = feed.filter(row =>
+    !after || row.at < after.at || (row.at === after.at && row.id < after.id)
+  );
+  const rows = available.slice(0, count);
+  return { rows, next: available.length > count ? rows.at(-1)! : null };
+}

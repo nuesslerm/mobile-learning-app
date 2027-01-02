@@ -6,8 +6,6 @@ last_updated: 2026-11-13
 ---
 # Deploying to the VM, CI secrets and the secrets policy
 
-Moved verbatim from `.agents/instructions/infra/oracle-cloud.md` so the area context stays small.
-
 ## Deploying code to the Oracle Cloud VM (no SSH)
 
 A sandboxed agent session has HTTPS-only egress — no SSH to the VM. There is
@@ -16,7 +14,7 @@ whole Always-Free A1 allowance), running every app. The former `light`/`heavy`
 pair is gone; see `infra/oracle-cloud/README.md`'s "Why one VM".
 The loop: push to `dev`. The deploy leg of each app builds its image (and the sidecar images its
 compose pulls on the same tag, e.g. `remote-chat-agent-stt`) in the CI job
-(`wf ship build <app> --tag sha-<8>` through `.github/actions/build-image`, on the GitHub-hosted
+(`wf ship build <app> --tag sha-<8>` on the GitHub-hosted
 runner, `linux/arm64`) and pushes them to Docker Hub, then runs
 `wf ship --redeploy-only --smoke <app> --ref <sha> --tag sha-<8>`, which calls
 `POST /services/<app>/redeploy?tag=&ref=` on `vm-ops-api` (bearer-token-gated, tailnet-only) to

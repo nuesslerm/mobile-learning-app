@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-export const DEFAULT_CURSOR_HANDLE = false;
+import { DEFAULT_CURSOR_HANDLE } from '../../domain/editor-settings/defaults';
+
 const cursorHandleSchema = z.boolean();
 
 type CursorHandleSettingState = {

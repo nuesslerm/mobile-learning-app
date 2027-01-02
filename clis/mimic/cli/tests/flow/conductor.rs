@@ -57,7 +57,7 @@ fn conductor_offscreen_launch_disables_the_gpu_shader_disk_cache() {
     // Given a prepared profile and a fake Electron process that records its launch arguments.
     let fixture = tempfile::tempdir().unwrap();
     let launcher = fixture.path().join("launcher.py");
-    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
+    std::fs::write(&launcher, include_str!("../../src/infrastructure/verbs/electron/launcher.py")).unwrap();
     let result = Command::new("python3")
         .args(["-c", r#"
 import argparse
@@ -155,7 +155,7 @@ with patch.dict(config, {"checked": lambda _: None, "process": process,
 "#])
         .arg(fixture.path())
         .arg(launcher)
-        .arg(include_str!("../../src/conductor/profile.py"))
+        .arg(include_str!("../../src/infrastructure/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -202,8 +202,8 @@ for before_shutdown, after_shutdown, clean in cases:
         else:
             assert clean, f"Reported success for Electron exit {after_shutdown}"
 "#])
-        .arg(include_str!("../../src/electron/launcher.py"))
-        .arg(include_str!("../../src/conductor/profile.py"))
+        .arg(include_str!("../../src/infrastructure/verbs/electron/launcher.py"))
+        .arg(include_str!("../../src/infrastructure/conductor/profile.py"))
         .output()
         .unwrap();
 
@@ -242,8 +242,8 @@ opener = FixtureOpener()
 module["prepare_renderer"](app, "http://127.0.0.1:8000", "http://127.0.0.1:8001", "true", opener)
 assert opener.methods == ["open", "eval"], opener.methods
 "#])
-        .arg(include_str!("../../src/electron/launcher.py"))
-        .arg(include_str!("../../src/conductor/profile.py"))
+        .arg(include_str!("../../src/infrastructure/verbs/electron/launcher.py"))
+        .arg(include_str!("../../src/infrastructure/conductor/profile.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -291,8 +291,8 @@ with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
     command = fake.call_args.args[0]
     assert command[command.index("--upstream-source") + 1] == "127.127.1.1"
 "#])
-        .arg(include_str!("../../src/electron/launcher.py"))
-        .arg(include_str!("../../src/conductor/profile.py"))
+        .arg(include_str!("../../src/infrastructure/verbs/electron/launcher.py"))
+        .arg(include_str!("../../src/infrastructure/conductor/profile.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -337,7 +337,7 @@ with patch.object(module["os"].path, "isfile", return_value=False), \
         assert "wf mimic conductor setup-transparent" in str(error), error
     launch.assert_not_called()
 "#])
-        .arg(include_str!("../../src/electron/pf_lease.py"))
+        .arg(include_str!("../../src/infrastructure/verbs/electron/pf_lease.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -400,7 +400,7 @@ for disruption in ("eof", "timeout", "install failure"):
     ]
     assert ("active" in output.getvalue()) == (disruption != "install failure")
 "#])
-        .arg(include_str!("../../src/electron/pf_lease.py"))
+        .arg(include_str!("../../src/infrastructure/verbs/electron/pf_lease.py"))
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
@@ -439,7 +439,7 @@ assert child.method_calls == [call.wait(timeout=1), call.poll(),
 
 fn bridge(directory: &std::path::Path) -> std::path::PathBuf {
     let script = directory.join("wf-conductor-native");
-    std::fs::write(&script, include_str!("../../src/conductor/native.py")).unwrap();
+    std::fs::write(&script, include_str!("../../src/infrastructure/conductor/native.py")).unwrap();
     script
 }
 
@@ -448,7 +448,7 @@ fn electron_teardown_reaps_a_listener_after_the_group_leader_exits() {
     // Given a worker whose helper ignores SIGTERM and outlives its parent.
     let fixture = tempfile::tempdir().unwrap();
     let launcher = fixture.path().join("launcher.py");
-    std::fs::write(&launcher, include_str!("../../src/electron/launcher.py")).unwrap();
+    std::fs::write(&launcher, include_str!("../../src/infrastructure/verbs/electron/launcher.py")).unwrap();
     let result = Command::new("python3")
         .args(["-c", r#"
 import os
@@ -522,7 +522,7 @@ fn electron_checkpoint_contract_round_trips_state_and_checks_routes() {
 
 #[test]
 fn given_transparent_setup_when_the_rule_is_installed_then_the_trace_names_the_exact_grant() {
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/electron/pf_lease.py");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/infrastructure/verbs/electron/pf_lease.py");
     let script = r#"
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO

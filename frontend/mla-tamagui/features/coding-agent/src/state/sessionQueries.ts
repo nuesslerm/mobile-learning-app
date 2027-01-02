@@ -2,22 +2,21 @@ import { Logger } from '@lib/logging';
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
-import type { WorkspaceTabsPort } from '../domain/workspaceTabs/tabs';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 function checkoutQuery(
-  api: T3MobilePort,
+  run: CodingAgent['run'],
   pair: Pairing | null | undefined,
   threadId: string | undefined,
   checkoutId: string | undefined,
   enabled: boolean,
 ) {
   return queryOptions({
-    queryKey: ['coding-agent', 'thread-checkout', queryIdentity(api), pair ? queryIdentity(pair) : null, threadId, checkoutId],
+    queryKey: ['coding-agent', 'thread-checkout', pair ? queryIdentity(pair) : null, threadId, checkoutId],
     queryFn: pair && threadId && enabled ? async ({ signal }) => {
       try {
-        return await api.threadCheckout(pair, threadId, checkoutId, signal);
+        return await run({ kind: 'LoadThreadCheckout', pair, threadId, checkoutId, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.chat_header_checkout_failed');
         throw error;
@@ -27,21 +26,21 @@ function checkoutQuery(
 }
 
 export function useThreadCheckout(
-  api: T3MobilePort,
   pair: Pairing | null | undefined,
   threadId: string | undefined,
   checkoutId: string | undefined,
   enabled: boolean,
 ) {
-  return useQuery(checkoutQuery(api, pair, threadId, checkoutId, enabled));
+  const { run } = useCodingAgent();
+  return useQuery(checkoutQuery(run, pair, threadId, checkoutId, enabled));
 }
 
-function sessionContextQuery(api: T3MobilePort, pair: Pairing | null | undefined, id: string, enabled: boolean) {
+function sessionContextQuery(run: CodingAgent['run'], pair: Pairing | null | undefined, id: string, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 'session-context', queryIdentity(api), pair ? queryIdentity(pair) : null, id],
+    queryKey: ['coding-agent', 'session-context', pair ? queryIdentity(pair) : null, id],
     queryFn: pair && enabled ? async ({ signal }) => {
       try {
-        return await api.sessionContext(pair, id, signal);
+        return await run({ kind: 'LoadSessionContext', pair, threadId: id, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.session_context_failed');
         throw error;
@@ -50,21 +49,22 @@ function sessionContextQuery(api: T3MobilePort, pair: Pairing | null | undefined
   });
 }
 
-export function useSessionContext(api: T3MobilePort, pair: Pairing | null | undefined, id: string, enabled: boolean) {
-  return useQuery(sessionContextQuery(api, pair, id, enabled));
+export function useSessionContext(pair: Pairing | null | undefined, id: string, enabled: boolean) {
+  const { run } = useCodingAgent();
+  return useQuery(sessionContextQuery(run, pair, id, enabled));
 }
 
 function resourceTabsQuery(
-  api: WorkspaceTabsPort | undefined,
+  { run, hasWorkspaceTabs }: CodingAgent,
   pair: Pairing | null | undefined,
   checkoutId: string | undefined,
   enabled: boolean,
 ) {
   return queryOptions({
-    queryKey: ['coding-agent', 'chat-resource-tabs', api ? queryIdentity(api) : null, pair ? queryIdentity(pair) : null, checkoutId],
-    queryFn: api && pair && checkoutId && enabled ? async ({ signal }) => {
+    queryKey: ['coding-agent', 'chat-resource-tabs', pair ? queryIdentity(pair) : null, checkoutId],
+    queryFn: hasWorkspaceTabs && pair && checkoutId && enabled ? async ({ signal }) => {
       try {
-        const layout = await api.layout(pair, checkoutId);
+        const layout = await run({ kind: 'LoadTabs', pair, checkoutId });
         return layout.tabs;
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.chat_resource_tabs_failed');
@@ -75,20 +75,19 @@ function resourceTabsQuery(
 }
 
 export function useChatResourceTabs(
-  api: WorkspaceTabsPort | undefined,
   pair: Pairing | null | undefined,
   checkoutId: string | undefined,
   enabled: boolean,
 ) {
-  return useQuery(resourceTabsQuery(api, pair, checkoutId, enabled));
+  return useQuery(resourceTabsQuery(useCodingAgent(), pair, checkoutId, enabled));
 }
 
-function desktopAgentsQuery(api: T3MobilePort, pair: Pairing, enabled: boolean) {
+function desktopAgentsQuery(run: CodingAgent['run'], pair: Pairing, enabled: boolean) {
   return queryOptions({
-    queryKey: ['coding-agent', 'desktop-agents', queryIdentity(api), queryIdentity(pair)],
+    queryKey: ['coding-agent', 'desktop-agents', queryIdentity(pair)],
     queryFn: enabled ? async ({ signal }) => {
       try {
-        return await api.agents(pair, signal);
+        return await run({ kind: 'ListAgents', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.t3.agents_list_failed');
         throw error;
@@ -97,6 +96,7 @@ function desktopAgentsQuery(api: T3MobilePort, pair: Pairing, enabled: boolean) 
   });
 }
 
-export function useDesktopAgents(api: T3MobilePort, pair: Pairing, enabled: boolean) {
-  return useQuery(desktopAgentsQuery(api, pair, enabled));
+export function useDesktopAgents(pair: Pairing, enabled: boolean) {
+  const { run } = useCodingAgent();
+  return useQuery(desktopAgentsQuery(run, pair, enabled));
 }

@@ -1,0 +1,48 @@
+// API gateway · implement admit in TypeScript
+// Limit per tenant with a refillable token bucket.
+// New tenants start full. Cost is a positive integer.
+// One token refills every period milliseconds up to capacity.
+// Charge the full cost or nothing. No external dependencies.
+
+type Decision = {
+  ok: boolean;
+  retryMs: number | null;
+};
+
+class Gate {
+  constructor(
+    private capacity: number,
+    private period: number,
+  ) {}
+
+  admit(tenant: string, cost: number, at: number): Decision {
+    throw new Error("missing");
+  }
+}
+
+// Our gateway receives timestamps from the same clock.
+// Capacity and period are always positive integers.
+// Assume enough precision for integer millisecond arithmetic.
+
+type Hit = [tenant: string, cost: number, ms: number];
+const stream: Hit[] = [
+  ["teamA", 2, 0],
+  ["teamB", 3, 5],
+  ["teamA", 2, 70],
+  ["teamA", 2, 110],
+  ["teamA", 1, 200],
+  ["teamA", 2, 201],
+];
+
+// Product decisions from a later review
+// ok => retryMs is zero. On denial give the smallest wait
+// until enough tokens exist, null if cost exceeds capacity.
+// Keep partial refill progress between calls, even denials.
+// Stop banking time at capacity, including fractional time.
+// Spending from a full bucket starts a new refill clock.
+// Reject a tenant's backwards timestamp with RangeError.
+// Invalid time must not mutate any state.
+
+// For capacity 3, period 100, the first teamA denial
+// reports 30 ms, not 100. At 200 its cost of 1 fits.
+// Other tenants must not interfere with the refill clock.

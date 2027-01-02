@@ -1,12 +1,12 @@
 //! The provider-account actions on real processes: an agent CLI's self-update, one request to a scripted `codex app-server`, and the Claude
 //! account's usage against a local server. The scripted app-server and CLIs are authored doubles, not recordings of the real binaries.
+use super::executable;
 use exec_proto::{Code, ExecError};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 fn call(ex: &LocalExecutor, tool: &str, args: Value) -> Result<Value, ExecError> {
@@ -21,8 +21,7 @@ fn dir() -> (tempfile::TempDir, PathBuf) {
 
 fn program(bin: &Path, name: &str, body: &str) {
     let path = bin.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\n{body}\n"), 0o755);
 }
 
 /// A Codex whose app-server answers the handshake, the two account reads and the credit spend, and logs each request it got.

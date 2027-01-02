@@ -28,7 +28,7 @@ struct Ran {
 }
 
 fn run(program: &str, args: &[&str]) -> Ran {
-    match Command::new(program).args(args).stdin(Stdio::null()).output() {
+    match waits::output(Command::new(program).args(args).stdin(Stdio::null()), waits::TOOL_DEADLINE) {
         Ok(o) => Ran { code: o.status.code().unwrap_or(1), stdout: String::from_utf8_lossy(&o.stdout).into_owned(), stderr: String::from_utf8_lossy(&o.stderr).into_owned() },
         Err(e) => Ran { code: 1, stdout: String::new(), stderr: e.to_string() },
     }
@@ -77,7 +77,7 @@ fn start_daemon() {
             cmd.stdout(Stdio::null()).stderr(Stdio::null());
         }
     }
-    let _ = cmd.spawn();
+    let _ = waits::spawn(&mut cmd);
 }
 
 fn wait_for(ready: impl Fn() -> bool) -> bool {
@@ -86,7 +86,7 @@ fn wait_for(ready: impl Fn() -> bool) -> bool {
 
 fn backend(explicit: Option<&str>) -> String {
     let nonempty = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    nonempty(explicit.map(str::to_string)).or_else(|| nonempty(std::env::var("SECRETS_BACKEND").ok())).unwrap_or_else(|| "bitwarden".into())
+    nonempty(explicit.map(str::to_string)).or_else(|| nonempty(std::env::var("SECRETS_BACKEND").ok())).unwrap_or_else(|| secrets::VAULT.into())
 }
 
 fn ensure_joined(hostname: &str, backend_flag: Option<&str>) -> Result<(bool, bool), Fail> {
@@ -116,7 +116,7 @@ fn ensure_joined(hostname: &str, backend_flag: Option<&str>) -> Result<(bool, bo
     }
     let key = secrets::secret_from("TS_VM_AUTH_KEY", &backend(backend_flag)).ok().flatten().filter(|k| !k.is_empty());
     let Some(key) = key else {
-        return Err(Fail("TS_VM_AUTH_KEY did not resolve from the vault, so there is no way to join. Check the Bitwarden access token (BWS_* in the environment or the Keychain).".into()));
+        return Err(Fail(format!("TS_VM_AUTH_KEY did not resolve from the vault, so there is no way to join. Check {} in the environment or the Keychain.", secrets::ACCESS)));
     };
     let r = run("tailscale", &["up", &format!("--authkey={key}"), &format!("--hostname={hostname}"), "--accept-dns=false", "--timeout=120s"]);
     if r.code != 0 {

@@ -6,7 +6,9 @@
   ],
   "libraries": [
     { "name": "service-kit", "kind": "rust", "path": "backend/service-kit", "registry": "mla" },
+    { "name": "telemetry-model", "kind": "rust", "path": "libraries/logging/model-rust", "registry": "mla" },
     { "name": "telemetry", "kind": "rust", "path": "libraries/logging/rust", "registry": "mla" },
+    { "name": "use-case", "kind": "rust", "path": "libraries/use-case/rust", "registry": "mla" },
     { "name": "waits", "kind": "rust", "path": "libraries/waits/rust", "registry": "mla" },
     { "name": "model-call", "kind": "rust", "path": "libraries/model-call/rust", "registry": "mla" },
     { "name": "mimic-core", "kind": "rust", "path": "clis/mimic/core", "registry": "mla" },
@@ -16,6 +18,7 @@
     { "name": "mimic-script-orca", "kind": "rust", "path": "clis/mimic/script/orca", "registry": "mla" },
     { "name": "rca-core", "kind": "rust", "path": "libraries/rca-core", "registry": "mla" },
     { "name": "rca-ladder", "kind": "rust", "path": "libraries/rca-core/plugins/ladder", "registry": "mla" },
+    { "name": "model-sources", "kind": "rust", "path": "libraries/model-sources/rust", "registry": "mla" },
     { "name": "perf-store", "kind": "rust", "path": "dbs/perf-store", "registry": "mla" },
     { "name": "ci-store", "kind": "rust", "path": "dbs/ci-store", "registry": "mla" },
     { "name": "fuzzer-store", "kind": "rust", "path": "dbs/fuzzer-store", "registry": "mla" },

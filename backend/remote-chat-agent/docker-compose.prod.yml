@@ -214,7 +214,7 @@ services:
       BWS_ADMIN_ACCESS_TOKEN: ${BWS_ADMIN_ACCESS_TOKEN:-}
       BWS_SERVER_URL: ${BWS_SERVER_URL:-}
     volumes:
-      # The VM's one wf build (the clis job of pipeline.yml, installed through vm-ops-api's POST /clis/install); the image links /usr/local/bin/wf to current/wf here.
+      # The VM's one wf build (the former CI `clis` job, installed through vm-ops-api's POST /clis/install); the image links /usr/local/bin/wf to current/wf here.
       - clis:/opt/clis:ro
       - workspace:/workspace
     healthcheck:
@@ -230,7 +230,7 @@ services:
     logging: *logging
 
 volumes:
-  # Written by the runner in the agent-shell project (the clis job of pipeline.yml, installed through vm-ops-api's POST /clis/install); external here so this project never removes it.
+  # Written by the runner in the agent-shell project (the former CI `clis` job, installed through vm-ops-api's POST /clis/install); external here so this project never removes it.
   clis:
     external: true
     name: clis

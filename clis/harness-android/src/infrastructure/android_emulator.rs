@@ -1,4 +1,4 @@
-//! The device provider: the SDK emulator as a local process on a GitHub-hosted runner or a Mac, booted by `start-device` and killed by
+//! The device provider: the SDK emulator as a local process on a hosted CI machine or a Mac, booted by `start-device` and killed by
 //! `stop-device`. The host reaches the guest at `emulator-5554` and the guest reaches the host at 10.0.2.2, so the stub host is that address.
 //! Linux needs KVM and runs the x86_64 image; a Mac runs the image of its own CPU (arm64 on Apple silicon) on Hypervisor.framework.
 use serde_json::{json, Value};
@@ -15,7 +15,7 @@ pub(super) const EXPO_GO_URL: &str = "https://github.com/expo/expo-go-releases/r
 /// names to the host's stub, which adds no search domain). Every backend port is DNATed to the stub server anyway, so the address is
 /// irrelevant: `WF_ANDROID_HOSTS` names point at the host (10.0.2.2) in the device's hosts file.
 const HOSTS_STEP: &str = "if [ -n \"${WF_ANDROID_HOSTS:-}\" ]; then\n\
-  hosts=\"${RUNNER_TEMP:-/tmp}/android-hosts\"\n\
+  hosts=\"${WF_TEMP_DIR:-/tmp}/android-hosts\"\n\
   { adb -s emulator-5554 shell cat /system/etc/hosts | tr -d '\\r'; echo \"10.0.2.2 $WF_ANDROID_HOSTS\"; } > \"$hosts\"\n\
   adb -s emulator-5554 push \"$hosts\" /data/local/tmp/hosts >/dev/null\n\
   adb -s emulator-5554 shell 'chcon u:object_r:system_file:s0 /data/local/tmp/hosts; mount -o bind /data/local/tmp/hosts /system/etc/hosts || { setenforce 0; mount -o bind /data/local/tmp/hosts /system/etc/hosts; }' || echo 'hosts: the backend names could not be mapped'\n\
@@ -25,8 +25,10 @@ fi\n";
 pub fn up_script(w: u32, h: u32, dpi: u32, expo_go: bool) -> String {
     let apps = if expo_go {
         format!(
-            "apk=\"${{RUNNER_TEMP:-/tmp}}/expo-go.apk\"\n\
-[ -s \"$apk\" ] || curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o \"$apk\" '{EXPO_GO_URL}'\n\
+            "echo 'Preparing Expo Go APK'\n\
+apk=\"${{WF_TEMP_DIR:-/tmp}}/expo-go.apk\"\n\
+[ -s \"$apk\" ] || curl -fsSL --connect-timeout 15 --max-time 120 --retry 3 --retry-max-time 180 --retry-all-errors --retry-delay 5 -o \"$apk\" '{EXPO_GO_URL}'\n\
+echo 'Installing Expo Go on the booted emulator'\n\
 adb -s {SERIAL} install -r \"$apk\" >/dev/null && echo 'Expo Go installed'\n"
         )
     } else {
@@ -48,10 +50,10 @@ export ANDROID_AVD_HOME=\"$HOME/.android/avd\"; mkdir -p \"$ANDROID_AVD_HOME\"\n
 echo no | avdmanager create avd -n wf -k \"{IMAGE}\" -d pixel_2 --force >/dev/null\n\
 ini=\"$ANDROID_AVD_HOME/wf.avd/config.ini\"\n\
 for kv in hw.lcd.width={w} hw.lcd.height={h} hw.lcd.density={dpi} hw.ramSize=3072 disk.dataPartition.size=2G; do key=\"${{kv%%=*}}\"; sed -i.bak \"/^$key=/d\" \"$ini\"; rm -f \"$ini.bak\"; echo \"$kv\" >> \"$ini\"; done\n\
-log=\"${{RUNNER_TEMP:-/tmp}}/emulator.log\"\n\
+log=\"${{WF_TEMP_DIR:-/tmp}}/emulator.log\"\n\
 launch=nohup; command -v setsid >/dev/null && launch='setsid nohup'\n\
 $launch emulator -avd wf -no-snapshot -no-boot-anim $accel -cores 2 -memory 3072 > \"$log\" 2>&1 &\n\
-echo $! > \"${{RUNNER_TEMP:-/tmp}}/emulator.pid\"\n\
+echo $! > \"${{WF_TEMP_DIR:-/tmp}}/emulator.pid\"\n\
 t0=$(date +%s)\n\
 adb wait-for-device\n\
 until [ \"$(adb -s {SERIAL} shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')\" = 1 ]; do\n\
@@ -72,7 +74,7 @@ echo \"{SERIAL} up {w}x{h}@{dpi} after $(( $(date +%s) - t0 )) s\"\n\
 pub fn down_script() -> String {
     format!(
         "adb -s {SERIAL} emu kill >/dev/null 2>&1 || true\n\
-pid=$(cat \"${{RUNNER_TEMP:-/tmp}}/emulator.pid\" 2>/dev/null || true)\n\
+pid=$(cat \"${{WF_TEMP_DIR:-/tmp}}/emulator.pid\" 2>/dev/null || true)\n\
 [ -n \"$pid\" ] && kill \"$pid\" >/dev/null 2>&1 || true\n\
 echo '{SERIAL} down'\n"
     )
@@ -82,12 +84,14 @@ echo '{SERIAL} down'\n"
 pub fn run_local(verb: &str, script: &str) -> Result<(), String> {
     let path = std::env::temp_dir().join(format!("wf-android-emulator-{verb}-{}.sh", std::process::id()));
     std::fs::write(&path, script).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    let status = waits::status(Command::new("bash").arg(&path).stdout(Stdio::inherit()), std::time::Duration::from_secs(120));
+    // Boot alone permits 15 minutes; the start deadline also covers SDK download and Expo Go installation.
+    let deadline = if verb == "start-device" { 1200 } else { 120 };
+    let status = waits::status(Command::new("bash").arg(&path).stdout(Stdio::inherit()), std::time::Duration::from_secs(deadline));
     let _ = std::fs::remove_file(&path);
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("the {verb} script exited {} (its output is above, on stderr)", s.code().unwrap_or(1))),
-        Err(e) => Err(format!("the {verb} script did not run: {e}")),
+        Err(e) => Err(format!("the {verb} script did not finish: {e}")),
     }
 }
 

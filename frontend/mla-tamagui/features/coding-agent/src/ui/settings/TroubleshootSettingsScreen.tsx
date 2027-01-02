@@ -10,7 +10,6 @@ import { appConfig } from '@lib/app-config';
 import { Logger } from '@lib/logging';
 
 import { toWsUrl, wsUrlHost } from '../../domain';
-import { useCodingAgentPorts } from '../../state/ports';
 import { useTokenStored } from '../../state/useTokenStored';
 import { useGatewayStore } from '../../state/gatewayStore';
 import { OrcaSettingsScreen } from './OrcaSettingsScreen';
@@ -30,10 +29,9 @@ function serverHost(): string {
 }
 
 export function TroubleshootSettingsScreen() {
-  const { tokenStore } = useCodingAgentPorts();
   const status = useGatewayStore((state) => state.status);
   const transport = useGatewayStore((state) => state.transport);
-  const tokenStored = useTokenStored(tokenStore);
+  const tokenStored = useTokenStored();
 
   return (
     <OrcaSettingsScreen title="Troubleshooting">

@@ -1,0 +1,12 @@
+id: application-exports-only-use-cases
+valid:
+  - "pub struct CountSamples;\nimpl Message for CountSamples { type Output = u64; type Error = PortError; }"
+  - "impl CountSamplesHandler { pub fn new(store: Arc<dyn MetricsStore>) -> Self { Self { store } } }"
+  - "impl Handler<CountSamples> for CountSamplesHandler { async fn handle(&self, _: CountSamples) -> Result<u64, PortError> { self.store.row_count().await } }"
+  - "pub(crate) async fn record(samples: Vec<Sample>) {}"
+  - "impl Recorder { pub(super) fn store(&self) {} }"
+  - "fn helper() {}"
+invalid:
+  - "impl Reporting { pub async fn rows(&self) -> u64 { 0 } }"
+  - "pub async fn run(store: &dyn MetricsStore) {}"
+  - "impl Sampler { pub fn now(&self) -> i64 { 0 } }"

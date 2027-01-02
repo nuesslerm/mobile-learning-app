@@ -73,7 +73,7 @@ impl Egress {
         Egress {
             policy,
             resolve: Arc::new(|host, port| (host, port).to_socket_addrs().map(|all| all.collect())),
-            connect: Arc::new(|addr| TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)),
+            connect: Arc::new(|addr| waits::connect(addr, CONNECT_TIMEOUT)),
         }
     }
 
@@ -144,7 +144,7 @@ impl Proxy {
 impl Drop for Proxy {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(("127.0.0.1", self.port));
+        let _ = waits::connect(("127.0.0.1", self.port), waits::CONNECT_DEADLINE);
     }
 }
 

@@ -16,9 +16,12 @@ serde_json.workspace = true
 tokio.workspace = true
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-state = { version = "0.1", registry = "mla" }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 
 [dev-dependencies]
+rca-group-state = { path = ".", features = ["testing"] }
+use-case = { workspace = true, features = ["testing"] }
 agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 
 [features]
@@ -27,3 +30,4 @@ testing = []
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

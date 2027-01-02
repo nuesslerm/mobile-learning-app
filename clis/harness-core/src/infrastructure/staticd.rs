@@ -71,7 +71,7 @@ impl Listener {
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::Release);
         // the accept loop is blocked in accept: one connection to ourselves wakes it to see the flag
-        let _ = TcpStream::connect((self.host.as_str(), self.port));
+        let _ = waits::connect((self.host.as_str(), self.port), waits::CONNECT_DEADLINE);
     }
 }
 

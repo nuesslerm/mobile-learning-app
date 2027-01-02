@@ -54,6 +54,18 @@ fn given_the_fixture_when_it_is_synced_checked_edited_and_tampered_with_then_eve
     assert!(!c.path(".claude/commands/old.md").exists());
     assert!(!c.path(".gemini").exists());
 
+    // When the rules of a folder lose their source
+    assert!(c.git(&["init", "-q"]) && c.git(&["add", "-A"]));
+    let kept = c.read(".agents/instructions/area/sub.md");
+    fs::remove_file(c.path(".agents/instructions/area/sub.md")).unwrap();
+    let orphan = c.run(&["--check"]);
+    c.run(&["sync"]);
+    // Then the check names the two files made from it and sync removes them
+    assert!(orphan.code == 1 && orphan.stderr.contains("drift: area/sub/AGENTS.md") && orphan.stderr.contains("drift: area/sub/CLAUDE.md"), "{}", orphan.stderr);
+    assert!(!c.path("area/sub/AGENTS.md").exists() && !c.path("area/sub/CLAUDE.md").exists());
+    c.write(".agents/instructions/area/sub.md", &kept);
+    c.run(&["sync"]);
+
     // When a generated file is replaced by a symlink to its source
     let target = c.path(".claude/commands/hello.md");
     fs::remove_file(&target).unwrap();
@@ -124,7 +136,7 @@ fn given_the_mcp_guard_when_tools_of_each_tier_are_called_then_the_decision_matc
     // Then declared and first-party servers and non-MCP tools pass through, a remote session's UUID server and a
     // read-shaped tool are allowed, and a write-shaped tool is denied byte-identically to the TypeScript guard
     assert_eq!(c.guard("mcp__demo__anything_at_all"), (0, String::new()));
-    for first_party in ["github__create_pull_request", "Claude_Code_Remote__create_session", "ccd_session__spawn_task", "Claude_Docs__batch"] {
+    for first_party in ["github__create_pull_request", "Claude_Code_Remote__create_session", "ccd_session__spawn_task", "Claude_Docs__batch", "claude_ai_Figma__create_new_file"] {
         assert_eq!(c.guard(&format!("mcp__{first_party}")), (0, String::new()), "{first_party}");
     }
     assert_eq!(c.guard("Bash"), (0, String::new()));

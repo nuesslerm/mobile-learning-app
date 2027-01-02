@@ -1,0 +1,425 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "We use optional cookies to improve your experience on our websites, such as through social media connections, and to display personalized advertising based on your online activity. If you reject optional cookies, only cookies necessary to provide you the services will be used. You may change your selection by clicking “Manage Cookies” at the bottom of the page. "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy Statement"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Third-Party Cookies"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Skip to main content"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Docs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Handbook"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Tools"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TS Playground - An online editor for exploring TypeScript and JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript 7 and multi-file projects are now available."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Try the new Playground!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TS Config"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Examples"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Help"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "v6.0.3 "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Export"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "⇥"
+    },
+    {
+      "role": "AXTextArea",
+      "text": "// Quotes service / resilience task\n// Implement Breaker.call in TypeScript. No dependencies.\n// Calls are synchronous. There must be no internal retries.\n//\n// After three consecutive provider timeouts block calls for\n// 30 seconds. Throw Unavailable without touching the service.\n// A successful call clears the timeout streak.\n// Let the next eligible call probe the service.\n// Explain the transitions and include deterministic tests.\n\n"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ".JS"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ".D.TS"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Errors"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Logs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Plugins"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"use strict\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Quotes service / resilience task"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Implement Breaker.call in TypeScript. No depend"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Calls are synchronous. There must be no interna"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "//"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// After three consecutive provider timeouts block"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// 30 seconds. Throw Unavailable without touching "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// A successful call clears the timeout streak."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Let the next eligible call probe the service."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Explain the transitions and include determinist"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "class"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ProviderTimeout"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "extends"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "class"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Unavailable"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "extends"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "class"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Breaker"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "constructor"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "now"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "this"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "now "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " now"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    call"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "quote"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"not implemented\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " quoteUsing"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "breaker"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " calls "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " price "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "value"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "=>"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " breaker"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "call"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "(()"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "        calls"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "push"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "value"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    }
+  ],
+  "scope": "visible"
+}

@@ -4,7 +4,7 @@ import type { DiffFile } from '../../../ports/Surfaces';
 import { useSkin } from '../../SkinContext';
 import { ShowcaseCompare } from '../showcaseEnv';
 
-const CODING_AGENT_DIFF: DiffFile[] = [
+export const CODING_AGENT_DIFF: DiffFile[] = [
   {
     path: 'src/index.ts',
     additions: 2,

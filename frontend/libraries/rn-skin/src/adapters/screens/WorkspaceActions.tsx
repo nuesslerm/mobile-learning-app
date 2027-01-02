@@ -40,6 +40,7 @@ export function WorkspaceActions(props: WorkspaceActionsProps) {
   const PinIcon = props.pinned ? PinOff : Pin;
   return (
     <BottomSheet
+      testID={props.testID}
       onClose={props.onClose}
       avoidKeyboard
       panelRef={guard}

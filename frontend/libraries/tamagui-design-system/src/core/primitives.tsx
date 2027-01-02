@@ -37,10 +37,10 @@ export { ToggleGroup, type ToggleGroupItemProps, type ToggleGroupProps } from '@
 export { styled };
 
 // Tamagui 2's button: a label at the body font's own weight (Tamagui 3 draws it semibold) and an icon set off by the step's
-// radius (Tamagui 3 uses the step's space, twice as much at step 4).
+// radius (Tamagui 3 uses the step's space, twice as much at step 4). Its label names no font: on the web one outside a text drew in the browser's serif.
 const ICON_GAP: Record<string, number> = { 2: 5, 3: 7, 4: 9, 5: 10, 6: 16 };
 export function Button(props: ComponentProps<typeof TamaguiButton>) {
-  return <TamaguiButton fontWeight="300" gap={ICON_GAP[String(props.size ?? 4)] ?? ICON_GAP[4]} {...props} />;
+  return <TamaguiButton fontFamily="body" fontWeight="300" gap={ICON_GAP[String(props.size ?? 4)] ?? ICON_GAP[4]} {...props} />;
 }
 
 // Tamagui 3's fields take their size from a table of their own; these are Tamagui 2's numbers at its default step.

@@ -40,6 +40,24 @@ const NOT_ON_THE_WIRE: Record<string, string> = {
   transport: 'the e2ee handshake is the connection every case opens, answered once per case'
 }
 
+type Registration = ReturnType<typeof registrations>[number]
+type CatalogEntry = ReturnType<typeof catalogRows>[number]
+type Schema = Awaited<ReturnType<typeof schemasByMethod>> extends Map<string, infer S> ? S : never
+type Mentions = { mobile: boolean; cli: boolean }
+
+function methodEndpoint(reg: Registration, row: CatalogEntry | undefined, schema: Schema | undefined, mentioned: Mentions): Endpoint {
+  const users: User[] = [...(row?.phone || mentioned.mobile ? ['mobile' as User] : []), ...(mentioned.cli ? ['cli' as User] : [])]
+  const sources: Source[] = ['registry', ...(schema ? ['schema' as Source] : []), ...(mentioned.mobile ? ['mobile-calls' as Source] : []), ...(mentioned.cli ? ['cli-source' as Source] : []), ...(row ? ['catalog' as Source] : [])]
+  return { id: `rpc:${reg.method}`, kind: 'rpc', name: reg.method, transport: reg.streaming ? 'stream' : 'rpc', streaming: reg.streaming, users: users.length ? users : ['internal'], sources, ...(row?.allowlist ? { access: row.allowlist } : {}), input: 'empty', classes: {} }
+}
+
+function methodInputs(schema: Schema | undefined): Input[] {
+  if (!schema) return opaque()
+  const accepts = (payload: unknown) => (schema as unknown as { safeParse(v: unknown): { success: boolean } }).safeParse(payload).success
+  // a derived valid payload the schema itself refuses is not valid: it is kept as the empty probe, never claimed
+  return inputs(fromZod(schema as never)).map((i) => (i.class === 'valid' && !accepts(i.payload) ? { ...i, class: 'empty' as const } : i))
+}
+
 export async function orcaCrawl(): Promise<Report> {
   const pin = assertAtPin()
   const root = orcaRoot()
@@ -56,29 +74,19 @@ export async function orcaCrawl(): Promise<Report> {
   const endpoints: Endpoint[] = []
   const cases: CrawlCase[] = []
   for (const reg of [...found].sort((a, b) => a.method.localeCompare(b.method))) {
-    const row = byName.get(reg.method)
-    const users: User[] = []
-    const literal = quoted(mobileBody, reg.method)
-    if (row?.phone || literal) users.push('mobile')
-    if (quoted(cliBody, reg.method)) users.push('cli')
-    if (!users.length) users.push('internal')
-    const id = `rpc:${reg.method}`
-    const used: Source[] = ['registry', ...(schemas.has(reg.method) ? ['schema' as Source] : []), ...(literal ? ['mobile-calls' as Source] : []), ...(users.includes('cli') ? ['cli-source' as Source] : []), ...(row ? ['catalog' as Source] : [])]
-    const endpoint: Endpoint = { id, kind: 'rpc', name: reg.method, transport: reg.streaming ? 'stream' : 'rpc', streaming: reg.streaming, users, sources: used, ...(row?.allowlist ? { access: row.allowlist } : {}), input: 'empty', classes: {} }
+    const schema = schemas.get(reg.method)
+    const endpoint = methodEndpoint(reg, byName.get(reg.method), schema, { mobile: quoted(mobileBody, reg.method), cli: quoted(cliBody, reg.method) })
     if (reg.streaming) {
       endpoint.skipped = 'streaming method: the script op carries request and response only'
       endpoints.push(endpoint)
       continue
     }
-    const schema = schemas.get(reg.method)
-    const list: Input[] = schema ? inputs(fromZod(schema as never)) : opaque()
-    // a derived valid payload the schema itself refuses is not valid: it is kept as the empty probe, never claimed
-    const checked = list.map((i) => (schema && i.class === 'valid' && !(schema as unknown as { safeParse(v: unknown): { success: boolean } }).safeParse(i.payload).success ? { ...i, class: 'empty' as const } : i))
+    const checked = methodInputs(schema)
     endpoint.input = schema && checked.some((i) => i.class === 'valid') ? 'schema' : 'empty'
     for (const i of checked) {
       endpoint.classes[i.class] = (endpoint.classes[i.class] ?? 0) + 1
       const params = i.payload as Json | undefined
-      cases.push({ id: `orca-${slug(reg.method)}-${i.class}-${slug(i.name)}`, row: id, op: 'script', input: { requests: [{ method: reg.method, ...(params === undefined ? {} : { params }), timeout_ms: REQUEST_TIMEOUT_MS }] } as unknown as Json, tags: [`input:${endpoint.input}`, `class:${i.class}`, ...stateTags(i.class, reg.method)] })
+      cases.push({ id: `orca-${slug(reg.method)}-${i.class}-${slug(i.name)}`, row: endpoint.id, op: 'script', input: { requests: [{ method: reg.method, ...(params === undefined ? {} : { params }), timeout_ms: REQUEST_TIMEOUT_MS }] } as unknown as Json, tags: [`input:${endpoint.input}`, `class:${i.class}`, ...stateTags(i.class, reg.method)] })
     }
     endpoints.push(endpoint)
   }

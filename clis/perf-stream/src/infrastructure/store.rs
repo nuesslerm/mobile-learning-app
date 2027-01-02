@@ -71,7 +71,6 @@ mod tests {
         let log = std::env::temp_dir().join(format!("perf-stream-log-{}.jsonl", std::process::id()));
         let store = std::sync::Arc::new(LogStore::new(Some(&log)).unwrap());
         let reader = { let store = store.clone(); std::thread::spawn(move || store.wait_from(0, Duration::from_secs(5))) };
-        std::thread::sleep(Duration::from_millis(100));
         store.append(vec![at(7)]).unwrap();
         assert_eq!(reader.join().unwrap(), vec![at(7)]);
         assert!(std::fs::read_to_string(&log).unwrap().contains("\"t\":7"));

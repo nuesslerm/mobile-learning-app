@@ -20,6 +20,7 @@ tokio-stream = "0.1"
 tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic", "cors", "limit", "trace"] }
 tracing = "0.1"
+use-case = { version = "0.1.1", registry = "mla" }
 
 # Line tables for this workspace only, none for dependencies: they are most of what a build writes and links, and the VM's disk, not its CPU,
 # is the bottleneck of a test run (a backtrace needs this workspace's lines only).

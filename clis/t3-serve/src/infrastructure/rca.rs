@@ -949,6 +949,7 @@ fn request(op: &Op) -> Result<(Method, Value), AgentError> {
             (lifecycle::THREAD_SETTLE, lifecycle::SettleParams { thread: same(thread), state, until_ms: *until_ms, at_ms: *at_ms }.to_value())
         }
         Op::ThreadSearch { query, limit } => (lifecycle::THREAD_SEARCH, lifecycle::SearchParams { query: same(query), limit: Some(*limit) }.to_value()),
+        Op::SelectProblem { answer } => (Method::new(GroupName::new("agent.problems"), "problem.select"), json!({"id":answer})),
         Op::ThreadList => (agent_api_agent::THREAD_LIST, agent_api_agent::ListParams::default().to_value()),
         Op::ThreadFamily { thread } => (lifecycle::THREAD_FAMILY, lifecycle::FamilyParams { thread: same(thread) }.to_value()),
         Op::ThreadForceStop { thread, turn } => (lifecycle::THREAD_FORCE_STOP, lifecycle::ForceStopParams { thread: same(thread), turn: turn.clone() }.to_value()),
@@ -1183,9 +1184,12 @@ impl AgentApi for RcaAgent {
             answer => answer.map_err(failed)?,
         };
         *self.idle_history.lock().unwrap_or_else(|e| e.into_inner()) = Some(client);
+        let mut response = response;
+        let reader_turns = response.as_object_mut().and_then(|row| row.remove("readerTurns"))
+            .map(serde_json::from_value).transpose().map_err(unreadable("readerTurns"))?;
         let page: HistoryResult = serde_json::from_value(response).map_err(unreadable("thread.history"))?;
         let events = page.events().map_err(|e| AgentError::Failed(format!("rca answered thread.history with {}", e.0)))?;
-        Ok(History { events: events.iter().map(agent_event).collect::<Result<_, _>>()?, last_seq: page.last_seq, more: page.more })
+        Ok(History { reader_turns, events: events.iter().map(agent_event).collect::<Result<_, _>>()?, last_seq: page.last_seq, more: page.more })
     }
 
     fn list_dir(&self, root: &str, path: &str) -> Result<Vec<DirEntry>, AgentError> {

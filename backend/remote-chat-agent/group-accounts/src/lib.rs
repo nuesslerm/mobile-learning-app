@@ -5,12 +5,14 @@
 
 mod application;
 mod domain;
+mod infrastructure;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use application::accounts::{AccountsGroup, SERVED};
-pub use application::host::{HostAccounts, HostDirs, HostLogin};
-pub use application::git_ai::{commit_message_prompt, pull_request_prompt, read_pull_request_fields, tidy_message, GitAiGroup, GIT_AI_SERVED, PULL_REQUEST_SYSTEM};
-pub use application::ports::{AccountError, Completed, Completion, LoginRun, ModelApi, ModelError, ProviderAccounts, ProviderDirs, ProviderLogin};
-pub use application::sessions::Sessions;
+pub use application::ports::{AccountError, LoginRun, ModelApi, ModelError, ProviderAccounts, ProviderDirs, ProviderLogin};
+pub use application::sign_in::sessions::Sessions;
+pub use domain::prompts::{commit_message_prompt, pull_request_prompt, read_pull_request_fields, tidy_message, Completed, Completion, PULL_REQUEST_SYSTEM};
+pub use infrastructure::accounts::{AccountsGroup, SERVED};
+pub use infrastructure::git_ai::{GitAiGroup, GIT_AI_SERVED};
+pub use infrastructure::host::{HostAccounts, HostDirs, HostLogin};

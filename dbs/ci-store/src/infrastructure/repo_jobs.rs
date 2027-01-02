@@ -3,7 +3,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, DbErr, EntityTrait,
 use super::entities::{ci_command, ci_job, ci_run, ci_step};
 use super::repo::SqliteCiStore;
 use crate::application::ports::StoreError;
-use crate::application::ports_jobs::{CiJobReader, CiJobWriter};
+use crate::application::ports::jobs::{CiJobReader, CiJobWriter};
 use crate::domain::jobs::{CiJobResources, CiStepResources};
 use crate::domain::records::{CiCommand, CiJob, CiRun, CiStep};
 
@@ -123,11 +123,6 @@ impl CiJobWriter for SqliteCiStore {
         let columns: Vec<&str> = ["run_id"].into_iter().chain(RUN_FILLED).collect();
         let statement = fill_upsert("CI_RUN", &columns, &["run_id"], &RUN_FILLED, &[]);
         self.run_each(&statement, vec![run_values(run)]).await
-    }
-
-    async fn set_run_suggestion(&self, run_id: &str, baseline_run_id: &str, suggestion: &str) -> Result<(), StoreError> {
-        let statement = "UPDATE CI_RUN SET baseline_run_id = ?, suggestion = ? WHERE run_id = ? AND suggestion IS NULL";
-        self.run_each(statement, vec![vec![baseline_run_id.into(), suggestion.into(), run_id.into()]]).await
     }
 }
 
@@ -282,15 +277,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn given_a_run_when_a_suggestion_is_set_twice_then_the_first_stays_and_the_profile_is_kept() {
+    async fn given_a_stored_run_when_it_is_recorded_again_then_it_keeps_its_values_and_gains_those_it_lacked() {
         let store = memory().await;
-        let run = CiRun { run_id: "5".into(), workflow: Some("ci".into()), wall_s: Some(30.0), runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+        let run = CiRun { run_id: "5".into(), workflow: Some("ci".into()), wall_s: Some(30.0), runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
         store.record_run(&run).await.unwrap();
         store.record_run(&CiRun { wall_s: Some(99.0), runner_s: Some(60.0), ..run.clone() }).await.unwrap();
-        store.set_run_suggestion("5", "4", "compare the shards").await.unwrap();
-        store.set_run_suggestion("5", "3", "other").await.unwrap();
         let runs = store.runs().await.unwrap();
-        assert_eq!(runs.iter().map(|r| (r.wall_s, r.runner_s, r.baseline_run_id.as_deref(), r.suggestion.as_deref())).collect::<Vec<_>>(), [(Some(30.0), Some(60.0), Some("4"), Some("compare the shards"))]);
+        assert_eq!(runs.iter().map(|r| (r.wall_s, r.runner_s)).collect::<Vec<_>>(), [(Some(30.0), Some(60.0))]);
     }
 
     #[tokio::test]

@@ -1,6 +1,6 @@
 import type { EditorConfig } from '../../domain/ports';
-import { getPalette, useCodeEditorSettingsStore } from '../../state/editor/editorSettings';
-import { DEFAULT_PALETTE_ID, type CodePaletteId } from '../../state/editor/palettes';
+import { useCodeEditorSettingsStore } from '../../state/editor/editorSettings';
+import { type CodePaletteId, DEFAULT_PALETTE_ID, getPalette } from '../../domain/editor/palettes';
 
 export function useEditorAppearance(canvas: boolean) {
   const paletteId = useCodeEditorSettingsStore((state) => state.paletteId);

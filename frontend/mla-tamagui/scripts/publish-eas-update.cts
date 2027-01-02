@@ -3,6 +3,7 @@
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { published } = require('./packages.mts');
 
 function readArg(name, shortName) {
   const longPrefix = `${name}=`;
@@ -81,7 +82,7 @@ if (!allowedPlatforms.includes(platform)) {
 // Non-interactive auth: EXPO_TOKEN in the environment (`wf ship eas` passes it from the vault), else an interactive
 // eas-cli login session, which `eas whoami` verifies.
 if (!process.env.EXPO_TOKEN) {
-  const whoami = spawnSync('npx', ['eas-cli', 'whoami', '--non-interactive'], {
+  const whoami = spawnSync(...published('eas-cli', ['whoami', '--non-interactive']), {
     encoding: 'utf8',
   });
   if (whoami.status !== 0) {
@@ -126,10 +127,10 @@ const preview = ['development', 'staging'].includes(appEnv)
   && (process.env.EAS_UPDATE_ENVIRONMENT || 'preview') !== 'production';
 if (preview && exportEnv.EXPO_PUBLIC_BUOY !== 'off') {
   const lookup = (args) => spawnSync('wf', ['secret', 'get', 'BUOY_LICENSE_KEY', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  const found = process.env.BUOY_LICENSE_KEY?.trim() || [['--backend', 'bitwarden'], []]
+  const found = process.env.BUOY_LICENSE_KEY?.trim() || [['--backend', 'vault'], []]
     .map(lookup).find((result) => result.status === 0 && result.stdout?.trim())?.stdout.trim();
   if (!found) {
-    console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}BUOY_LICENSE_KEY is required for previews with Buoy. Restore access to the key or set EXPO_PUBLIC_BUOY=off for a Buoy-free update.`);
+    console.error('BUOY_LICENSE_KEY is required for previews with Buoy. Restore access to the key or set EXPO_PUBLIC_BUOY=off for a Buoy-free update.');
     process.exit(1);
   }
   exportEnv.EXPO_PUBLIC_BUOY_KEY = found;
@@ -144,8 +145,8 @@ console.log(`[publish:eas] appEnv earmark: ${appEnv}`);
 const exportPlatforms = platform === 'all' ? ['ios', 'android'] : [platform];
 const seconds = (fromMs) => Math.round((Date.now() - fromMs) / 100) / 10;
 const exportStarted = Date.now();
-// The export is the cached Nx target `export:eas` (outputs `dist`); the upload below stays a side effect that runs every time.
-const exportResult = spawnSync('pnpm', ['exec', 'nx', 'run', 'mla-tamagui:export:eas'], {
+// The export is cached; the upload below stays a side effect that runs every time.
+const exportResult = spawnSync('wf', ['run', 'mla-tamagui:export:eas'], {
   stdio: 'inherit',
   env: {
     ...exportEnv,
@@ -166,9 +167,7 @@ const exportS = seconds(exportStarted);
 
 const uploadStarted = Date.now();
 const result = spawnSync(
-  'npx',
-  [
-    'eas-cli',
+  ...published('eas-cli', [
     'update',
     '--branch',
     branch,
@@ -183,7 +182,7 @@ const result = spawnSync(
     process.env.EAS_UPDATE_ENVIRONMENT || 'preview',
     '--non-interactive',
     '--json',
-  ],
+  ]),
   { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8' }
 );
 

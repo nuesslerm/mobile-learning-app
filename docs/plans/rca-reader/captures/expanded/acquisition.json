@@ -1,0 +1,5182 @@
+{
+  "preflight": [
+    {
+      "browser": "chrome",
+      "case": "canvas",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62957,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "58ae2bb91bfec750b9e24fc117feff57593fd48035a3d1f13d5feef385e626d6"
+      },
+      "scroll": [
+        660,
+        630,
+        -706
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726375224,
+            "ax": {
+              "blocks": 32,
+              "sha256": "4e6f3bddc8c25df638a57dc0c05a3844bcea7d430ff69bc1eadba2ac403bd219",
+              "textBytes": 1213
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "11aa04cc-59f9-4867-913d-9881f435f6bf",
+            "payloadBytes": 2561,
+            "us": {
+              "written": 71596
+            }
+          },
+          "hybrid": {
+            "at": 1798726375535,
+            "ax": {
+              "blocks": 32,
+              "sha256": "4e6f3bddc8c25df638a57dc0c05a3844bcea7d430ff69bc1eadba2ac403bd219",
+              "textBytes": 1213
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "0c86ccf5-d865-4b80-b5a7-62dac2c08692",
+            "image": {
+              "bytes": 657526,
+              "sha256": "7e0f10a888d36976e83d192d2778917edfd0cc40d22a108f0edb9bcfc547929e"
+            },
+            "payloadBytes": 879305,
+            "us": {
+              "written": 169058
+            }
+          },
+          "image": {
+            "at": 1798726375300,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "387b0ad5-beb9-4d10-98a8-3b4ad4cbad52",
+            "image": {
+              "bytes": 657526,
+              "sha256": "7e0f10a888d36976e83d192d2778917edfd0cc40d22a108f0edb9bcfc547929e"
+            },
+            "payloadBytes": 876973,
+            "us": {
+              "written": 226558
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726377172,
+            "ax": {
+              "blocks": 36,
+              "sha256": "822a915fa1f5121eafa4ff1cb779134e92f995de78f4e3f7a97981970760a3a4",
+              "textBytes": 1326
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "1a8f8507-19d2-4bbe-884c-7c0921aebd79",
+            "payloadBytes": 2810,
+            "us": {
+              "written": 28933
+            }
+          },
+          "hybrid": {
+            "at": 1798726377038,
+            "ax": {
+              "blocks": 36,
+              "sha256": "822a915fa1f5121eafa4ff1cb779134e92f995de78f4e3f7a97981970760a3a4",
+              "textBytes": 1326
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "b16d7664-c121-41b2-9556-50cc72c47297",
+            "image": {
+              "bytes": 555209,
+              "sha256": "9959579aa763ed7f16ba8931bd3a51e4eb8ece7dc88eef6e294a1327cf5719ac"
+            },
+            "payloadBytes": 743130,
+            "us": {
+              "written": 133111
+            }
+          },
+          "image": {
+            "at": 1798726376801,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "4781f518-4dd0-4730-a512-c9c2df471c30",
+            "image": {
+              "bytes": 555209,
+              "sha256": "9959579aa763ed7f16ba8931bd3a51e4eb8ece7dc88eef6e294a1327cf5719ac"
+            },
+            "payloadBytes": 740549,
+            "us": {
+              "written": 236255
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "coins",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63130,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "8e172dd430aaa7bce2f360c1d89c977807a2323edebb008bc11352245232249c"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726387185,
+            "ax": {
+              "blocks": 527,
+              "sha256": "22187191f13bf42c640684ca6492497bc2f3300131c9475e97ad57b387013ac9",
+              "textBytes": 6182
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "af4eac11-8b18-4e27-be99-08cb97bfc8d2",
+            "payloadBytes": 24411,
+            "us": {
+              "written": 100608
+            }
+          },
+          "hybrid": {
+            "at": 1798726387528,
+            "ax": {
+              "blocks": 527,
+              "sha256": "22187191f13bf42c640684ca6492497bc2f3300131c9475e97ad57b387013ac9",
+              "textBytes": 6182
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "bbfc49b2-87c7-45d5-b3ff-9179b0a0b020",
+            "image": {
+              "bytes": 458049,
+              "sha256": "f35967cc63a25dcca5e5a4c623f4c9ef8943368b2738a9dc8293b6f53d87145c"
+            },
+            "payloadBytes": 635183,
+            "us": {
+              "written": 162080
+            }
+          },
+          "image": {
+            "at": 1798726387286,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9a43cdb6-fb69-438b-ba4e-75cd46d09d7e",
+            "image": {
+              "bytes": 458293,
+              "sha256": "aff875fce68ed0295a1dc1940d9f5a24d1364ef123eb2ce1fd5a43d9917670d3"
+            },
+            "payloadBytes": 611329,
+            "us": {
+              "written": 236638
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726389780,
+            "ax": {
+              "blocks": 528,
+              "sha256": "d35018989c7bd57673fc868cd613f0fe0da98577dfe52b5f00a470524b308123",
+              "textBytes": 6235
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "abb311a1-d51f-4589-8900-b7150ee53b7e",
+            "payloadBytes": 24498,
+            "us": {
+              "written": 68328
+            }
+          },
+          "hybrid": {
+            "at": 1798726389636,
+            "ax": {
+              "blocks": 528,
+              "sha256": "d35018989c7bd57673fc868cd613f0fe0da98577dfe52b5f00a470524b308123",
+              "textBytes": 6235
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "30127a01-84a6-4ac4-9a3e-94e834465de5",
+            "image": {
+              "bytes": 607699,
+              "sha256": "ec2117414e1b73534d6e6613fb6db0c2405d0666084cb7b889ae77521bdac042"
+            },
+            "payloadBytes": 834806,
+            "us": {
+              "written": 140762
+            }
+          },
+          "image": {
+            "at": 1798726389423,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "abd9296d-bb6a-4c94-99ae-d1a79f8dfaf3",
+            "image": {
+              "bytes": 607678,
+              "sha256": "53361797d0038884be1704d5c4d27de8dc0abf27a17f17572feb15fdab7ae07c"
+            },
+            "payloadBytes": 810509,
+            "us": {
+              "written": 212768
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "projects",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63141,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "c3b20add5826855b04cb0d848b7fa18db67419e1b071c4e3a2e36a4d80848591"
+      },
+      "scroll": [
+        478,
+        665,
+        -675
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726394701,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "060d1b68-b5e3-41dd-8adb-ff777d77c624",
+            "payloadBytes": 4157,
+            "us": {
+              "written": 47636
+            }
+          },
+          "hybrid": {
+            "at": 1798726394952,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "b9abb9b9-7183-4eeb-acd2-7a9ffdb65e08",
+            "image": {
+              "bytes": 383199,
+              "sha256": "1e8b630f5f6c5abc7980518c10f511166b037e2e4051b44a898d4ad03b74d555"
+            },
+            "payloadBytes": 515129,
+            "us": {
+              "written": 142126
+            }
+          },
+          "image": {
+            "at": 1798726394750,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "763a8157-e103-49fe-b4af-14b74d0ff1c0",
+            "image": {
+              "bytes": 383199,
+              "sha256": "1e8b630f5f6c5abc7980518c10f511166b037e2e4051b44a898d4ad03b74d555"
+            },
+            "payloadBytes": 511201,
+            "us": {
+              "written": 200535
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726396312,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "446595bd-0e8f-4c5b-a50c-84fc511d3350",
+            "payloadBytes": 4157,
+            "us": {
+              "written": 20626
+            }
+          },
+          "hybrid": {
+            "at": 1798726396183,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "563fd3e7-68ef-404a-87d6-c4dbe793b37f",
+            "image": {
+              "bytes": 376990,
+              "sha256": "6c12a7326eb6d47d70a330417301aae2fb6851b9ce38d98485206d1aaf6d4640"
+            },
+            "payloadBytes": 506853,
+            "us": {
+              "written": 125785
+            }
+          },
+          "image": {
+            "at": 1798726395984,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "ea7c841b-102e-434b-84ce-38059a0d376f",
+            "image": {
+              "bytes": 376990,
+              "sha256": "6c12a7326eb6d47d70a330417301aae2fb6851b9ce38d98485206d1aaf6d4640"
+            },
+            "payloadBytes": 502925,
+            "us": {
+              "written": 198037
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "water",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63152,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "6746c9212bf87183199bd0ca44dd8feaec798c9505b040e8e288ae26129c144d"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726402518,
+            "ax": {
+              "blocks": 274,
+              "sha256": "23644aaaa9c47cc4111b73fb87d2195d0983ec4f389d8b855173f46501832025",
+              "textBytes": 22080
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "39f8488d-79c0-494e-94ec-f0a521c71356",
+            "payloadBytes": 31718,
+            "us": {
+              "written": 84057
+            }
+          },
+          "hybrid": {
+            "at": 1798726402851,
+            "ax": {
+              "blocks": 274,
+              "sha256": "23644aaaa9c47cc4111b73fb87d2195d0983ec4f389d8b855173f46501832025",
+              "textBytes": 22080
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "715276bb-1d6e-4ce4-87e0-79969586363c",
+            "image": {
+              "bytes": 441918,
+              "sha256": "01c7696f9395407b7d15f6c04be0e7a89ecf8808bf28628edcdd25d48a543266"
+            },
+            "payloadBytes": 620982,
+            "us": {
+              "written": 153316
+            }
+          },
+          "image": {
+            "at": 1798726402604,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "41123d66-85d3-4a3f-90e2-3c30253745ec",
+            "image": {
+              "bytes": 442177,
+              "sha256": "6a1e388854b384f41d1a6b15ac1494c4dbbf43046c797483a4bc4ae3aaca4ece"
+            },
+            "payloadBytes": 589841,
+            "us": {
+              "written": 236935
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726404783,
+            "ax": {
+              "blocks": 275,
+              "sha256": "b8ea1afe3b9fdec532183417dbbe2190490e48ef791399b333552a6440357831",
+              "textBytes": 22133
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "b1ac8a64-b516-4d17-9bcc-5c23d3c46ad8",
+            "payloadBytes": 31805,
+            "us": {
+              "written": 52717
+            }
+          },
+          "hybrid": {
+            "at": 1798726404633,
+            "ax": {
+              "blocks": 275,
+              "sha256": "b8ea1afe3b9fdec532183417dbbe2190490e48ef791399b333552a6440357831",
+              "textBytes": 22133
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "c9d21226-9ff5-4ba2-84eb-40d17aa9eb9f",
+            "image": {
+              "bytes": 604762,
+              "sha256": "dc0afac68bfd883a3d6641e43620c07b05ec2b68010b877730c4bc713b8f5c94"
+            },
+            "payloadBytes": 838197,
+            "us": {
+              "written": 149550
+            }
+          },
+          "image": {
+            "at": 1798726404418,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "8fb45b83-943d-4c30-8c0e-a364e6e73ffb",
+            "image": {
+              "bytes": 604562,
+              "sha256": "2966d93bd001137c3a60bef7ba611aca4946b06a034ed40a42a5790cd5a0034a"
+            },
+            "payloadBytes": 806353,
+            "us": {
+              "written": 213585
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "words",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63175,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "aad6b3544a1a789adb70380a7d8c9b73c49886519fa2bd38eb43d1477eb80e9d"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726416289,
+            "ax": {
+              "blocks": 214,
+              "sha256": "a95c7bf8d183985aea660c77a4b667bb8b90fa8d8ecd58923e7fb9560b5ae945",
+              "textBytes": 4925
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "f0a7e038-25e1-4ebb-a690-b212dcb23c6a",
+            "payloadBytes": 12652,
+            "us": {
+              "written": 97367
+            }
+          },
+          "hybrid": {
+            "at": 1798726416608,
+            "ax": {
+              "blocks": 214,
+              "sha256": "a95c7bf8d183985aea660c77a4b667bb8b90fa8d8ecd58923e7fb9560b5ae945",
+              "textBytes": 4925
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "4801b39f-d8f7-48d7-98f0-9d473929441e",
+            "image": {
+              "bytes": 489876,
+              "sha256": "14bc0a7a7eda380c4793979570ce8686873bf74fb3f83e2ad3fddad242744ae8"
+            },
+            "payloadBytes": 665860,
+            "us": {
+              "written": 163972
+            }
+          },
+          "image": {
+            "at": 1798726416387,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "a266944c-69a7-4743-b865-4d0d32e3bde0",
+            "image": {
+              "bytes": 489878,
+              "sha256": "d2c7700213b802bc4af8f6afe898b04f1ae2d68aec8799fa79338dfbf5d7659c"
+            },
+            "payloadBytes": 653441,
+            "us": {
+              "written": 219769
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726418722,
+            "ax": {
+              "blocks": 215,
+              "sha256": "36eedef659c9d8c739393d4a60c65c7618d2a446e44ee26503aee8018d4b14a3",
+              "textBytes": 4978
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "b945e250-c025-4708-a9c0-dd425d1e9e8e",
+            "payloadBytes": 12739,
+            "us": {
+              "written": 49419
+            }
+          },
+          "hybrid": {
+            "at": 1798726418575,
+            "ax": {
+              "blocks": 215,
+              "sha256": "36eedef659c9d8c739393d4a60c65c7618d2a446e44ee26503aee8018d4b14a3",
+              "textBytes": 4978
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "af74fa95-7175-495f-b596-14d057e9b509",
+            "image": {
+              "bytes": 633459,
+              "sha256": "bf01eaf641c93582d3ae677c7ef21f91cebc0d9cf5c1a267c4af720ef7601225"
+            },
+            "payloadBytes": 857391,
+            "us": {
+              "written": 145256
+            }
+          },
+          "image": {
+            "at": 1798726418346,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "3aaea2b1-382b-4c2a-abaf-6f85a9103376",
+            "image": {
+              "bytes": 634239,
+              "sha256": "2275f9e86727937f50ce225212a49bfe256ce919f29d80dd0e3a2f0fca91fadc"
+            },
+            "payloadBytes": 845921,
+            "us": {
+              "written": 226135
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "set": [
+    {
+      "browser": "chrome",
+      "case": "dice",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62823,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "c4b63ec0938658de65d5394c572795eb1a92801414d0133863630b277ee3188e"
+      },
+      "scroll": null,
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726172527,
+            "ax": {
+              "blocks": 82,
+              "sha256": "5d1c8107c4fd7c375e9f27131ede6419d1643e4ed0692b27b65eaca7a3efbf79",
+              "textBytes": 623
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "c20699e0-04cb-444d-8a7c-2fdaf84b35b1",
+            "payloadBytes": 3675,
+            "us": {
+              "ax.end": 41150,
+              "ax.start": 82,
+              "ready": 45775
+            }
+          },
+          "hybrid": {
+            "at": 1798726172756,
+            "ax": {
+              "blocks": 82,
+              "sha256": "5d1c8107c4fd7c375e9f27131ede6419d1643e4ed0692b27b65eaca7a3efbf79",
+              "textBytes": 623
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "208dbe9e-906a-469e-9900-2a9044da07f5",
+            "image": {
+              "bytes": 332262,
+              "sha256": "c65837696d6c074e6792cb53ba16e49e5812a08a1086f32741f23bb7410ecbf8"
+            },
+            "payloadBytes": 446731,
+            "us": {
+              "ax.end": 13735,
+              "ax.start": 42,
+              "image.end": 105852,
+              "image.start": 48,
+              "ready": 108625
+            }
+          },
+          "image": {
+            "at": 1798726172575,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "4b597f25-bfe9-44a2-93ff-ca35ed8e28d0",
+            "image": {
+              "bytes": 332262,
+              "sha256": "c65837696d6c074e6792cb53ba16e49e5812a08a1086f32741f23bb7410ecbf8"
+            },
+            "payloadBytes": 443285,
+            "us": {
+              "image.end": 169413,
+              "image.start": 29,
+              "ready": 172982
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726173450,
+            "ax": {
+              "blocks": 82,
+              "sha256": "5d1c8107c4fd7c375e9f27131ede6419d1643e4ed0692b27b65eaca7a3efbf79",
+              "textBytes": 623
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "62fcd346-4a7c-48d9-b2c4-5522e3245d84",
+            "payloadBytes": 3675,
+            "us": {
+              "ax.end": 11875,
+              "ax.start": 30,
+              "ready": 14682
+            }
+          },
+          "hybrid": {
+            "at": 1798726173333,
+            "ax": {
+              "blocks": 82,
+              "sha256": "5d1c8107c4fd7c375e9f27131ede6419d1643e4ed0692b27b65eaca7a3efbf79",
+              "textBytes": 623
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "1e34d8b0-611e-478e-9766-585a5851ea71",
+            "image": {
+              "bytes": 332262,
+              "sha256": "c65837696d6c074e6792cb53ba16e49e5812a08a1086f32741f23bb7410ecbf8"
+            },
+            "payloadBytes": 446731,
+            "us": {
+              "ax.end": 36007,
+              "ax.start": 26,
+              "image.end": 110704,
+              "image.start": 25,
+              "ready": 113025
+            }
+          },
+          "image": {
+            "at": 1798726173165,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "a837750d-f907-4f86-9965-5cc823a2ce0a",
+            "image": {
+              "bytes": 332262,
+              "sha256": "c65837696d6c074e6792cb53ba16e49e5812a08a1086f32741f23bb7410ecbf8"
+            },
+            "payloadBytes": 443285,
+            "us": {
+              "image.end": 163063,
+              "image.start": 59,
+              "ready": 164720
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "focus",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62832,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "942f927f4c9c9cb7bba7900868a3c49ab4b03d6cdb6b640623c266e340aa0fa7"
+      },
+      "scroll": [
+        660,
+        630,
+        -706
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726187507,
+            "ax": {
+              "blocks": 71,
+              "sha256": "7dd3bf00b1c46df93f6fd0af905e14b436b6c7f2ccd48a58ad1cd53f23b4aa01",
+              "textBytes": 2087
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "a43fe0ca-7da0-44bb-a00c-25d3b6cabd43",
+            "payloadBytes": 4767,
+            "us": {
+              "ax.end": 53216,
+              "ax.start": 75,
+              "ready": 57274
+            }
+          },
+          "hybrid": {
+            "at": 1798726187763,
+            "ax": {
+              "blocks": 71,
+              "sha256": "7dd3bf00b1c46df93f6fd0af905e14b436b6c7f2ccd48a58ad1cd53f23b4aa01",
+              "textBytes": 2087
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "f3ddf433-43c9-4a7c-9a8a-db54196bf8e6",
+            "image": {
+              "bytes": 761191,
+              "sha256": "c303caa7dbdfc8e08526101a5b51d1f8eb4f55b88eac5f0e910c5c035484bf3a"
+            },
+            "payloadBytes": 1019731,
+            "us": {
+              "ax.end": 31830,
+              "ax.start": 33,
+              "image.end": 121110,
+              "image.start": 33,
+              "ready": 124506
+            }
+          },
+          "image": {
+            "at": 1798726187567,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "359b602c-4ccb-4e86-bc7f-492d934ce960",
+            "image": {
+              "bytes": 761191,
+              "sha256": "c303caa7dbdfc8e08526101a5b51d1f8eb4f55b88eac5f0e910c5c035484bf3a"
+            },
+            "payloadBytes": 1015193,
+            "us": {
+              "image.end": 186197,
+              "image.start": 28,
+              "ready": 189567
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726188946,
+            "ax": {
+              "blocks": 67,
+              "sha256": "beacd15780badeb96011cc81190874f553f602925810d6651953e78381425885",
+              "textBytes": 2022
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "51e5abf1-71c5-440c-b945-026d5b0a5c59",
+            "payloadBytes": 4566,
+            "us": {
+              "ax.end": 29113,
+              "ax.start": 23,
+              "ready": 30498
+            }
+          },
+          "hybrid": {
+            "at": 1798726188826,
+            "ax": {
+              "blocks": 67,
+              "sha256": "beacd15780badeb96011cc81190874f553f602925810d6651953e78381425885",
+              "textBytes": 2022
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "8b81f5b4-617f-4cc0-b855-ad1ee406e607",
+            "image": {
+              "bytes": 556822,
+              "sha256": "c70c2fe645f497abd991395e2da91112813d160e6216871585aab4f076ec26ad"
+            },
+            "payloadBytes": 747038,
+            "us": {
+              "ax.end": 53459,
+              "ax.start": 21,
+              "image.end": 115687,
+              "image.start": 22,
+              "ready": 117253
+            }
+          },
+          "image": {
+            "at": 1798726188634,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "09d54ba1-48eb-4241-a63d-460e3228302d",
+            "image": {
+              "bytes": 556822,
+              "sha256": "c70c2fe645f497abd991395e2da91112813d160e6216871585aab4f076ec26ad"
+            },
+            "payloadBytes": 742701,
+            "us": {
+              "image.end": 184767,
+              "image.start": 63,
+              "ready": 188139
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "product",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62812,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "ad02bb4fd3f7f7baacf7fab1173a655fe1f8fda9d30ead462e41b23fdb1e19c5"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726155710,
+            "ax": {
+              "blocks": 247,
+              "sha256": "c8cb8f9118c18789b72d20e56c951f3a1efb12a34b602450283b97752b4e1f1b",
+              "textBytes": 6554
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "4922c6dd-3b86-4f87-91d9-8babbe8e9fb7",
+            "payloadBytes": 15222,
+            "us": {
+              "ax.end": 89345,
+              "ax.start": 56,
+              "ready": 91368
+            }
+          },
+          "hybrid": {
+            "at": 1798726156031,
+            "ax": {
+              "blocks": 247,
+              "sha256": "c8cb8f9118c18789b72d20e56c951f3a1efb12a34b602450283b97752b4e1f1b",
+              "textBytes": 6554
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "427e3457-6983-42df-8d69-1bd2e5a61191",
+            "image": {
+              "bytes": 503266,
+              "sha256": "595b9e860c8981d41db7c57c71a2f15f50b3d51eb2a5a19fc8649993ee02d9e7"
+            },
+            "payloadBytes": 686286,
+            "us": {
+              "ax.end": 48726,
+              "ax.start": 30,
+              "image.end": 122096,
+              "image.start": 29,
+              "ready": 124261
+            }
+          },
+          "image": {
+            "at": 1798726155807,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "7daa28c3-7ff0-4a02-8c7b-e2d11e7e7380",
+            "image": {
+              "bytes": 503045,
+              "sha256": "b8e273e3c91b48d69ca1d9d5217d9608ae875834527ac22671e2f68d37608c88"
+            },
+            "payloadBytes": 670997,
+            "us": {
+              "image.end": 217552,
+              "image.start": 40,
+              "ready": 219705
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726158048,
+            "ax": {
+              "blocks": 250,
+              "sha256": "5bd53099edd67b5565ab48ad983ef7cc64734fb7715fb1ab6363c36809bb9c69",
+              "textBytes": 6617
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "99b05d60-adae-4b6e-a22e-d4fac8a228aa",
+            "payloadBytes": 15387,
+            "us": {
+              "ax.end": 43763,
+              "ax.start": 45,
+              "ready": 45237
+            }
+          },
+          "hybrid": {
+            "at": 1798726157905,
+            "ax": {
+              "blocks": 250,
+              "sha256": "5bd53099edd67b5565ab48ad983ef7cc64734fb7715fb1ab6363c36809bb9c69",
+              "textBytes": 6617
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "96eb62ef-140a-4486-9f85-b1f4befd40b0",
+            "image": {
+              "bytes": 572239,
+              "sha256": "362cd2fc38f2439b4167acbf99b732a6e1f6d34544e30c4cc7489fcdb0be18ea"
+            },
+            "payloadBytes": 778415,
+            "us": {
+              "ax.end": 73724,
+              "ax.start": 30,
+              "image.end": 133130,
+              "image.start": 29,
+              "ready": 135268
+            }
+          },
+          "image": {
+            "at": 1798726157692,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "0899c208-ce4b-40fe-8e37-891e68a52216",
+            "image": {
+              "bytes": 572248,
+              "sha256": "28d9e8797050c960b1791667416beb94054731f9529f54577fdb51cfe2cf11c7"
+            },
+            "payloadBytes": 763269,
+            "us": {
+              "image.end": 206061,
+              "image.start": 69,
+              "ready": 208388
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "ranges",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62870,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "a8b22491b8a313017ca2d41b52770fe8191fc6adacfb307bb8db477d29334cf9"
+      },
+      "scroll": [
+        478,
+        665,
+        -675
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726258228,
+            "ax": {
+              "blocks": 120,
+              "sha256": "e010a1a063aea943eaa09bc09b6608318f9c3345951f4ff137edf70eaf5f1f0f",
+              "textBytes": 964
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "ed95f9a3-c4dc-412e-8805-7bdd72137bb7",
+            "payloadBytes": 5317,
+            "us": {
+              "ax.end": 49170,
+              "ax.start": 99,
+              "ready": 50949
+            }
+          },
+          "hybrid": {
+            "at": 1798726258477,
+            "ax": {
+              "blocks": 120,
+              "sha256": "e010a1a063aea943eaa09bc09b6608318f9c3345951f4ff137edf70eaf5f1f0f",
+              "textBytes": 964
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "ea06ffb0-b1b1-4a4b-b314-64e5d8bef404",
+            "image": {
+              "bytes": 399771,
+              "sha256": "9ac6a6ac6c23a1035e0b5c43bfa734ddfa71c31c9db3b63210a9912a71103e12"
+            },
+            "payloadBytes": 538385,
+            "us": {
+              "ax.end": 22665,
+              "ax.start": 29,
+              "image.end": 125855,
+              "image.start": 29,
+              "ready": 132872
+            }
+          },
+          "image": {
+            "at": 1798726258282,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "7707ebbe-b0b9-4f9d-af28-e8d68d7f0d70",
+            "image": {
+              "bytes": 399771,
+              "sha256": "9ac6a6ac6c23a1035e0b5c43bfa734ddfa71c31c9db3b63210a9912a71103e12"
+            },
+            "payloadBytes": 533297,
+            "us": {
+              "image.end": 182693,
+              "image.start": 33,
+              "ready": 187881
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726261026,
+            "ax": {
+              "blocks": 120,
+              "sha256": "e010a1a063aea943eaa09bc09b6608318f9c3345951f4ff137edf70eaf5f1f0f",
+              "textBytes": 964
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "90222a6d-6810-4753-aaac-1507b276d546",
+            "payloadBytes": 5317,
+            "us": {
+              "ax.end": 20469,
+              "ax.start": 37,
+              "ready": 23980
+            }
+          },
+          "hybrid": {
+            "at": 1798726260599,
+            "ax": {
+              "blocks": 120,
+              "sha256": "e010a1a063aea943eaa09bc09b6608318f9c3345951f4ff137edf70eaf5f1f0f",
+              "textBytes": 964
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "18e35f14-4108-4063-a33a-c4821d54253a",
+            "image": {
+              "bytes": 376224,
+              "sha256": "1afa673260d92fdd7205e7598355fa19d8ef39f3cb4cbe8d7a9541d7ce972435"
+            },
+            "payloadBytes": 506989,
+            "us": {
+              "ax.end": 270479,
+              "ax.start": 376,
+              "image.end": 414010,
+              "image.start": 376,
+              "ready": 422033
+            }
+          },
+          "image": {
+            "at": 1798726259490,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "b9a0ae6a-b75d-4f19-8832-57a11453f8f5",
+            "image": {
+              "bytes": 376224,
+              "sha256": "1afa673260d92fdd7205e7598355fa19d8ef39f3cb4cbe8d7a9541d7ce972435"
+            },
+            "payloadBytes": 501901,
+            "us": {
+              "image.end": 744040,
+              "image.start": 61,
+              "ready": 1043650
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "route",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62849,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "76d0a85a8ffef26e5942430a23c3f7836971adb03baa8c0a018cdf9e6226f376"
+      },
+      "scroll": [
+        478,
+        665,
+        -675
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726213456,
+            "ax": {
+              "blocks": 96,
+              "sha256": "fe8018ec428861e416f4cda5df9c2ceeaf26e496446cf120ca3661f6b841ec13",
+              "textBytes": 1253
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "e1725134-1af8-4fd9-b7f9-09dcca563d97",
+            "payloadBytes": 4789,
+            "us": {
+              "ax.end": 43408,
+              "ax.start": 71,
+              "ready": 44845
+            }
+          },
+          "hybrid": {
+            "at": 1798726213690,
+            "ax": {
+              "blocks": 96,
+              "sha256": "fe8018ec428861e416f4cda5df9c2ceeaf26e496446cf120ca3661f6b841ec13",
+              "textBytes": 1253
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "5bc08024-8ef4-42c5-a684-40315eed3d24",
+            "image": {
+              "bytes": 441748,
+              "sha256": "8efa94069d00af47cc13865f4c0d4bc25a4e3f7825fdd6405660d969fa512dcd"
+            },
+            "payloadBytes": 593829,
+            "us": {
+              "ax.end": 21467,
+              "ax.start": 34,
+              "image.end": 125548,
+              "image.start": 41,
+              "ready": 127636
+            }
+          },
+          "image": {
+            "at": 1798726213505,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "3b0997e5-9595-4b41-9cc2-31c49fe8e95f",
+            "image": {
+              "bytes": 441748,
+              "sha256": "8efa94069d00af47cc13865f4c0d4bc25a4e3f7825fdd6405660d969fa512dcd"
+            },
+            "payloadBytes": 589269,
+            "us": {
+              "image.end": 175182,
+              "image.start": 28,
+              "ready": 176690
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726214904,
+            "ax": {
+              "blocks": 96,
+              "sha256": "fe8018ec428861e416f4cda5df9c2ceeaf26e496446cf120ca3661f6b841ec13",
+              "textBytes": 1253
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "b4c88abc-1907-402a-8a56-c151c9c2e25c",
+            "payloadBytes": 4789,
+            "us": {
+              "ax.end": 14355,
+              "ax.start": 19,
+              "ready": 17866
+            }
+          },
+          "hybrid": {
+            "at": 1798726214780,
+            "ax": {
+              "blocks": 96,
+              "sha256": "fe8018ec428861e416f4cda5df9c2ceeaf26e496446cf120ca3661f6b841ec13",
+              "textBytes": 1253
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "bfe4ac0b-842e-4da8-9f59-2d32bf61ecae",
+            "image": {
+              "bytes": 410975,
+              "sha256": "e0c5131a0d320ba0e11747707602fc7565c226b72b41a7fb66e4d3d83de2f7be"
+            },
+            "payloadBytes": 552797,
+            "us": {
+              "ax.end": 49519,
+              "ax.start": 22,
+              "image.end": 120050,
+              "image.start": 22,
+              "ready": 121319
+            }
+          },
+          "image": {
+            "at": 1798726214602,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "b0b38321-3ca4-4bfa-902a-8da88654e15c",
+            "image": {
+              "bytes": 410975,
+              "sha256": "e0c5131a0d320ba0e11747707602fc7565c226b72b41a7fb66e4d3d83de2f7be"
+            },
+            "payloadBytes": 548237,
+            "us": {
+              "image.end": 171969,
+              "image.start": 47,
+              "ready": 173583
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "substring",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62842,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "037ec2f0057764d13b328593c493e5aeef4ef35f86f8b5431d7b3a1ba0ef9b9c"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726198075,
+            "ax": {
+              "blocks": 211,
+              "sha256": "734d1660c6515e27c58458f0c1d4a10d99f8fd47e3dc372bf43c59ff046fdded",
+              "textBytes": 4597
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "8a5f481a-92ef-422a-8cc8-4e190a98d4a4",
+            "payloadBytes": 12111,
+            "us": {
+              "ax.end": 183580,
+              "ax.start": 508,
+              "ready": 191445
+            }
+          },
+          "hybrid": {
+            "at": 1798726198565,
+            "ax": {
+              "blocks": 211,
+              "sha256": "734d1660c6515e27c58458f0c1d4a10d99f8fd47e3dc372bf43c59ff046fdded",
+              "textBytes": 4597
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "5b07a35f-9f7d-44c1-ab35-b2e1fb41d1fc",
+            "image": {
+              "bytes": 482900,
+              "sha256": "a507a8bcda0b83eac70c65bdb0b05e70f8dd69794a590bc95db0ef4e6da0b9c2"
+            },
+            "payloadBytes": 656019,
+            "us": {
+              "ax.end": 85324,
+              "ax.start": 40,
+              "image.end": 176592,
+              "image.start": 39,
+              "ready": 181518
+            }
+          },
+          "image": {
+            "at": 1798726198274,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "fe6af3f6-808a-4c3e-a667-dd9397aa62a6",
+            "image": {
+              "bytes": 482695,
+              "sha256": "6c54cd5bd9c54ec57886bfa12850538d03d17b31dd755ca658ccce8b5c505f6b"
+            },
+            "payloadBytes": 643865,
+            "us": {
+              "image.end": 278911,
+              "image.start": 337,
+              "ready": 283142
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726200464,
+            "ax": {
+              "blocks": 212,
+              "sha256": "518c382378a9ae5bf29e15dae7720a7c425e74ea207fe77ba76d204d871e5959",
+              "textBytes": 4650
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "d912a06f-496a-459b-8da1-eb599a499ee9",
+            "payloadBytes": 12198,
+            "us": {
+              "ax.end": 60177,
+              "ax.start": 31,
+              "ready": 67156
+            }
+          },
+          "hybrid": {
+            "at": 1798726200329,
+            "ax": {
+              "blocks": 212,
+              "sha256": "518c382378a9ae5bf29e15dae7720a7c425e74ea207fe77ba76d204d871e5959",
+              "textBytes": 4650
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "1908ff43-4bd0-4f50-8105-e5dff6afb477",
+            "image": {
+              "bytes": 633397,
+              "sha256": "795510868ec7d9599eaa7d78f9c15d697671818f3e65778edfe753dbc57c7990"
+            },
+            "payloadBytes": 856770,
+            "us": {
+              "ax.end": 75320,
+              "ax.start": 38,
+              "image.end": 121767,
+              "image.start": 36,
+              "ready": 126781
+            }
+          },
+          "image": {
+            "at": 1798726200133,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "4b8443f5-7083-4816-b32a-90f101e85b40",
+            "image": {
+              "bytes": 633407,
+              "sha256": "0546aa05612af44cb5350377a378d520675b0a2cc92a489cbc867e81bc8b0682"
+            },
+            "payloadBytes": 844813,
+            "us": {
+              "image.end": 185308,
+              "image.start": 68,
+              "ready": 189820
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "tree",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 62856,
+        "x": 0,
+        "y": 33
+      },
+      "recording": {
+        "sha256": "520d4b76183e86c01b5ac841f02b3793729bdff139bc8a482b32d5667284130f"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798726245507,
+            "ax": {
+              "blocks": 203,
+              "sha256": "e37154b80a9171e3ffa9e84073edf9c409b50deedc39c8c1431b43deb5f73c2e",
+              "textBytes": 4312
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "da7a54c5-9658-4d4d-9b5b-b623fc5555d3",
+            "payloadBytes": 11491,
+            "us": {
+              "ax.end": 74074,
+              "ax.start": 92,
+              "ready": 76023
+            }
+          },
+          "hybrid": {
+            "at": 1798726245782,
+            "ax": {
+              "blocks": 203,
+              "sha256": "e37154b80a9171e3ffa9e84073edf9c409b50deedc39c8c1431b43deb5f73c2e",
+              "textBytes": 4312
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "63c27120-fdb0-427b-97c9-475348d0837a",
+            "image": {
+              "bytes": 512181,
+              "sha256": "ecda2f5c60926b8a023cc967c597a56b9d75f87603eb0b645b3985f5a97d0b32"
+            },
+            "payloadBytes": 694439,
+            "us": {
+              "ax.end": 47529,
+              "ax.start": 78,
+              "image.end": 126408,
+              "image.start": 95,
+              "ready": 128150
+            }
+          },
+          "image": {
+            "at": 1798726245586,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "da51142c-58ea-4ce0-a891-90023ee13840",
+            "image": {
+              "bytes": 512596,
+              "sha256": "bda85ada1dcb3d61c9a12a6c54a2a5d544d0e51445cdcb7656946c8efccfb277"
+            },
+            "payloadBytes": 683733,
+            "us": {
+              "image.end": 182571,
+              "image.start": 37,
+              "ready": 187158
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798726247103,
+            "ax": {
+              "blocks": 203,
+              "sha256": "e37154b80a9171e3ffa9e84073edf9c409b50deedc39c8c1431b43deb5f73c2e",
+              "textBytes": 4312
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "95d0e342-53f6-497a-b85b-19f0d45c21e4",
+            "payloadBytes": 11491,
+            "us": {
+              "ax.end": 51671,
+              "ax.start": 50,
+              "ready": 53655
+            }
+          },
+          "hybrid": {
+            "at": 1798726246965,
+            "ax": {
+              "blocks": 203,
+              "sha256": "e37154b80a9171e3ffa9e84073edf9c409b50deedc39c8c1431b43deb5f73c2e",
+              "textBytes": 4312
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "04f924c2-351f-441d-9e2d-b5e16bd7f402",
+            "image": {
+              "bytes": 466678,
+              "sha256": "d88c04f3bc2dd5c479a0904264516c647e03838adc57965329f23f1fbb567e96"
+            },
+            "payloadBytes": 633771,
+            "us": {
+              "ax.end": 71314,
+              "ax.start": 29,
+              "image.end": 129631,
+              "image.start": 33,
+              "ready": 131402
+            }
+          },
+          "image": {
+            "at": 1798726246756,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "6c3d7be9-4b8c-4c23-ab5f-5f49618a414b",
+            "image": {
+              "bytes": 467501,
+              "sha256": "b6533fc3aa55588f8c2610e4db3534931d3634e1655334ea376f41e619ab6736"
+            },
+            "payloadBytes": 623605,
+            "us": {
+              "image.end": 197236,
+              "image.start": 92,
+              "ready": 204502
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "bucket",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63588,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-bucket.mp4",
+        "sha256": "e729d24a757b99ece820a93a12014e5f043cee2c0acffffc1237663ea4d8af28"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727090194,
+            "ax": {
+              "blocks": 215,
+              "file": "inputs/e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82.json",
+              "sha256": "e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82",
+              "textBytes": 3307
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "d19c5fe3-eb0a-4092-9e9b-a8dd98a1babc",
+            "payloadBytes": 10903,
+            "us": {
+              "ax.end": 68730,
+              "ax.start": 70,
+              "ready": 131792
+            }
+          },
+          "hybrid": {
+            "at": 1798727090566,
+            "ax": {
+              "blocks": 215,
+              "file": "inputs/e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82.json",
+              "sha256": "e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82",
+              "textBytes": 3307
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "8ac9f936-cddc-44e6-b827-9aedad9533c6",
+            "image": {
+              "bytes": 663879,
+              "file": "inputs/33ae869b70c4834116c5400baada3413981c1af6e2c116e3a2a0e58619cfcb4d.png",
+              "sha256": "33ae869b70c4834116c5400baada3413981c1af6e2c116e3a2a0e58619cfcb4d"
+            },
+            "payloadBytes": 896115,
+            "us": {
+              "ax.end": 32368,
+              "ax.start": 42,
+              "image.end": 145521,
+              "image.start": 44,
+              "ready": 148448
+            }
+          },
+          "image": {
+            "at": 1798727090331,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "02a03286-65a6-4cbb-b0f1-1b808d939742",
+            "image": {
+              "bytes": 663879,
+              "file": "inputs/33ae869b70c4834116c5400baada3413981c1af6e2c116e3a2a0e58619cfcb4d.png",
+              "sha256": "33ae869b70c4834116c5400baada3413981c1af6e2c116e3a2a0e58619cfcb4d"
+            },
+            "payloadBytes": 885441,
+            "us": {
+              "image.end": 219243,
+              "image.start": 30,
+              "ready": 223301
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727091661,
+            "ax": {
+              "blocks": 215,
+              "file": "inputs/e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82.json",
+              "sha256": "e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82",
+              "textBytes": 3307
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "e10a24f0-6d86-4f25-9994-ff5fc70784a7",
+            "payloadBytes": 10903,
+            "us": {
+              "ax.end": 23234,
+              "ax.start": 27,
+              "ready": 25172
+            }
+          },
+          "hybrid": {
+            "at": 1798727091491,
+            "ax": {
+              "blocks": 215,
+              "file": "inputs/e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82.json",
+              "sha256": "e1f48c8c55a9c1328f4934461852871394fd4951ebb317836cc106ccc69d2d82",
+              "textBytes": 3307
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "77345b2a-7612-4265-b8af-ae97d44e68e3",
+            "image": {
+              "bytes": 682162,
+              "file": "inputs/c19539e644d7071de509659d67c8ef151e750621a3dc955dc89c7b101a9edfcc.png",
+              "sha256": "c19539e644d7071de509659d67c8ef151e750621a3dc955dc89c7b101a9edfcc"
+            },
+            "payloadBytes": 920495,
+            "us": {
+              "ax.end": 62155,
+              "ax.start": 28,
+              "image.end": 161635,
+              "image.start": 28,
+              "ready": 163805
+            }
+          },
+          "image": {
+            "at": 1798727091249,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "5b37c98f-f2f9-41d0-99af-49bffdbdde15",
+            "image": {
+              "bytes": 682162,
+              "file": "inputs/c19539e644d7071de509659d67c8ef151e750621a3dc955dc89c7b101a9edfcc.png",
+              "sha256": "c19539e644d7071de509659d67c8ef151e750621a3dc955dc89c7b101a9edfcc"
+            },
+            "payloadBytes": 909821,
+            "us": {
+              "image.end": 223425,
+              "image.start": 62,
+              "ready": 236289
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "canvas",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63662,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "53b6c6c1ff4708e6d84a95531e0bf8a9bbc4f5fc6b7e1420a9260a4e228fb79c"
+      },
+      "scroll": [
+        660,
+        630,
+        -706
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727134773,
+            "ax": {
+              "blocks": 33,
+              "sha256": "4cc8b4bffdc06cc56b7f655fcee32647d6199ea4f6efdbb4a6c88679493f24f3",
+              "textBytes": 1240
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "439116c3-67e1-4608-945b-67c49d6513eb",
+            "payloadBytes": 2622,
+            "us": {
+              "ax.end": 57843,
+              "ax.start": 117,
+              "ready": 59976
+            }
+          },
+          "hybrid": {
+            "at": 1798727135092,
+            "ax": {
+              "blocks": 33,
+              "sha256": "4cc8b4bffdc06cc56b7f655fcee32647d6199ea4f6efdbb4a6c88679493f24f3",
+              "textBytes": 1240
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "8f122def-977c-46d7-8363-ec7bc278ad95",
+            "image": {
+              "bytes": 676233,
+              "sha256": "38754a9b873f005c7c1d46d1c97ecbe7254d5f25f714346b200795a55b8c505d"
+            },
+            "payloadBytes": 904306,
+            "us": {
+              "ax.end": 28829,
+              "ax.start": 44,
+              "image.end": 172692,
+              "image.start": 44,
+              "ready": 194599
+            }
+          },
+          "image": {
+            "at": 1798727134836,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "997576e5-e60a-42a0-8017-bb980b140441",
+            "image": {
+              "bytes": 676233,
+              "sha256": "38754a9b873f005c7c1d46d1c97ecbe7254d5f25f714346b200795a55b8c505d"
+            },
+            "payloadBytes": 901913,
+            "us": {
+              "image.end": 240364,
+              "image.start": 40,
+              "ready": 250204
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727136159,
+            "ax": {
+              "blocks": 37,
+              "sha256": "768f253496cb1a887d5581cc6957d756df13191e46136697dda83e920d4d3d35",
+              "textBytes": 1353
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "0e8dde43-7cd4-4d70-bcf2-434c8ec60ac1",
+            "payloadBytes": 2871,
+            "us": {
+              "ax.end": 28444,
+              "ax.start": 55,
+              "ready": 31292
+            }
+          },
+          "hybrid": {
+            "at": 1798727135968,
+            "ax": {
+              "blocks": 37,
+              "sha256": "768f253496cb1a887d5581cc6957d756df13191e46136697dda83e920d4d3d35",
+              "textBytes": 1353
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "904a4a37-4890-4db5-86f1-b85bc2edb1cc",
+            "image": {
+              "bytes": 574322,
+              "sha256": "e067046bd1f15bcf6e508bb6da2996d46fac6d08bb335c6faf95eb7d2aab9956"
+            },
+            "payloadBytes": 768675,
+            "us": {
+              "ax.end": 53725,
+              "ax.start": 31,
+              "image.end": 180761,
+              "image.start": 37,
+              "ready": 183333
+            }
+          },
+          "image": {
+            "at": 1798727135752,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "b3fc7efe-3f0a-4c06-8560-833848d91c55",
+            "image": {
+              "bytes": 574322,
+              "sha256": "e067046bd1f15bcf6e508bb6da2996d46fac6d08bb335c6faf95eb7d2aab9956"
+            },
+            "payloadBytes": 766033,
+            "us": {
+              "image.end": 205538,
+              "image.start": 154,
+              "ready": 208616
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "cart",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63558,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-cart.mp4",
+        "sha256": "62a10e9cb795529cd5869837a5ccdc27f5a2f3381b4b3c7f2ff0a3534054ad1a"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727077262,
+            "ax": {
+              "blocks": 274,
+              "file": "inputs/0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02.json",
+              "sha256": "0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02",
+              "textBytes": 3373
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "227902cc-a330-411a-8ba6-48186ee20e77",
+            "payloadBytes": 12973,
+            "us": {
+              "ax.end": 67535,
+              "ax.start": 151,
+              "ready": 75911
+            }
+          },
+          "hybrid": {
+            "at": 1798727077581,
+            "ax": {
+              "blocks": 274,
+              "file": "inputs/0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02.json",
+              "sha256": "0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02",
+              "textBytes": 3373
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "1d0295cb-c1aa-4700-ab8f-f4e8f82896da",
+            "image": {
+              "bytes": 679127,
+              "file": "inputs/d763ef9275293671f987825deecae490e52ce31889a3a4d6f5085a24bf91e525.png",
+              "sha256": "d763ef9275293671f987825deecae490e52ce31889a3a4d6f5085a24bf91e525"
+            },
+            "payloadBytes": 918517,
+            "us": {
+              "ax.end": 29405,
+              "ax.start": 32,
+              "image.end": 150384,
+              "image.start": 33,
+              "ready": 155651
+            }
+          },
+          "image": {
+            "at": 1798727077354,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "fc1b3028-3e45-42ae-8e59-02980752399a",
+            "image": {
+              "bytes": 679127,
+              "file": "inputs/d763ef9275293671f987825deecae490e52ce31889a3a4d6f5085a24bf91e525.png",
+              "sha256": "d763ef9275293671f987825deecae490e52ce31889a3a4d6f5085a24bf91e525"
+            },
+            "payloadBytes": 905773,
+            "us": {
+              "image.end": 218232,
+              "image.start": 42,
+              "ready": 220716
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727080892,
+            "ax": {
+              "blocks": 274,
+              "file": "inputs/0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02.json",
+              "sha256": "0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02",
+              "textBytes": 3373
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "0ac840df-bcc1-43e2-93f7-5d7a63e6ee70",
+            "payloadBytes": 12973,
+            "us": {
+              "ax.end": 26662,
+              "ax.start": 25,
+              "ready": 30868
+            }
+          },
+          "hybrid": {
+            "at": 1798727080732,
+            "ax": {
+              "blocks": 274,
+              "file": "inputs/0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02.json",
+              "sha256": "0b7f97c15829a7588bd2889ae069cf829d8e67772e1bda8b334f64b81e18af02",
+              "textBytes": 3373
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "105492ca-2f38-4441-8a89-d8c7323ac603",
+            "image": {
+              "bytes": 670418,
+              "file": "inputs/5dca815c0d938867734a3c01732a60d3cee96bcef1765e03468996c662865148.png",
+              "sha256": "5dca815c0d938867734a3c01732a60d3cee96bcef1765e03468996c662865148"
+            },
+            "payloadBytes": 906905,
+            "us": {
+              "ax.end": 57250,
+              "ax.start": 45,
+              "image.end": 153184,
+              "image.start": 52,
+              "ready": 155791
+            }
+          },
+          "image": {
+            "at": 1798727080469,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "d09d8055-47fa-4fd1-ada7-8dc899689e64",
+            "image": {
+              "bytes": 670418,
+              "file": "inputs/5dca815c0d938867734a3c01732a60d3cee96bcef1765e03468996c662865148.png",
+              "sha256": "5dca815c0d938867734a3c01732a60d3cee96bcef1765e03468996c662865148"
+            },
+            "payloadBytes": 894161,
+            "us": {
+              "image.end": 251324,
+              "image.start": 95,
+              "ready": 253735
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "chunks",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63600,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-chunks.mp4",
+        "sha256": "00d312ad977faaec721888d99cd28b72163af6248b5c2148cb3d3dd889986ed5"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727097182,
+            "ax": {
+              "blocks": 295,
+              "file": "inputs/e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c.json",
+              "sha256": "e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c",
+              "textBytes": 3740
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "98e23c3b-fa76-462a-b1e6-515a78e02691",
+            "payloadBytes": 14081,
+            "us": {
+              "ax.end": 75653,
+              "ax.start": 111,
+              "ready": 84329
+            }
+          },
+          "hybrid": {
+            "at": 1798727097494,
+            "ax": {
+              "blocks": 295,
+              "file": "inputs/e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c.json",
+              "sha256": "e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c",
+              "textBytes": 3740
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "704ed37f-aa44-4a61-a28e-5b91286bc5d1",
+            "image": {
+              "bytes": 689343,
+              "file": "inputs/e184210535630ae357802f290d576e634742b3b834686093320465b9bdb94e23.png",
+              "sha256": "e184210535630ae357802f290d576e634742b3b834686093320465b9bdb94e23"
+            },
+            "payloadBytes": 933245,
+            "us": {
+              "ax.end": 36297,
+              "ax.start": 40,
+              "image.end": 146620,
+              "image.start": 39,
+              "ready": 148930
+            }
+          },
+          "image": {
+            "at": 1798727097271,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "ac04e467-5680-46e1-ab0e-08031cc87148",
+            "image": {
+              "bytes": 689343,
+              "file": "inputs/e184210535630ae357802f290d576e634742b3b834686093320465b9bdb94e23.png",
+              "sha256": "e184210535630ae357802f290d576e634742b3b834686093320465b9bdb94e23"
+            },
+            "payloadBytes": 919393,
+            "us": {
+              "image.end": 216224,
+              "image.start": 43,
+              "ready": 218423
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727098488,
+            "ax": {
+              "blocks": 295,
+              "file": "inputs/e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c.json",
+              "sha256": "e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c",
+              "textBytes": 3740
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "80e62a0c-ef35-4df0-b987-27b209d1fab6",
+            "payloadBytes": 14081,
+            "us": {
+              "ax.end": 27535,
+              "ax.start": 37,
+              "ready": 32367
+            }
+          },
+          "hybrid": {
+            "at": 1798727098328,
+            "ax": {
+              "blocks": 295,
+              "file": "inputs/e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c.json",
+              "sha256": "e137d11559b5d5637f13b816300a67f8f8191720ba9bcc698c02a47bfcb66d8c",
+              "textBytes": 3740
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "ce9195af-bef7-48cc-88b6-60161b9b9095",
+            "image": {
+              "bytes": 650147,
+              "file": "inputs/6c6d9635ec88f2f66921345d4cb82207148e73f57eff6ddb68e942e00a0c481e.png",
+              "sha256": "6c6d9635ec88f2f66921345d4cb82207148e73f57eff6ddb68e942e00a0c481e"
+            },
+            "payloadBytes": 880985,
+            "us": {
+              "ax.end": 55266,
+              "ax.start": 42,
+              "image.end": 146674,
+              "image.start": 47,
+              "ready": 154190
+            }
+          },
+          "image": {
+            "at": 1798727098105,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "50dd07cd-20a0-4a70-8f78-8acf1a9fc1a7",
+            "image": {
+              "bytes": 650147,
+              "file": "inputs/6c6d9635ec88f2f66921345d4cb82207148e73f57eff6ddb68e942e00a0c481e.png",
+              "sha256": "6c6d9635ec88f2f66921345d4cb82207148e73f57eff6ddb68e942e00a0c481e"
+            },
+            "payloadBytes": 867133,
+            "us": {
+              "image.end": 215054,
+              "image.start": 85,
+              "ready": 217102
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "coins",
+      "firstRecording": {
+        "sha256": "da3671f610b6739e68fea1321c7aef561c8ac22cff296469dca4283ffeb053a2"
+      },
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63618,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "00508b9671c84713817ec7fd08645b8bed7af686ae86cc2a66634f3977b1d908"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727109144,
+            "ax": {
+              "blocks": 527,
+              "sha256": "f36f3bbb18b17a148f8444e06b7e5dd9980d1d7e80833522b15ffe5ccd55e6a6",
+              "textBytes": 6182
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "6738f97f-ff80-46e9-b16f-25d41ad7ec70",
+            "payloadBytes": 24411,
+            "us": {
+              "ax.end": 105816,
+              "ax.start": 110,
+              "ready": 108968
+            }
+          },
+          "hybrid": {
+            "at": 1798727109475,
+            "ax": {
+              "blocks": 527,
+              "sha256": "f36f3bbb18b17a148f8444e06b7e5dd9980d1d7e80833522b15ffe5ccd55e6a6",
+              "textBytes": 6182
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "4e7646ad-cba8-417d-acd2-97ab6714633a",
+            "image": {
+              "bytes": 457936,
+              "sha256": "2ab6950018d666f0092be110ace4c663154f9feabf6004f2a8787dcbf4961ed6"
+            },
+            "payloadBytes": 635035,
+            "us": {
+              "ax.end": 75847,
+              "ax.start": 29,
+              "image.end": 144643,
+              "image.start": 29,
+              "ready": 146548
+            }
+          },
+          "image": {
+            "at": 1798727109257,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "202083e0-3cb2-44f8-b42a-deaa4ad5f3f3",
+            "image": {
+              "bytes": 458176,
+              "sha256": "dccc687257d6f50a6995ea0101467a92dac55af7fa0a5ad9a852b56ca5581919"
+            },
+            "payloadBytes": 611173,
+            "us": {
+              "image.end": 206419,
+              "image.start": 33,
+              "ready": 210993
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727179706,
+            "ax": {
+              "blocks": 531,
+              "sha256": "a94fbdc314625dd465c001ea8a8c2ac45b87565e3964572e7bb36cd0ea3ca465",
+              "textBytes": 6284
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "30e8b52c-5044-4a40-9e59-4435b1889792",
+            "payloadBytes": 24649,
+            "us": {
+              "ax.end": 117954,
+              "ax.start": 86,
+              "ready": 120205
+            }
+          },
+          "hybrid": {
+            "at": 1798727179435,
+            "ax": {
+              "blocks": 531,
+              "sha256": "a94fbdc314625dd465c001ea8a8c2ac45b87565e3964572e7bb36cd0ea3ca465",
+              "textBytes": 6284
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "33dcbd12-2816-4cc9-9aa0-4b03222cdb19",
+            "image": {
+              "bytes": 602963,
+              "sha256": "ab2a3868be3d3c611b92b39b25e2fa7c2126e97cf1f223a014df29e6c400a905"
+            },
+            "payloadBytes": 828641,
+            "us": {
+              "ax.end": 144770,
+              "ax.start": 51,
+              "image.end": 205579,
+              "image.start": 39,
+              "ready": 237468
+            }
+          },
+          "image": {
+            "at": 1798727179121,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "16407a60-9721-4804-98ff-ed2855c864b5",
+            "image": {
+              "bytes": 603545,
+              "sha256": "6909e803c020f0f7c921dcfb8a1507485e27a1c689342050f0e186d9f0327388"
+            },
+            "payloadBytes": 804997,
+            "us": {
+              "image.end": 292791,
+              "image.start": 153,
+              "ready": 301414
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "fetch",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63674,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "ab5924505023248197b0ee046ebde5705d17030b5afc3701dde11830fa8eaade"
+      },
+      "scroll": [
+        660,
+        630,
+        -706
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727138702,
+            "ax": {
+              "blocks": 17,
+              "sha256": "b6b704d0d0316c3f8adb9a2ccc7aa47ddf7a2b3ca22d82fc502b535d1eebe160",
+              "textBytes": 499
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "1f77822c-b660-454e-8e43-84c92506a5bd",
+            "payloadBytes": 1335,
+            "us": {
+              "ax.end": 54974,
+              "ax.start": 73,
+              "ready": 58581
+            }
+          },
+          "hybrid": {
+            "at": 1798727138994,
+            "ax": {
+              "blocks": 17,
+              "sha256": "b6b704d0d0316c3f8adb9a2ccc7aa47ddf7a2b3ca22d82fc502b535d1eebe160",
+              "textBytes": 499
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "92328a78-80dd-497b-bef5-96e270c0d103",
+            "image": {
+              "bytes": 662151,
+              "sha256": "8abb423851c40846518e339f098c75689f6174ae1790d4fc11843279ab604de0"
+            },
+            "payloadBytes": 884243,
+            "us": {
+              "ax.end": 18301,
+              "ax.start": 42,
+              "image.end": 146676,
+              "image.start": 47,
+              "ready": 149093
+            }
+          },
+          "image": {
+            "at": 1798727138768,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "52db9f1a-3651-4aa3-b627-e1176f06c7df",
+            "image": {
+              "bytes": 662151,
+              "sha256": "8abb423851c40846518e339f098c75689f6174ae1790d4fc11843279ab604de0"
+            },
+            "payloadBytes": 883137,
+            "us": {
+              "image.end": 218929,
+              "image.start": 47,
+              "ready": 221273
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727140048,
+            "ax": {
+              "blocks": 17,
+              "sha256": "b6b704d0d0316c3f8adb9a2ccc7aa47ddf7a2b3ca22d82fc502b535d1eebe160",
+              "textBytes": 499
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "3c2bbc83-4f50-4911-97f0-ce1f49a109ac",
+            "payloadBytes": 1335,
+            "us": {
+              "ax.end": 16712,
+              "ax.start": 29,
+              "ready": 18967
+            }
+          },
+          "hybrid": {
+            "at": 1798727139887,
+            "ax": {
+              "blocks": 17,
+              "sha256": "b6b704d0d0316c3f8adb9a2ccc7aa47ddf7a2b3ca22d82fc502b535d1eebe160",
+              "textBytes": 499
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "34c2bc1e-deb5-4ef7-88b3-02b0aeb9f9d9",
+            "image": {
+              "bytes": 568102,
+              "sha256": "95cf9fa785f4bf371b7d194c8f379e6b0a5ba395e50eb09bc09add6e28cca400"
+            },
+            "payloadBytes": 758847,
+            "us": {
+              "ax.end": 48297,
+              "ax.start": 43,
+              "image.end": 152885,
+              "image.start": 44,
+              "ready": 155090
+            }
+          },
+          "image": {
+            "at": 1798727139604,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9375159a-6d6f-4cd5-8fc4-c00ae0691fbe",
+            "image": {
+              "bytes": 568102,
+              "sha256": "95cf9fa785f4bf371b7d194c8f379e6b0a5ba395e50eb09bc09add6e28cca400"
+            },
+            "payloadBytes": 757741,
+            "us": {
+              "image.end": 271621,
+              "image.start": 132,
+              "ready": 277552
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "join",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63545,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-join.mp4",
+        "sha256": "3ec6ad259de99157b8f3a5f05d25f45c754792cc36565e64e812c4aeaeadc21b"
+      },
+      "scroll": [
+        320,
+        508,
+        -340
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727064656,
+            "ax": {
+              "blocks": 249,
+              "file": "inputs/8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e.json",
+              "sha256": "8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e",
+              "textBytes": 3706
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "4d1ce5be-25b5-4e56-88c2-bfe7a4f17678",
+            "payloadBytes": 12456,
+            "us": {
+              "ax.end": 60512,
+              "ax.start": 101,
+              "ready": 62310
+            }
+          },
+          "hybrid": {
+            "at": 1798727064948,
+            "ax": {
+              "blocks": 249,
+              "file": "inputs/8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e.json",
+              "sha256": "8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e",
+              "textBytes": 3706
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "1cce1aa0-2f59-44aa-9511-d15051bafd70",
+            "image": {
+              "bytes": 680573,
+              "file": "inputs/b37c4ec70c97d789e645f68f4e3fa4c16069960a9086068a75d726327cac4f97.png",
+              "sha256": "b37c4ec70c97d789e645f68f4e3fa4c16069960a9086068a75d726327cac4f97"
+            },
+            "payloadBytes": 919928,
+            "us": {
+              "ax.end": 28835,
+              "ax.start": 32,
+              "image.end": 156586,
+              "image.start": 31,
+              "ready": 158697
+            }
+          },
+          "image": {
+            "at": 1798727064720,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "4919d34c-99d6-4b9a-bcc0-eaae2d0f2dc8",
+            "image": {
+              "bytes": 680586,
+              "file": "inputs/78e127fa4879099bdfa5d3aa367cf013e23f86822de1cd7f23d226cb2418c509.png",
+              "sha256": "78e127fa4879099bdfa5d3aa367cf013e23f86822de1cd7f23d226cb2418c509"
+            },
+            "payloadBytes": 907717,
+            "us": {
+              "image.end": 215406,
+              "image.start": 29,
+              "ready": 217984
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727066007,
+            "ax": {
+              "blocks": 249,
+              "file": "inputs/8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e.json",
+              "sha256": "8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e",
+              "textBytes": 3706
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "9e1a8cc0-3320-4baf-aaa8-8c293dcf9272",
+            "payloadBytes": 12456,
+            "us": {
+              "ax.end": 38917,
+              "ax.start": 31,
+              "ready": 41524
+            }
+          },
+          "hybrid": {
+            "at": 1798727065836,
+            "ax": {
+              "blocks": 249,
+              "file": "inputs/8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e.json",
+              "sha256": "8de7a979580010348f9a30ed98f36cb15f11e47b9c69994b61f3755bb1f6299e",
+              "textBytes": 3706
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "d066bfca-9234-43e1-9551-efaa482b0691",
+            "image": {
+              "bytes": 698966,
+              "file": "inputs/8eb825854f60a261675f3e71b403873fdf6f8b17c07827bdb97beeb2ff15c566.png",
+              "sha256": "8eb825854f60a261675f3e71b403873fdf6f8b17c07827bdb97beeb2ff15c566"
+            },
+            "payloadBytes": 944452,
+            "us": {
+              "ax.end": 59071,
+              "ax.start": 34,
+              "image.end": 163551,
+              "image.start": 34,
+              "ready": 166009
+            }
+          },
+          "image": {
+            "at": 1798727065599,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9800d777-d6bb-4f7a-a97e-28b6a9063366",
+            "image": {
+              "bytes": 698966,
+              "file": "inputs/8eb825854f60a261675f3e71b403873fdf6f8b17c07827bdb97beeb2ff15c566.png",
+              "sha256": "8eb825854f60a261675f3e71b403873fdf6f8b17c07827bdb97beeb2ff15c566"
+            },
+            "payloadBytes": 932225,
+            "us": {
+              "image.end": 228721,
+              "image.start": 104,
+              "ready": 232357
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "ledger",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63594,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-ledger.mp4",
+        "sha256": "12ee58faf7e6fb6aa2483c620f14c7d76f2afaa2ef5e876be54be118de7b6013"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727093786,
+            "ax": {
+              "blocks": 282,
+              "file": "inputs/9941e17b3ab611408364b66cbde51e5ea50bba1e500faac25adf151caa6c5aaa.json",
+              "sha256": "9941e17b3ab611408364b66cbde51e5ea50bba1e500faac25adf151caa6c5aaa",
+              "textBytes": 3530
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "8b727bc6-6853-4258-847a-ec7ed5e9363d",
+            "payloadBytes": 13396,
+            "us": {
+              "ax.end": 72398,
+              "ax.start": 99,
+              "ready": 80006
+            }
+          },
+          "hybrid": {
+            "at": 1798727094099,
+            "ax": {
+              "blocks": 282,
+              "file": "inputs/9941e17b3ab611408364b66cbde51e5ea50bba1e500faac25adf151caa6c5aaa.json",
+              "sha256": "9941e17b3ab611408364b66cbde51e5ea50bba1e500faac25adf151caa6c5aaa",
+              "textBytes": 3530
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "27d6a0b0-9c8c-422e-9083-4cbd679a0f0b",
+            "image": {
+              "bytes": 684457,
+              "file": "inputs/75629ae7cbfcbcd4e69c33c464408ca825a6b18831dd2d2563e9422133780751.png",
+              "sha256": "75629ae7cbfcbcd4e69c33c464408ca825a6b18831dd2d2563e9422133780751"
+            },
+            "payloadBytes": 926048,
+            "us": {
+              "ax.end": 30055,
+              "ax.start": 31,
+              "image.end": 155440,
+              "image.start": 34,
+              "ready": 166258
+            }
+          },
+          "image": {
+            "at": 1798727093869,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "b10db9cd-0551-42de-8c15-b252f0eec6b1",
+            "image": {
+              "bytes": 684457,
+              "file": "inputs/75629ae7cbfcbcd4e69c33c464408ca825a6b18831dd2d2563e9422133780751.png",
+              "sha256": "75629ae7cbfcbcd4e69c33c464408ca825a6b18831dd2d2563e9422133780751"
+            },
+            "payloadBytes": 912881,
+            "us": {
+              "image.end": 220695,
+              "image.start": 24,
+              "ready": 222575
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727095103,
+            "ax": {
+              "blocks": 307,
+              "file": "inputs/b6be08ad74611f3f3809801ff60b7b5d230fe0d0e3bf6996d8367c2914953651.json",
+              "sha256": "b6be08ad74611f3f3809801ff60b7b5d230fe0d0e3bf6996d8367c2914953651",
+              "textBytes": 3605
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "d4086fd0-87ed-4291-a603-4a05eb96dd58",
+            "payloadBytes": 14321,
+            "us": {
+              "ax.end": 28801,
+              "ax.start": 33,
+              "ready": 31104
+            }
+          },
+          "hybrid": {
+            "at": 1798727094948,
+            "ax": {
+              "blocks": 307,
+              "file": "inputs/b6be08ad74611f3f3809801ff60b7b5d230fe0d0e3bf6996d8367c2914953651.json",
+              "sha256": "b6be08ad74611f3f3809801ff60b7b5d230fe0d0e3bf6996d8367c2914953651",
+              "textBytes": 3605
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "e7ebb83f-ccef-4283-8d45-5a8141c1ffb6",
+            "image": {
+              "bytes": 691785,
+              "file": "inputs/0ed0d589a599bfa230d653bef784ae75b3de0fbc4b4339982cb325030fb3a79a.png",
+              "sha256": "0ed0d589a599bfa230d653bef784ae75b3de0fbc4b4339982cb325030fb3a79a"
+            },
+            "payloadBytes": 936741,
+            "us": {
+              "ax.end": 68328,
+              "ax.start": 33,
+              "image.end": 144404,
+              "image.start": 31,
+              "ready": 149960
+            }
+          },
+          "image": {
+            "at": 1798727094742,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "2d74749d-9b57-4077-a104-1520437fd136",
+            "image": {
+              "bytes": 691785,
+              "file": "inputs/0ed0d589a599bfa230d653bef784ae75b3de0fbc4b4339982cb325030fb3a79a.png",
+              "sha256": "0ed0d589a599bfa230d653bef784ae75b3de0fbc4b4339982cb325030fb3a79a"
+            },
+            "payloadBytes": 922649,
+            "us": {
+              "image.end": 198666,
+              "image.start": 75,
+              "ready": 201323
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "merge",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63692,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "f1ac0bd2092e7cbcf838f81200351aaef557c8ffbe3e852dc6e7b7de0ff5751c"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727146393,
+            "ax": {
+              "blocks": 234,
+              "sha256": "203af811e11568d55cd0d16edd99555ef083ca45128adac114a993770f509083",
+              "textBytes": 5096
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "5809e9b4-601c-4056-b7e4-4fe3d0ba1d89",
+            "payloadBytes": 13333,
+            "us": {
+              "ax.end": 101156,
+              "ax.start": 101,
+              "ready": 103942
+            }
+          },
+          "hybrid": {
+            "at": 1798727146773,
+            "ax": {
+              "blocks": 234,
+              "sha256": "203af811e11568d55cd0d16edd99555ef083ca45128adac114a993770f509083",
+              "textBytes": 5096
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "3206deea-d77f-410b-88ae-ee062fac426e",
+            "image": {
+              "bytes": 503873,
+              "sha256": "a59f1f80e79fb0fb5ee22ed038780ecae96800aa5c19c7ef7b9135b225db2fc4"
+            },
+            "payloadBytes": 685205,
+            "us": {
+              "ax.end": 60713,
+              "ax.start": 53,
+              "image.end": 210872,
+              "image.start": 59,
+              "ready": 217618
+            }
+          },
+          "image": {
+            "at": 1798727146502,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "356972c6-dde0-462e-ab4f-3dc1fd7609d0",
+            "image": {
+              "bytes": 504084,
+              "sha256": "fb1e40df8f356588f02b27101cb02455624614bafab1a4c2dfbd3239339b6f06"
+            },
+            "payloadBytes": 672381,
+            "us": {
+              "image.end": 263334,
+              "image.start": 43,
+              "ready": 266733
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727148349,
+            "ax": {
+              "blocks": 237,
+              "sha256": "4aa5c22beef02c53956bd4f2dbe5fc785af332b3d6e0c036b479d2ccc8d79713",
+              "textBytes": 5159
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "2e97d1f7-8ee3-475d-8781-b4649fb54a95",
+            "payloadBytes": 13498,
+            "us": {
+              "ax.end": 53281,
+              "ax.start": 43,
+              "ready": 60179
+            }
+          },
+          "hybrid": {
+            "at": 1798727148041,
+            "ax": {
+              "blocks": 237,
+              "sha256": "4aa5c22beef02c53956bd4f2dbe5fc785af332b3d6e0c036b479d2ccc8d79713",
+              "textBytes": 5159
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "0b8be33c-b838-4ffd-a65a-4933972c1366",
+            "image": {
+              "bytes": 574125,
+              "sha256": "269eda401fb22bc76e78b89fe856f0a20132597386df0537ae3dbbd44834cca7"
+            },
+            "payloadBytes": 779038,
+            "us": {
+              "ax.end": 163106,
+              "ax.start": 371,
+              "image.end": 288970,
+              "image.start": 1032,
+              "ready": 291586
+            }
+          },
+          "image": {
+            "at": 1798727147657,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9a3ab845-d971-48a8-82e9-4157646f2924",
+            "image": {
+              "bytes": 574927,
+              "sha256": "6ab2b0b986458a62988c0c4902fa3a8a29872a5ab7d3c37b7e1e5063602bc375"
+            },
+            "payloadBytes": 766841,
+            "us": {
+              "image.end": 343945,
+              "image.start": 84,
+              "ready": 354955
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "page",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63582,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-page.mp4",
+        "sha256": "5ca0005dd1dae61508829379171dfe35b52278e474c2feae62cb578548c84dfd"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727086355,
+            "ax": {
+              "blocks": 292,
+              "file": "inputs/80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4.json",
+              "sha256": "80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4",
+              "textBytes": 3537
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "e394be1e-5ba2-42d8-95ad-9838d2c43de5",
+            "payloadBytes": 13737,
+            "us": {
+              "ax.end": 69285,
+              "ax.start": 82,
+              "ready": 72366
+            }
+          },
+          "hybrid": {
+            "at": 1798727086667,
+            "ax": {
+              "blocks": 292,
+              "file": "inputs/80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4.json",
+              "sha256": "80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4",
+              "textBytes": 3537
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "4f8fbd02-8895-4dd3-a891-266f5b14884f",
+            "image": {
+              "bytes": 661979,
+              "file": "inputs/98abae7ccf8ded94e0dfd665130c23d0eef7bf2f594c165730711847bed905a3.png",
+              "sha256": "98abae7ccf8ded94e0dfd665130c23d0eef7bf2f594c165730711847bed905a3"
+            },
+            "payloadBytes": 896417,
+            "us": {
+              "ax.end": 38728,
+              "ax.start": 33,
+              "image.end": 160048,
+              "image.start": 36,
+              "ready": 164251
+            }
+          },
+          "image": {
+            "at": 1798727086436,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "81b6db67-aec6-45e4-b77a-ee7c220e02dc",
+            "image": {
+              "bytes": 661979,
+              "file": "inputs/98abae7ccf8ded94e0dfd665130c23d0eef7bf2f594c165730711847bed905a3.png",
+              "sha256": "98abae7ccf8ded94e0dfd665130c23d0eef7bf2f594c165730711847bed905a3"
+            },
+            "payloadBytes": 882909,
+            "us": {
+              "image.end": 220847,
+              "image.start": 28,
+              "ready": 223866
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727087953,
+            "ax": {
+              "blocks": 292,
+              "file": "inputs/80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4.json",
+              "sha256": "80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4",
+              "textBytes": 3537
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "1af2e91a-f6db-423c-a739-17d504b88b31",
+            "payloadBytes": 13737,
+            "us": {
+              "ax.end": 34335,
+              "ax.start": 29,
+              "ready": 36149
+            }
+          },
+          "hybrid": {
+            "at": 1798727087785,
+            "ax": {
+              "blocks": 292,
+              "file": "inputs/80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4.json",
+              "sha256": "80595d4c44e150ace33f55536e847838457c5f445e9349a9ff7ef0169d3939c4",
+              "textBytes": 3537
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "109d8920-5607-4c96-b5bd-362cf848e667",
+            "image": {
+              "bytes": 639901,
+              "file": "inputs/5c2b1cbb4623f0d4e21f5c2515aee24854faca60922b55a1c729ecf6d5d59273.png",
+              "sha256": "5c2b1cbb4623f0d4e21f5c2515aee24854faca60922b55a1c729ecf6d5d59273"
+            },
+            "payloadBytes": 866981,
+            "us": {
+              "ax.end": 64429,
+              "ax.start": 29,
+              "image.end": 160197,
+              "image.start": 28,
+              "ready": 162809
+            }
+          },
+          "image": {
+            "at": 1798727087575,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "d7c2612b-17c2-4bf4-b9ce-a00a5e4b6fd5",
+            "image": {
+              "bytes": 639901,
+              "file": "inputs/5c2b1cbb4623f0d4e21f5c2515aee24854faca60922b55a1c729ecf6d5d59273.png",
+              "sha256": "5c2b1cbb4623f0d4e21f5c2515aee24854faca60922b55a1c729ecf6d5d59273"
+            },
+            "payloadBytes": 853473,
+            "us": {
+              "image.end": 203825,
+              "image.start": 85,
+              "ready": 206628
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "plan",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63570,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-plan.mp4",
+        "sha256": "17b1bb6487a72433c62ee64be99f4f4bec24930fc4b5b8bebc98b9bcd022904b"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727083056,
+            "ax": {
+              "blocks": 297,
+              "file": "inputs/f3e39a7d00b7e4d6b6af2f3036c9938c45c6a0b2e38a218b3245c9bdcabdd5e2.json",
+              "sha256": "f3e39a7d00b7e4d6b6af2f3036c9938c45c6a0b2e38a218b3245c9bdcabdd5e2",
+              "textBytes": 3463
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "5d301546-fec4-4f75-9193-5d2b3803fa79",
+            "payloadBytes": 13883,
+            "us": {
+              "ax.end": 66350,
+              "ax.start": 102,
+              "ready": 68713
+            }
+          },
+          "hybrid": {
+            "at": 1798727083393,
+            "ax": {
+              "blocks": 297,
+              "file": "inputs/f3e39a7d00b7e4d6b6af2f3036c9938c45c6a0b2e38a218b3245c9bdcabdd5e2.json",
+              "sha256": "f3e39a7d00b7e4d6b6af2f3036c9938c45c6a0b2e38a218b3245c9bdcabdd5e2",
+              "textBytes": 3463
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "fbeda8d7-7179-40c8-82c1-2757de6b5731",
+            "image": {
+              "bytes": 691763,
+              "file": "inputs/120a60d32bbc914dec008dc8e83629f89819ff01f5c2f750274b74bdf1a81afa.png",
+              "sha256": "120a60d32bbc914dec008dc8e83629f89819ff01f5c2f750274b74bdf1a81afa"
+            },
+            "payloadBytes": 936275,
+            "us": {
+              "ax.end": 34415,
+              "ax.start": 35,
+              "image.end": 147720,
+              "image.start": 35,
+              "ready": 149738
+            }
+          },
+          "image": {
+            "at": 1798727083130,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "a08a8737-2faf-4d36-8607-ee8608050562",
+            "image": {
+              "bytes": 691763,
+              "file": "inputs/120a60d32bbc914dec008dc8e83629f89819ff01f5c2f750274b74bdf1a81afa.png",
+              "sha256": "120a60d32bbc914dec008dc8e83629f89819ff01f5c2f750274b74bdf1a81afa"
+            },
+            "payloadBytes": 922621,
+            "us": {
+              "image.end": 246010,
+              "image.start": 40,
+              "ready": 257010
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727084336,
+            "ax": {
+              "blocks": 310,
+              "file": "inputs/24527dfcbd042e93b796e747704e891b7fa689e223762759bbd805237821a82b.json",
+              "sha256": "24527dfcbd042e93b796e747704e891b7fa689e223762759bbd805237821a82b",
+              "textBytes": 3492
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "dfadfcdd-0994-4855-b884-e03e7f35f9be",
+            "payloadBytes": 14354,
+            "us": {
+              "ax.end": 26903,
+              "ax.start": 31,
+              "ready": 28844
+            }
+          },
+          "hybrid": {
+            "at": 1798727084190,
+            "ax": {
+              "blocks": 310,
+              "file": "inputs/24527dfcbd042e93b796e747704e891b7fa689e223762759bbd805237821a82b.json",
+              "sha256": "24527dfcbd042e93b796e747704e891b7fa689e223762759bbd805237821a82b",
+              "textBytes": 3492
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "beb2cb54-1767-40a8-b5eb-0668b10665fe",
+            "image": {
+              "bytes": 658433,
+              "file": "inputs/fc1717ef7e364b34bb00b86851c91f29dddb4b4770297c07edccd88313bc5fff.png",
+              "sha256": "fc1717ef7e364b34bb00b86851c91f29dddb4b4770297c07edccd88313bc5fff"
+            },
+            "payloadBytes": 892306,
+            "us": {
+              "ax.end": 57113,
+              "ax.start": 35,
+              "image.end": 138664,
+              "image.start": 35,
+              "ready": 140437
+            }
+          },
+          "image": {
+            "at": 1798727083971,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "6a522bf8-3835-43f2-ae0f-da32f027b288",
+            "image": {
+              "bytes": 658433,
+              "file": "inputs/fc1717ef7e364b34bb00b86851c91f29dddb4b4770297c07edccd88313bc5fff.png",
+              "sha256": "fc1717ef7e364b34bb00b86851c91f29dddb4b4770297c07edccd88313bc5fff"
+            },
+            "payloadBytes": 878181,
+            "us": {
+              "image.end": 210199,
+              "image.start": 102,
+              "ready": 214654
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "pool",
+      "firstRecording": {
+        "file": "recordings/chrome-pool-first.mp4",
+        "sha256": "8eafb550f40a5928816ab42062d1b385ddeaa2aab69a40fa6b05a5b452ab8108"
+      },
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63612,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-pool.mp4",
+        "sha256": "b8b36a7427d9c60b8774fca6ebd3015593b06a5a4a8385604580b5bd518d3c1d"
+      },
+      "scroll": [
+        320,
+        508,
+        -300
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727103791,
+            "ax": {
+              "blocks": 271,
+              "file": "inputs/d0d2f0f10eb6d484bc466527c20ccded3e909574b0fedaec238eb132369d633f.json",
+              "sha256": "d0d2f0f10eb6d484bc466527c20ccded3e909574b0fedaec238eb132369d633f",
+              "textBytes": 3687
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "a226008a-0812-4414-9029-3f58878c6a3b",
+            "payloadBytes": 13175,
+            "us": {
+              "ax.end": 62762,
+              "ax.start": 113,
+              "ready": 69184
+            }
+          },
+          "hybrid": {
+            "at": 1798727104127,
+            "ax": {
+              "blocks": 271,
+              "file": "inputs/d0d2f0f10eb6d484bc466527c20ccded3e909574b0fedaec238eb132369d633f.json",
+              "sha256": "d0d2f0f10eb6d484bc466527c20ccded3e909574b0fedaec238eb132369d633f",
+              "textBytes": 3687
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "7ddb5311-02dd-408c-982d-09f629459160",
+            "image": {
+              "bytes": 664786,
+              "file": "inputs/a6fc630285f294f1a12475a4f58b22f90b82af88df3a16765b8091a55c3c28af.png",
+              "sha256": "a6fc630285f294f1a12475a4f58b22f90b82af88df3a16765b8091a55c3c28af"
+            },
+            "payloadBytes": 899599,
+            "us": {
+              "ax.end": 80856,
+              "ax.start": 237,
+              "image.end": 194095,
+              "image.start": 439,
+              "ready": 196871
+            }
+          },
+          "image": {
+            "at": 1798727103868,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "c97223f4-23f9-4c45-8856-161248a5eedf",
+            "image": {
+              "bytes": 664786,
+              "file": "inputs/a6fc630285f294f1a12475a4f58b22f90b82af88df3a16765b8091a55c3c28af.png",
+              "sha256": "a6fc630285f294f1a12475a4f58b22f90b82af88df3a16765b8091a55c3c28af"
+            },
+            "payloadBytes": 886653,
+            "us": {
+              "image.end": 245691,
+              "image.start": 35,
+              "ready": 252444
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727181788,
+            "ax": {
+              "blocks": 302,
+              "file": "inputs/6fd60576532556f6c657985162fb453139b659dee81fa5d901879289b5038859.json",
+              "sha256": "6fd60576532556f6c657985162fb453139b659dee81fa5d901879289b5038859",
+              "textBytes": 3766
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "18d5ba3d-223e-4ba4-8a43-0cb75f2518fa",
+            "payloadBytes": 14308,
+            "us": {
+              "ax.end": 85634,
+              "ax.start": 38,
+              "ready": 100904
+            }
+          },
+          "hybrid": {
+            "at": 1798727181555,
+            "ax": {
+              "blocks": 302,
+              "file": "inputs/6fd60576532556f6c657985162fb453139b659dee81fa5d901879289b5038859.json",
+              "sha256": "6fd60576532556f6c657985162fb453139b659dee81fa5d901879289b5038859",
+              "textBytes": 3766
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "9e351eb5-855b-472b-8191-741be6b64f21",
+            "image": {
+              "bytes": 653047,
+              "file": "inputs/75176a731469cdbafdcf69b145dd1dc71e49ffae6560d692a01037e2fa91ac5c.png",
+              "sha256": "75176a731469cdbafdcf69b145dd1dc71e49ffae6560d692a01037e2fa91ac5c"
+            },
+            "payloadBytes": 885080,
+            "us": {
+              "ax.end": 101753,
+              "ax.start": 35,
+              "image.end": 223427,
+              "image.start": 102,
+              "ready": 225963
+            }
+          },
+          "image": {
+            "at": 1798727181240,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "b400d04f-9aa4-46a1-88d8-748d600d9e44",
+            "image": {
+              "bytes": 653032,
+              "file": "inputs/b4168a8e5c08608fb7cc83544401f54e169d3907e9600f9eed93191a93c10719.png",
+              "sha256": "b4168a8e5c08608fb7cc83544401f54e169d3907e9600f9eed93191a93c10719"
+            },
+            "payloadBytes": 870981,
+            "us": {
+              "image.end": 293683,
+              "image.start": 203,
+              "ready": 304601
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "projects",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63629,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "d59664c53477aa00315740cf19bb839862907d194ba461b59eed27e484a33c2e"
+      },
+      "scroll": [
+        478,
+        665,
+        -675
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727117223,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "15da32da-b21f-4e1d-89d2-08b740ee2fe8",
+            "payloadBytes": 4157,
+            "us": {
+              "ax.end": 53053,
+              "ax.start": 122,
+              "ready": 62848
+            }
+          },
+          "hybrid": {
+            "at": 1798727117544,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "55d30b77-3f7d-4539-9349-70d3a2c0ee69",
+            "image": {
+              "bytes": 383199,
+              "sha256": "1e8b630f5f6c5abc7980518c10f511166b037e2e4051b44a898d4ad03b74d555"
+            },
+            "payloadBytes": 515129,
+            "us": {
+              "ax.end": 17363,
+              "ax.start": 32,
+              "image.end": 143494,
+              "image.start": 31,
+              "ready": 147554
+            }
+          },
+          "image": {
+            "at": 1798727117299,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9828c7af-617d-46a0-b0ec-5a925234f477",
+            "image": {
+              "bytes": 383199,
+              "sha256": "1e8b630f5f6c5abc7980518c10f511166b037e2e4051b44a898d4ad03b74d555"
+            },
+            "payloadBytes": 511201,
+            "us": {
+              "image.end": 219755,
+              "image.start": 33,
+              "ready": 235993
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727120919,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "f351b297-f550-4e0c-adeb-13516cbbc47e",
+            "payloadBytes": 4157,
+            "us": {
+              "ax.end": 17048,
+              "ax.start": 22,
+              "ready": 22416
+            }
+          },
+          "hybrid": {
+            "at": 1798727120765,
+            "ax": {
+              "blocks": 87,
+              "sha256": "6e96093939cf00b4b9a271bd16e61732f3816b9093f29269fe77b11f1f30817f",
+              "textBytes": 931
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "ae4813bf-173b-46aa-9560-1355d57c93fc",
+            "image": {
+              "bytes": 376990,
+              "sha256": "6c12a7326eb6d47d70a330417301aae2fb6851b9ce38d98485206d1aaf6d4640"
+            },
+            "payloadBytes": 506853,
+            "us": {
+              "ax.end": 42856,
+              "ax.start": 36,
+              "image.end": 148796,
+              "image.start": 36,
+              "ready": 150803
+            }
+          },
+          "image": {
+            "at": 1798727120542,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "f01b3f83-ba2e-4373-88d3-28a8a874c229",
+            "image": {
+              "bytes": 376990,
+              "sha256": "6c12a7326eb6d47d70a330417301aae2fb6851b9ce38d98485206d1aaf6d4640"
+            },
+            "payloadBytes": 502925,
+            "us": {
+              "image.end": 216088,
+              "image.start": 106,
+              "ready": 218412
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "retry",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63606,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/chrome-retry.mp4",
+        "sha256": "e48d5f603bdda5a0967ed93fbc37bf11a70f3581ca4bd2dd149b5129d5a982a4"
+      },
+      "scroll": [
+        320,
+        508,
+        -340
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727100674,
+            "ax": {
+              "blocks": 290,
+              "file": "inputs/e4feaba7e7ea97efa9b9e5f43ca69778d742cc6053bc8e97da755d5b80a438ac.json",
+              "sha256": "e4feaba7e7ea97efa9b9e5f43ca69778d742cc6053bc8e97da755d5b80a438ac",
+              "textBytes": 3564
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "b6ad6c66-a1ed-4968-993f-9c8def4889dc",
+            "payloadBytes": 13698,
+            "us": {
+              "ax.end": 66811,
+              "ax.start": 93,
+              "ready": 68913
+            }
+          },
+          "hybrid": {
+            "at": 1798727100977,
+            "ax": {
+              "blocks": 290,
+              "file": "inputs/e4feaba7e7ea97efa9b9e5f43ca69778d742cc6053bc8e97da755d5b80a438ac.json",
+              "sha256": "e4feaba7e7ea97efa9b9e5f43ca69778d742cc6053bc8e97da755d5b80a438ac",
+              "textBytes": 3564
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "92d9bd2b-c229-4199-8516-364dbe6eeb85",
+            "image": {
+              "bytes": 660294,
+              "file": "inputs/62a9f9033b56ace4c7b3d5b2caf59db58569d40820cd30f5712faf9585a3d4d7.png",
+              "sha256": "62a9f9033b56ace4c7b3d5b2caf59db58569d40820cd30f5712faf9585a3d4d7"
+            },
+            "payloadBytes": 894130,
+            "us": {
+              "ax.end": 31227,
+              "ax.start": 33,
+              "image.end": 150708,
+              "image.start": 32,
+              "ready": 159171
+            }
+          },
+          "image": {
+            "at": 1798727100748,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "61a5d044-52bc-4df9-a557-358aa0f762de",
+            "image": {
+              "bytes": 660294,
+              "file": "inputs/62a9f9033b56ace4c7b3d5b2caf59db58569d40820cd30f5712faf9585a3d4d7.png",
+              "sha256": "62a9f9033b56ace4c7b3d5b2caf59db58569d40820cd30f5712faf9585a3d4d7"
+            },
+            "payloadBytes": 880661,
+            "us": {
+              "image.end": 210541,
+              "image.start": 32,
+              "ready": 220798
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727101934,
+            "ax": {
+              "blocks": 300,
+              "file": "inputs/770f1178f774cc09703f4fd223d2e36af13f94485380af070922b10c7cdf9571.json",
+              "sha256": "770f1178f774cc09703f4fd223d2e36af13f94485380af070922b10c7cdf9571",
+              "textBytes": 3597
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "3a8548d2-8341-48c9-a906-216e60978f2a",
+            "payloadBytes": 14071,
+            "us": {
+              "ax.end": 26320,
+              "ax.start": 32,
+              "ready": 30415
+            }
+          },
+          "hybrid": {
+            "at": 1798727101767,
+            "ax": {
+              "blocks": 300,
+              "file": "inputs/770f1178f774cc09703f4fd223d2e36af13f94485380af070922b10c7cdf9571.json",
+              "sha256": "770f1178f774cc09703f4fd223d2e36af13f94485380af070922b10c7cdf9571",
+              "textBytes": 3597
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "d5521366-8560-4cd7-94b2-f1cdffaf4e40",
+            "image": {
+              "bytes": 620491,
+              "file": "inputs/6c67e73a3199ac31a4338df869381c920a9d0db6df022b452af2bf249754f4f1.png",
+              "sha256": "6c67e73a3199ac31a4338df869381c920a9d0db6df022b452af2bf249754f4f1"
+            },
+            "payloadBytes": 841435,
+            "us": {
+              "ax.end": 57407,
+              "ax.start": 30,
+              "image.end": 152760,
+              "image.start": 30,
+              "ready": 158802
+            }
+          },
+          "image": {
+            "at": 1798727101555,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "0d3416bc-986a-4827-8451-f3ffbb16bc3a",
+            "image": {
+              "bytes": 620491,
+              "file": "inputs/6c67e73a3199ac31a4338df869381c920a9d0db6df022b452af2bf249754f4f1.png",
+              "sha256": "6c67e73a3199ac31a4338df869381c920a9d0db6df022b452af2bf249754f4f1"
+            },
+            "payloadBytes": 827593,
+            "us": {
+              "image.end": 202454,
+              "image.start": 79,
+              "ready": 204732
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "storage",
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63686,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "540f675161fbeb16caa6f9c65fa5ba18ae22cbc3e4652fec86af6e66e323a5d8"
+      },
+      "scroll": [
+        660,
+        630,
+        -706
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727142390,
+            "ax": {
+              "blocks": 19,
+              "sha256": "9535f751396e9468ceda1ae30349f25242ee13fbb9ac09c15ca9a14e11118f44",
+              "textBytes": 613
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "a985dc45-478c-4760-b7db-92fa75a433aa",
+            "payloadBytes": 1521,
+            "us": {
+              "ax.end": 51709,
+              "ax.start": 73,
+              "ready": 60927
+            }
+          },
+          "hybrid": {
+            "at": 1798727142706,
+            "ax": {
+              "blocks": 19,
+              "sha256": "9535f751396e9468ceda1ae30349f25242ee13fbb9ac09c15ca9a14e11118f44",
+              "textBytes": 613
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "81d907b9-59af-4b4b-99b2-a4f8010ee245",
+            "image": {
+              "bytes": 656001,
+              "sha256": "66814fe13f14828798236279b6bdbde060d9d9dc4adc584abf56703562fc8031"
+            },
+            "payloadBytes": 876229,
+            "us": {
+              "ax.end": 27842,
+              "ax.start": 48,
+              "image.end": 157543,
+              "image.start": 48,
+              "ready": 160051
+            }
+          },
+          "image": {
+            "at": 1798727142455,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "99311502-a802-4b58-8dc0-ce9927ff3b7b",
+            "image": {
+              "bytes": 656001,
+              "sha256": "66814fe13f14828798236279b6bdbde060d9d9dc4adc584abf56703562fc8031"
+            },
+            "payloadBytes": 874937,
+            "us": {
+              "image.end": 237342,
+              "image.start": 36,
+              "ready": 245635
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727143753,
+            "ax": {
+              "blocks": 19,
+              "sha256": "9535f751396e9468ceda1ae30349f25242ee13fbb9ac09c15ca9a14e11118f44",
+              "textBytes": 613
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "22107ae9-ce77-43e0-a751-57208396cd43",
+            "payloadBytes": 1521,
+            "us": {
+              "ax.end": 20931,
+              "ax.start": 31,
+              "ready": 23262
+            }
+          },
+          "hybrid": {
+            "at": 1798727143592,
+            "ax": {
+              "blocks": 19,
+              "sha256": "9535f751396e9468ceda1ae30349f25242ee13fbb9ac09c15ca9a14e11118f44",
+              "textBytes": 613
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "5bc63950-2504-4f19-b1cb-1f316b210949",
+            "image": {
+              "bytes": 654811,
+              "sha256": "4e8dce64342f1482a52683423549591e91256114bbc951f75bb9ed1d2acb46d4"
+            },
+            "payloadBytes": 874645,
+            "us": {
+              "ax.end": 47937,
+              "ax.start": 37,
+              "image.end": 152450,
+              "image.start": 37,
+              "ready": 156585
+            }
+          },
+          "image": {
+            "at": 1798727143368,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "223ef3e1-c5bc-4fcf-ae32-831f15cdfe23",
+            "image": {
+              "bytes": 654811,
+              "sha256": "4e8dce64342f1482a52683423549591e91256114bbc951f75bb9ed1d2acb46d4"
+            },
+            "payloadBytes": 873353,
+            "us": {
+              "image.end": 216515,
+              "image.start": 79,
+              "ready": 219209
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "water",
+      "firstRecording": {
+        "sha256": "2bc1f8839bc52cf428625d147546f0ffe9341365728408545d4bb2ea3c75e534"
+      },
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63640,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "dbc56d8c6e185b042cd828607aba6f720eba8266f5d54dded4197b484414242e"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727123475,
+            "ax": {
+              "blocks": 185,
+              "sha256": "16bfc1015583ec728d85a0d4daca4269794f8914d5db2cc8211c2a97aeeaaf47",
+              "textBytes": 3732
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "c95de126-d9a4-47b0-8b9d-3e08b510c944",
+            "payloadBytes": 10289,
+            "us": {
+              "ax.end": 84114,
+              "ax.start": 88,
+              "ready": 89289
+            }
+          },
+          "hybrid": {
+            "at": 1798727123808,
+            "ax": {
+              "blocks": 274,
+              "sha256": "23644aaaa9c47cc4111b73fb87d2195d0983ec4f389d8b855173f46501832025",
+              "textBytes": 22080
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "dad329c1-30a2-4309-a9e7-12d89583b9cc",
+            "image": {
+              "bytes": 441253,
+              "sha256": "b65e288341a6066a9332a81379d831c9fc0c906e27eae6beb4d451f8eccee46c"
+            },
+            "payloadBytes": 620098,
+            "us": {
+              "ax.end": 102264,
+              "ax.start": 34,
+              "image.end": 199189,
+              "image.start": 34,
+              "ready": 208460
+            }
+          },
+          "image": {
+            "at": 1798727123570,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9491807c-3498-494f-ab08-d5e6e3e59311",
+            "image": {
+              "bytes": 441434,
+              "sha256": "7ef2d8537da3dbadc3b25dded8a3ac441f6adb37cd2b64906b4aa58f7345e298"
+            },
+            "payloadBytes": 588849,
+            "us": {
+              "image.end": 229445,
+              "image.start": 38,
+              "ready": 231786
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727177632,
+            "ax": {
+              "blocks": 275,
+              "sha256": "b8ea1afe3b9fdec532183417dbbe2190490e48ef791399b333552a6440357831",
+              "textBytes": 22133
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "fcdbf597-b769-4620-8a29-90a8436cfc2d",
+            "payloadBytes": 31805,
+            "us": {
+              "ax.end": 47082,
+              "ax.start": 42,
+              "ready": 53282
+            }
+          },
+          "hybrid": {
+            "at": 1798727177458,
+            "ax": {
+              "blocks": 275,
+              "sha256": "b8ea1afe3b9fdec532183417dbbe2190490e48ef791399b333552a6440357831",
+              "textBytes": 22133
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "496ea2fa-26fe-4f62-a009-334e1c7308d4",
+            "image": {
+              "bytes": 497173,
+              "sha256": "af0c8e56741eecddaed3a224313999f23e81bca07d5acf49a51474d9616a1b9e"
+            },
+            "payloadBytes": 694745,
+            "us": {
+              "ax.end": 83122,
+              "ax.start": 36,
+              "image.end": 159933,
+              "image.start": 53,
+              "ready": 162037
+            }
+          },
+          "image": {
+            "at": 1798727177144,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "4f00e013-a6cd-4a24-952e-7f94c1a8a7d2",
+            "image": {
+              "bytes": 496826,
+              "sha256": "dc821ebca53f80bbd7e300052ddcdd49d370ade868045331660a66b4fd759e4a"
+            },
+            "payloadBytes": 662705,
+            "us": {
+              "image.end": 305580,
+              "image.start": 161,
+              "ready": 308602
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "chrome",
+      "case": "words",
+      "firstRecording": {
+        "sha256": "7d51c00d9cd688951dea770f6600ad6af14dc30a3801e5fe92b62a06b3648a70"
+      },
+      "frame": {
+        "app": "com.google.Chrome",
+        "builtIn": true,
+        "height": 950,
+        "pid": 79539,
+        "scale": 2,
+        "version": "159.0.8154.113",
+        "width": 1512,
+        "windowId": 63651,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "1515d908d8ae3b8a142a829727534a13e41bff67e8c4d0613e3946c42dc2e9b6"
+      },
+      "scroll": [
+        316,
+        640,
+        -604
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727128912,
+            "ax": {
+              "blocks": 214,
+              "sha256": "a95c7bf8d183985aea660c77a4b667bb8b90fa8d8ecd58923e7fb9560b5ae945",
+              "textBytes": 4925
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "73c5cc00-392c-41db-a758-7932777e0ebc",
+            "payloadBytes": 12652,
+            "us": {
+              "ax.end": 83398,
+              "ax.start": 100,
+              "ready": 92027
+            }
+          },
+          "hybrid": {
+            "at": 1798727129258,
+            "ax": {
+              "blocks": 214,
+              "sha256": "a95c7bf8d183985aea660c77a4b667bb8b90fa8d8ecd58923e7fb9560b5ae945",
+              "textBytes": 4925
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "7bad4d9b-68b6-4d05-8841-5751a2e9819e",
+            "image": {
+              "bytes": 486321,
+              "sha256": "baae4a21a993faa36749186309b7635882695db95f3ee42e54e9785d14a6c0e6"
+            },
+            "payloadBytes": 661120,
+            "us": {
+              "ax.end": 46818,
+              "ax.start": 24,
+              "image.end": 157954,
+              "image.start": 27,
+              "ready": 159944
+            }
+          },
+          "image": {
+            "at": 1798727129008,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "0914c6c6-110e-44ff-80af-46a683a6152b",
+            "image": {
+              "bytes": 486172,
+              "sha256": "a0013681ce48895bfc22fac3885b31d973b14efee06a111924160e71d37c1e02"
+            },
+            "payloadBytes": 648501,
+            "us": {
+              "image.end": 238108,
+              "image.start": 45,
+              "ready": 246003
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727175816,
+            "ax": {
+              "blocks": 218,
+              "sha256": "a9844319dcae22cf7066e317a3a9db7393ccae4d48b27d473dbbf0214769ff82",
+              "textBytes": 5027
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "a44626fc-b4bc-40ad-8888-4fe02e57db24",
+            "payloadBytes": 12890,
+            "us": {
+              "ax.end": 112240,
+              "ax.start": 88,
+              "ready": 124586
+            }
+          },
+          "hybrid": {
+            "at": 1798727175610,
+            "ax": {
+              "blocks": 218,
+              "sha256": "a9844319dcae22cf7066e317a3a9db7393ccae4d48b27d473dbbf0214769ff82",
+              "textBytes": 5027
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "54469aae-80a1-4548-942b-8f8436b3d0bb",
+            "image": {
+              "bytes": 632420,
+              "sha256": "0f4f95dd3766c5edfaf8de41df08ab65c114a9179de5fd4d9173caafb2cf9375"
+            },
+            "payloadBytes": 856158,
+            "us": {
+              "ax.end": 82950,
+              "ax.start": 34,
+              "image.end": 168885,
+              "image.start": 33,
+              "ready": 178614
+            }
+          },
+          "image": {
+            "at": 1798727175335,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "6fe654ab-b96e-4d4d-920d-972a4566fba2",
+            "image": {
+              "bytes": 633201,
+              "sha256": "1cf4c3cde03c9b96b1c6177ab01822edb84ecc825efb34bd5d8a527d086f7bc5"
+            },
+            "payloadBytes": 844537,
+            "us": {
+              "image.end": 257318,
+              "image.start": 178,
+              "ready": 267331
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "focus",
+      "frame": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "pid": 65209,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "windowId": 62700,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "a0cf19206348f181da6e151bdefba6046e214e648531c6f4459664f2fb86337f"
+      },
+      "scroll": [
+        665,
+        553,
+        -690
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727266207,
+            "ax": {
+              "blocks": 68,
+              "sha256": "153c3750313d6e2b2f483f4eb12fcc6059bb242438b8cfbccdf0e26e0a084a5b",
+              "textBytes": 2095
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "e6040b9d-d938-497e-aa1f-06831434e6c8",
+            "payloadBytes": 4670,
+            "us": {
+              "ax.end": 58722,
+              "ax.start": 132,
+              "ready": 62181
+            }
+          },
+          "hybrid": {
+            "at": 1798727266558,
+            "ax": {
+              "blocks": 68,
+              "sha256": "153c3750313d6e2b2f483f4eb12fcc6059bb242438b8cfbccdf0e26e0a084a5b",
+              "textBytes": 2095
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "bd201d27-14b9-455a-999f-a92c47a6b884",
+            "image": {
+              "bytes": 977647,
+              "sha256": "04045a1b87d481eaf0d18ef4a465c1d42e6ad6e09cb21fba4e3a101087ac6989"
+            },
+            "payloadBytes": 1308242,
+            "us": {
+              "ax.end": 35335,
+              "ax.start": 29,
+              "image.end": 158897,
+              "image.start": 31,
+              "ready": 161303
+            }
+          },
+          "image": {
+            "at": 1798727266272,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "a5f7cfce-82e5-4d32-b88a-8a7ad028486e",
+            "image": {
+              "bytes": 977647,
+              "sha256": "04045a1b87d481eaf0d18ef4a465c1d42e6ad6e09cb21fba4e3a101087ac6989"
+            },
+            "payloadBytes": 1303801,
+            "us": {
+              "image.end": 270111,
+              "image.start": 48,
+              "ready": 277118
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727267615,
+            "ax": {
+              "blocks": 68,
+              "sha256": "153c3750313d6e2b2f483f4eb12fcc6059bb242438b8cfbccdf0e26e0a084a5b",
+              "textBytes": 2095
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "224c7c6b-57bd-44d4-bbb4-9f26b8557512",
+            "payloadBytes": 4670,
+            "us": {
+              "ax.end": 31784,
+              "ax.start": 41,
+              "ready": 33905
+            }
+          },
+          "hybrid": {
+            "at": 1798727267474,
+            "ax": {
+              "blocks": 68,
+              "sha256": "153c3750313d6e2b2f483f4eb12fcc6059bb242438b8cfbccdf0e26e0a084a5b",
+              "textBytes": 2095
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "ae74f8ca-f124-4ee7-986e-05d754e8e20b",
+            "image": {
+              "bytes": 745198,
+              "sha256": "880e827f88ca329d34144a18856f38458eca1ed3154895dc2032dd78e634a563"
+            },
+            "payloadBytes": 998310,
+            "us": {
+              "ax.end": 54996,
+              "ax.start": 36,
+              "image.end": 132924,
+              "image.start": 35,
+              "ready": 135271
+            }
+          },
+          "image": {
+            "at": 1798727267241,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "f2f9701a-42fc-4ef8-b4b7-29cac38a12e8",
+            "image": {
+              "bytes": 745198,
+              "sha256": "880e827f88ca329d34144a18856f38458eca1ed3154895dc2032dd78e634a563"
+            },
+            "payloadBytes": 993869,
+            "us": {
+              "image.end": 218806,
+              "image.start": 98,
+              "ready": 224320
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "join",
+      "frame": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "pid": 65209,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "windowId": 62700,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/firefox-join.mp4",
+        "sha256": "95f635924c26a1da3b5b527b8ed3a99f31d1094ce6ea78a896f20fb415da6996"
+      },
+      "scroll": [
+        320,
+        508,
+        -432
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727244419,
+            "ax": {
+              "blocks": 237,
+              "file": "inputs/67245ddb5c4b787047d9f8ba643f536f2bddb1c00ddae1d587a2739f3856d56a.json",
+              "sha256": "67245ddb5c4b787047d9f8ba643f536f2bddb1c00ddae1d587a2739f3856d56a",
+              "textBytes": 3780
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "232d6581-12e8-4624-a3d9-0764a5115041",
+            "payloadBytes": 12102,
+            "us": {
+              "ax.end": 50655,
+              "ax.start": 86,
+              "ready": 52585
+            }
+          },
+          "hybrid": {
+            "at": 1798727244705,
+            "ax": {
+              "blocks": 237,
+              "file": "inputs/67245ddb5c4b787047d9f8ba643f536f2bddb1c00ddae1d587a2739f3856d56a.json",
+              "sha256": "67245ddb5c4b787047d9f8ba643f536f2bddb1c00ddae1d587a2739f3856d56a",
+              "textBytes": 3780
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "ddbde9bb-ed3e-4282-9256-d7ef723041fb",
+            "image": {
+              "bytes": 869318,
+              "file": "inputs/8b716f962d64ff230258113207cb9aa0b5cb3dd2fdcb193f127238e1ef12c649.png",
+              "sha256": "8b716f962d64ff230258113207cb9aa0b5cb3dd2fdcb193f127238e1ef12c649"
+            },
+            "payloadBytes": 1171234,
+            "us": {
+              "ax.end": 39750,
+              "ax.start": 34,
+              "image.end": 157598,
+              "image.start": 32,
+              "ready": 161318
+            }
+          },
+          "image": {
+            "at": 1798727244473,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "0add5251-8ea3-4faa-aa24-5bb596f117c5",
+            "image": {
+              "bytes": 869355,
+              "file": "inputs/a74416ed3b47d342666764ac056cae4b1ae27b8868d418fc1edec8b97f30f6c3.png",
+              "sha256": "a74416ed3b47d342666764ac056cae4b1ae27b8868d418fc1edec8b97f30f6c3"
+            },
+            "payloadBytes": 1159409,
+            "us": {
+              "image.end": 222560,
+              "image.start": 25,
+              "ready": 226087
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727245849,
+            "ax": {
+              "blocks": 251,
+              "file": "inputs/956f6388ad803153b8d9ba88ef064aef73dbc5f2dc3ed9543bb2c93effd9408e.json",
+              "sha256": "956f6388ad803153b8d9ba88ef064aef73dbc5f2dc3ed9543bb2c93effd9408e",
+              "textBytes": 3830
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "7f46a0ee-b1ec-4147-b4e5-7c3d6634d849",
+            "payloadBytes": 12628,
+            "us": {
+              "ax.end": 32489,
+              "ax.start": 31,
+              "ready": 34538
+            }
+          },
+          "hybrid": {
+            "at": 1798727245648,
+            "ax": {
+              "blocks": 251,
+              "file": "inputs/956f6388ad803153b8d9ba88ef064aef73dbc5f2dc3ed9543bb2c93effd9408e.json",
+              "sha256": "956f6388ad803153b8d9ba88ef064aef73dbc5f2dc3ed9543bb2c93effd9408e",
+              "textBytes": 3830
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "4198e312-58af-4ca6-a37d-c74b4ba186a2",
+            "image": {
+              "bytes": 851193,
+              "file": "inputs/fd3ac1909847f325557a4334e806f942d8cd8ccdb253900bbe657fdecc0ede29.png",
+              "sha256": "fd3ac1909847f325557a4334e806f942d8cd8ccdb253900bbe657fdecc0ede29"
+            },
+            "payloadBytes": 1147592,
+            "us": {
+              "ax.end": 58786,
+              "ax.start": 36,
+              "image.end": 174463,
+              "image.start": 35,
+              "ready": 187166
+            }
+          },
+          "image": {
+            "at": 1798727245402,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "e127ae5c-5b85-439f-b565-698835e1a3b6",
+            "image": {
+              "bytes": 851193,
+              "file": "inputs/fd3ac1909847f325557a4334e806f942d8cd8ccdb253900bbe657fdecc0ede29.png",
+              "sha256": "fd3ac1909847f325557a4334e806f942d8cd8ccdb253900bbe657fdecc0ede29"
+            },
+            "payloadBytes": 1135193,
+            "us": {
+              "image.end": 232575,
+              "image.start": 69,
+              "ready": 240392
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "page",
+      "frame": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "pid": 65209,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "windowId": 62700,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "file": "recordings/firefox-page.mp4",
+        "sha256": "3c9f6a3961ea5f68df5171ecb429646765684a2b30664592e036633d48409b63"
+      },
+      "scroll": [
+        320,
+        508,
+        -432
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727240990,
+            "ax": {
+              "blocks": 267,
+              "file": "inputs/c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36.json",
+              "sha256": "c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36",
+              "textBytes": 3419
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "b570bab0-f0ed-44b7-99b0-d6144f4d8bc2",
+            "payloadBytes": 12749,
+            "us": {
+              "ax.end": 56491,
+              "ax.start": 116,
+              "ready": 59511
+            }
+          },
+          "hybrid": {
+            "at": 1798727241291,
+            "ax": {
+              "blocks": 267,
+              "file": "inputs/c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36.json",
+              "sha256": "c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36",
+              "textBytes": 3419
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "61bceb17-ee40-47ef-95cf-160fdb73a29b",
+            "image": {
+              "bytes": 860727,
+              "file": "inputs/4e9f458dca7535746e1a50037144c3349429656fb112bd5768e8db38d1d4c22b.png",
+              "sha256": "4e9f458dca7535746e1a50037144c3349429656fb112bd5768e8db38d1d4c22b"
+            },
+            "payloadBytes": 1160425,
+            "us": {
+              "ax.end": 39497,
+              "ax.start": 31,
+              "image.end": 155197,
+              "image.start": 30,
+              "ready": 158662
+            }
+          },
+          "image": {
+            "at": 1798727241052,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "5dd82b27-c81c-4506-aa0f-1dbf13b5e077",
+            "image": {
+              "bytes": 860727,
+              "file": "inputs/4e9f458dca7535746e1a50037144c3349429656fb112bd5768e8db38d1d4c22b.png",
+              "sha256": "4e9f458dca7535746e1a50037144c3349429656fb112bd5768e8db38d1d4c22b"
+            },
+            "payloadBytes": 1147905,
+            "us": {
+              "image.end": 224932,
+              "image.start": 35,
+              "ready": 229779
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727242437,
+            "ax": {
+              "blocks": 267,
+              "file": "inputs/c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36.json",
+              "sha256": "c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36",
+              "textBytes": 3419
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "5890f6e5-5631-4089-b129-ab78a83a4a99",
+            "payloadBytes": 12749,
+            "us": {
+              "ax.end": 32516,
+              "ax.start": 21,
+              "ready": 34331
+            }
+          },
+          "hybrid": {
+            "at": 1798727242266,
+            "ax": {
+              "blocks": 267,
+              "file": "inputs/c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36.json",
+              "sha256": "c5fbbade346983c469c09a69649da228d69c24cf5d1082107dfae3d9abf87d36",
+              "textBytes": 3419
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "19e68990-64c0-4dff-acee-1043e0036878",
+            "image": {
+              "bytes": 796848,
+              "file": "inputs/4cd658d803e268e363217f3579a409e6a8b8a1c99f6660985835f65b5c508edc.png",
+              "sha256": "4cd658d803e268e363217f3579a409e6a8b8a1c99f6660985835f65b5c508edc"
+            },
+            "payloadBytes": 1075253,
+            "us": {
+              "ax.end": 75666,
+              "ax.start": 68,
+              "image.end": 161691,
+              "image.start": 36,
+              "ready": 166217
+            }
+          },
+          "image": {
+            "at": 1798727241986,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "ccaaa5d2-22d4-4471-a3a5-ee1b2ddba9b8",
+            "image": {
+              "bytes": 796848,
+              "file": "inputs/4cd658d803e268e363217f3579a409e6a8b8a1c99f6660985835f65b5c508edc.png",
+              "sha256": "4cd658d803e268e363217f3579a409e6a8b8a1c99f6660985835f65b5c508edc"
+            },
+            "payloadBytes": 1062733,
+            "us": {
+              "image.end": 261642,
+              "image.start": 80,
+              "ready": 269786
+            }
+          }
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "case": "tree",
+      "frame": {
+        "app": "org.mozilla.firefox",
+        "builtIn": true,
+        "height": 950,
+        "pid": 65209,
+        "scale": 2,
+        "version": "162.0.2",
+        "width": 1512,
+        "windowId": 62700,
+        "x": 319,
+        "y": 1336
+      },
+      "recording": {
+        "sha256": "872f670cbb603507931ca7da5b40173e4fd78efd592aa28cca8e877dfd4910a2"
+      },
+      "scroll": [
+        320,
+        508,
+        -590
+      ],
+      "steps": [
+        {
+          "ax": {
+            "at": 1798727296676,
+            "ax": {
+              "blocks": 190,
+              "sha256": "cfdefa408de65735695f2ba059538af845c8f1ba9b6e293d2eac03ff0ec9b5a6",
+              "textBytes": 4344
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "383c2376-7132-4df7-a7db-f65de2dd62c3",
+            "payloadBytes": 11075,
+            "us": {
+              "ax.end": 80651,
+              "ax.start": 118,
+              "ready": 82629
+            }
+          },
+          "hybrid": {
+            "at": 1798727297043,
+            "ax": {
+              "blocks": 190,
+              "sha256": "cfdefa408de65735695f2ba059538af845c8f1ba9b6e293d2eac03ff0ec9b5a6",
+              "textBytes": 4344
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "745e899f-c9d0-49a3-b973-8f7a2f0316b4",
+            "image": {
+              "bytes": 685658,
+              "sha256": "77bad1b022ff19270e16cafcce2e1f67fccf785fcc2f385c6aa3ab0f113c9acf"
+            },
+            "payloadBytes": 925327,
+            "us": {
+              "ax.end": 56252,
+              "ax.start": 37,
+              "image.end": 178796,
+              "image.start": 37,
+              "ready": 181063
+            }
+          },
+          "image": {
+            "at": 1798727296761,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "3c7e9080-ae3b-4d72-a70e-ef1e1c6c181d",
+            "image": {
+              "bytes": 685709,
+              "sha256": "a8acb8dd084dd59805565a4b854ce2ef84f2fed08ecf4c0b7be919b25c46305d"
+            },
+            "payloadBytes": 914549,
+            "us": {
+              "image.end": 268690,
+              "image.start": 22,
+              "ready": 274613
+            }
+          }
+        },
+        {
+          "ax": {
+            "at": 1798727298187,
+            "ax": {
+              "blocks": 190,
+              "sha256": "6d157b6ce76445b61ac118a7d0b464671dd4006db90784234256dc0f9a9d5056",
+              "textBytes": 4343
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax"
+            ],
+            "id": "0d0dd256-d760-456e-8681-4ecdbebc772c",
+            "payloadBytes": 11074,
+            "us": {
+              "ax.end": 50213,
+              "ax.start": 32,
+              "ready": 53713
+            }
+          },
+          "hybrid": {
+            "at": 1798727298020,
+            "ax": {
+              "blocks": 190,
+              "sha256": "6d157b6ce76445b61ac118a7d0b464671dd4006db90784234256dc0f9a9d5056",
+              "textBytes": 4343
+            },
+            "budgetMs": 1000,
+            "delivered": [
+              "ax",
+              "image"
+            ],
+            "id": "7a0d230a-baea-41c8-98ed-6f8d26ca3510",
+            "image": {
+              "bytes": 645610,
+              "sha256": "38378a642537814c7af8e2a19fe89f4a89a089a64abf52ff2bf5d3a5d2f5ae14"
+            },
+            "payloadBytes": 871930,
+            "us": {
+              "ax.end": 73962,
+              "ax.start": 33,
+              "image.end": 160565,
+              "image.start": 33,
+              "ready": 162836
+            }
+          },
+          "image": {
+            "at": 1798727297791,
+            "budgetMs": 1000,
+            "delivered": [
+              "image"
+            ],
+            "id": "9ed65854-a251-4334-b0db-41490455c633",
+            "image": {
+              "bytes": 646153,
+              "sha256": "d6445267735a5696311cf88f5834734ef80af8083b5d94b54a39568ea8975300"
+            },
+            "payloadBytes": 861809,
+            "us": {
+              "image.end": 218257,
+              "image.start": 87,
+              "ready": 223692
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

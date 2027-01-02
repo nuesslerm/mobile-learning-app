@@ -1,0 +1,1 @@
+{ "writes": true, "prompt": "Write sign-in.flow.json, the steps of an end-to-end test of the app that APP.md describes, in the format of FLOW.md. The test signs in as mira@example.com with the password `opal-river-7`, accepts the terms, opens the first conversation and checks that its title is `Trip to Lisbon`. Start from a fresh install. Change no other file." }

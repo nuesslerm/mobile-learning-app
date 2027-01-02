@@ -3,32 +3,20 @@
 mod browser_session;
 mod mock_daemon;
 
-pub use browser_session::{browsers_dir, call_at, chromium_gate, ChromiumGate, daemon_url, require_browser, BrowserSession};
+pub use browser_session::{call_at, chromium_gate, ChromiumGate, daemon_url, require_browser, BrowserSession};
+pub use cdp::launch::find_chromium;
 pub use mock_daemon::MockDaemon;
-
-fn http_agent(timeout_secs: u64) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .proxy(None)
-        .timeout_global(Some(std::time::Duration::from_secs(timeout_secs)))
-        .build()
-        .into()
-}
+use std::time::Duration;
 
 /// One plain HTTP GET of `path` on `host_port`: the status and the body.
 pub fn http_get(host_port: &str, path: &str) -> (u16, String) {
-    match http_agent(10).get(format!("http://{host_port}{path}")).call() {
-        Ok(mut response) => (response.status().as_u16(), response.body_mut().read_to_string().unwrap_or_default()),
-        Err(_) => (0, String::new()),
-    }
+    cli_http::Request::get(&format!("http://{host_port}{path}")).direct().timeout(Duration::from_secs(10)).send().map_or((0, String::new()), |response| (response.status, response.text()))
 }
 
 /// One plain HTTP POST of a JSON body; the response body.
 pub(crate) fn http_post_json(host_port: &str, path: &str, body: &str) -> String {
-    match http_agent(60).post(format!("http://{host_port}{path}")).content_type("application/json").send(body) {
-        Ok(mut response) => response.body_mut().read_to_string().unwrap_or_default(),
-        Err(_) => String::new(),
-    }
+    let request = cli_http::Request::post(&format!("http://{host_port}{path}")).header("Content-Type", "application/json").body(body);
+    request.direct().timeout(Duration::from_secs(60)).send().map_or(String::new(), |response| response.text())
 }
 
 /// From a test run's report.json: the outcome of the first wait after each `draw_strokes_on`, and the ms between one draw's

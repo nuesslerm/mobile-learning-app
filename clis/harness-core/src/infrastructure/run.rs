@@ -68,14 +68,13 @@ pub fn test_for(platform: &dyn Platform, args: &[String]) -> Option<i32> {
     harness(platform, args)
 }
 
-/// `wf run` was the old spelling of the two harness verbs.
-pub fn gone(_: &[String]) -> Option<i32> {
-    println!("{}", json!({ "error": "wf run is gone", "next": "wf android test <script.lua> | wf browser test <script.lua>" }));
-    Some(2)
-}
-
 fn harness(platform: &dyn Platform, args: &[String]) -> Option<i32> {
-    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags: &["no-record", "update-goldens", "publish", "cold-start"], positional: Positional::Any, ..Spec::NONE }) else {
+    let flags: &[&str] = if platform.name() == "browser" {
+        &["no-record", "update-goldens", "publish", "cold-start", "reuse-device"]
+    } else {
+        &["no-record", "update-goldens", "publish", "cold-start"]
+    };
+    let Some(p) = parse_spec(args, &Spec { values: &["device", "env", "test-output-dir", "logpoint", "goldens-dir", "screen-size", "frame", "speed", "cdp-endpoint"], flags, positional: Positional::Any, ..Spec::NONE }) else {
         let e = wf_kit::args::take_error().unwrap_or_default();
         let said = e.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().trim_start_matches("error: ").to_string();
         println!("{}", json!({ "ok": false, "error": said, "usage": usage(platform) }));
@@ -149,7 +148,7 @@ fn head_sha() -> Option<String> {
     if let Ok(s) = std::env::var("WF_RUN_SHA") {
         return Some(s).filter(|s| !s.is_empty());
     }
-    let o = std::process::Command::new("git").args(["rev-parse", "HEAD"]).stderr(std::process::Stdio::null()).output().ok()?;
+    let o = waits::output(std::process::Command::new("git").args(["rev-parse", "HEAD"]).stderr(std::process::Stdio::null()), waits::TOOL_DEADLINE).ok()?;
     Some(String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| o.status.success() && !s.is_empty())
 }
 
@@ -157,6 +156,55 @@ fn refuse(f: &mut Facts, msg: String) -> i32 {
     wf_kit::wf_err!("wf: {msg}");
     f.message = Some(msg);
     1
+}
+
+/// The logpoints of `--logpoint file:line[:condition]`.
+fn logpoints(p: &Parsed) -> Result<Vec<Logpoint>, String> {
+    let mut debug_points = Vec::new();
+    for spec in p.values("logpoint") {
+        let mut parts = spec.splitn(3, ':');
+        let (file, line, condition) = (parts.next().unwrap_or(""), parts.next().and_then(|l| l.parse::<u32>().ok()), parts.next().map(str::to_string));
+        match line {
+            Some(line) if !file.is_empty() => debug_points.push(Logpoint { file: file.to_string(), line, condition, capture: vec![], defer: true }),
+            _ => return Err(format!("--logpoint wants file:line[:condition], got '{spec}'")),
+        }
+    }
+    Ok(debug_points)
+}
+
+/// The script's own arguments, each `--env K=V`.
+fn script_env(p: &Parsed) -> Result<BTreeMap<String, String>, String> {
+    let mut script_args = BTreeMap::new();
+    for kv in p.values("env") {
+        match kv.split_once('=') {
+            Some((k, v)) => {
+                script_args.insert(k.to_string(), v.to_string());
+            }
+            None => return Err(format!("--env wants K=V, got '{kv}'")),
+        }
+    }
+    Ok(script_args)
+}
+
+/// Ends the recording and names its files. The exit code is 1 when there is none.
+fn finish_recording(device: &dyn crate::infrastructure::device::Device, f: &mut Facts) -> i32 {
+    match device.stop_recording() {
+        Ok(files) if !files.is_empty() => {
+            files.iter().for_each(|r| println!("recording: {r}"));
+            f.recordings = files;
+        }
+        Ok(_) => {
+            wf_kit::wf_err!("wf: the run produced no recording");
+            f.notes.push("the run produced no recording".into());
+            return 1;
+        }
+        Err(e) => {
+            wf_kit::wf_err!("wf: cannot stop the recording: {e}");
+            f.notes.push(format!("cannot stop the recording: {e}"));
+            return 1;
+        }
+    }
+    0
 }
 
 /// Runs the script and fills `f`; returns the exit code. Everything it learns goes into the report, whatever happens.
@@ -175,15 +223,10 @@ fn execute(p: &Parsed, script: &str, platform: &dyn Platform, dir: &str, f: &mut
         Ok(device) => device,
         Err(e) => return refuse(f, e),
     };
-    let mut debug_points = Vec::new();
-    for spec in p.values("logpoint") {
-        let mut parts = spec.splitn(3, ':');
-        let (file, line, condition) = (parts.next().unwrap_or(""), parts.next().and_then(|l| l.parse::<u32>().ok()), parts.next().map(str::to_string));
-        match line {
-            Some(line) if !file.is_empty() => debug_points.push(Logpoint { file: file.to_string(), line, condition, capture: vec![], defer: true }),
-            _ => return refuse(f, format!("--logpoint wants file:line[:condition], got '{spec}'")),
-        }
-    }
+    let debug_points = match logpoints(p) {
+        Ok(points) => points,
+        Err(e) => return refuse(f, e),
+    };
     if !debug_points.is_empty() {
         if let Err(e) = device.arm_logpoints(&debug_points) {
             return refuse(f, format!("cannot arm the logpoints: {e}"));
@@ -193,15 +236,10 @@ fn execute(p: &Parsed, script: &str, platform: &dyn Platform, dir: &str, f: &mut
         Ok(s) => s,
         Err(e) => return refuse(f, format!("cannot read {script}: {e}")),
     };
-    let mut script_args = BTreeMap::new();
-    for kv in p.values("env") {
-        match kv.split_once('=') {
-            Some((k, v)) => {
-                script_args.insert(k.to_string(), v.to_string());
-            }
-            None => return refuse(f, format!("--env wants K=V, got '{kv}'")),
-        }
-    }
+    let script_args = match script_env(p) {
+        Ok(args) => args,
+        Err(e) => return refuse(f, e),
+    };
     f.args = script_args.clone();
     f.extra_dirs = script_args.get("out").map(PathBuf::from).into_iter().collect();
     platform.before_script(&*device, p, f);
@@ -252,25 +290,7 @@ fn execute(p: &Parsed, script: &str, platform: &dyn Platform, dir: &str, f: &mut
         }
         f.stubs = Some(stubs);
     }
-    let mut code = 0;
-    if record {
-        match device.stop_recording() {
-            Ok(files) if !files.is_empty() => {
-                files.iter().for_each(|r| println!("recording: {r}"));
-                f.recordings = files;
-            }
-            Ok(_) => {
-                wf_kit::wf_err!("wf: the run produced no recording");
-                f.notes.push("the run produced no recording".into());
-                code = 1;
-            }
-            Err(e) => {
-                wf_kit::wf_err!("wf: cannot stop the recording: {e}");
-                f.notes.push(format!("cannot stop the recording: {e}"));
-                code = 1;
-            }
-        }
-    }
+    let code = if record { finish_recording(&*device, f) } else { 0 };
     device.shutdown();
     f.goldens = goldens.outcomes.borrow().clone();
     f.screenshots = trail.screenshots.borrow().clone();

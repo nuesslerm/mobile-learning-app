@@ -21,20 +21,23 @@ path = "src/bin/rca.rs"
 test = false
 
 [dependencies]
+toolchain = { path = "../toolchain" }
 tracing = "0.1"
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
 rca-core = { version = "0.1", registry = "mla" }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 base64 = "0.22"
 cli-http = { path = "../http" }
 agent-api-agent = { workspace = true }
 agent-api-client = { workspace = true }
 agent-api-proto = { workspace = true }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 nix = { version = "0.31", default-features = false, features = ["signal"] }
 signal-hook = "0.4"
@@ -42,7 +45,6 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 
 [dev-dependencies]
 wf-testkit = { path = "../wf-testkit" }
-tempfile = "3"
 exec-testkit = { version = "0.1", registry = "mla" }
 libc = "0.2"
 

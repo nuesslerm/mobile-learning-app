@@ -115,21 +115,25 @@ fn ffmpeg() -> String {
     }
 }
 
+/// ffmpeg writing the JPEGs put on its stdin to `path` (`.mp4`), `width` by `height`, each at the moment it arrived.
+pub fn encoder(path: &std::path::Path, width: i64, height: i64) -> Result<Child, String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    waits::spawn(Command::new(ffmpeg())
+        .args(["-y", "-loglevel", "error", "-f", "image2pipe", "-use_wallclock_as_timestamps", "1", "-c:v", "mjpeg", "-i", "-"])
+        .args(["-vf", &format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=1", w = width / 2 * 2, h = height / 2 * 2), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(std::fs::File::create(path.with_extension("ffmpeg.log")).map(Stdio::from).unwrap_or_else(|_| Stdio::null())))
+        .map_err(|_| "video recording needs ffmpeg: install it or set FFMPEG_PATH".to_string())
+}
+
 impl Attached {
     /// Starts recording the page to `path` (`.mp4`), `width` by `height` CSS pixels.
     pub fn start_recording(&mut self, path: PathBuf, width: i64, height: i64) -> Result<Recording, String> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let mut child = Command::new(ffmpeg())
-            .args(["-y", "-loglevel", "error", "-f", "image2pipe", "-use_wallclock_as_timestamps", "1", "-c:v", "mjpeg", "-i", "-"])
-            .args(["-vf", &format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,fps=25,tpad=stop_mode=clone:stop_duration=1", w = width / 2 * 2, h = height / 2 * 2), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
-            .arg(&path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(std::fs::File::create(path.with_extension("ffmpeg.log")).map(Stdio::from).unwrap_or_else(|_| Stdio::null()))
-            .spawn()
-            .map_err(|_| "video recording needs ffmpeg: install it or set FFMPEG_PATH".to_string())?;
+        let mut child = encoder(&path, width, height)?;
         let mut stdin = child.stdin.take().ok_or("ffmpeg has no stdin")?;
         let first_frame: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));

@@ -6,5 +6,6 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("secret login done", false, include_str!("help/wf__secret__login__done.txt")),
     ("secret login launch-url", false, include_str!("help/wf__secret__login__launch-url.txt")),
     ("secret login list", false, include_str!("help/wf__secret__login__list.txt")),
+    ("secret login show", false, include_str!("help/wf__secret__login__show.txt")),
     ("secret login listener", false, include_str!("help/wf__secret__login__listener.txt")),
 ];

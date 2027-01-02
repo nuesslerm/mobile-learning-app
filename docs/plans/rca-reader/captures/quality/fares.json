@@ -1,0 +1,407 @@
+[
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "code": "b620e56cf6b927d9496ef33edc7b823c80f07754c45cbb45cf8cfe69cbe9c239",
+    "retained": false,
+    "checks": [
+      "ValueError",
+      "ValueError",
+      "ValueError",
+      "ValueError"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "code": "b620e56cf6b927d9496ef33edc7b823c80f07754c45cbb45cf8cfe69cbe9c239",
+    "retained": true,
+    "checks": [
+      "ValueError",
+      "ValueError",
+      "ValueError",
+      "ValueError"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "code": "9be842f818f00e2ff01b6e612e7fc00ef8e34f5e2d87610bb27d84ca5bae2a2a",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "code": "9be842f818f00e2ff01b6e612e7fc00ef8e34f5e2d87610bb27d84ca5bae2a2a",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "failed",
+    "code": null,
+    "retained": false,
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "code": "8b6665fb2b301dc7793bc785d01229618dc75d73e1792b7a49b8013411607235",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "code": "69c233e6f6813efba96ea346d8ccd211dbff9c7b1e27374c80b155aa4e59c4c8",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "code": "69c233e6f6813efba96ea346d8ccd211dbff9c7b1e27374c80b155aa4e59c4c8",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "code": "4bb467ef68cb7b2f8559b9e730d14054af8783046fe1670cbee159d0dc3f70a7",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "code": "4bb467ef68cb7b2f8559b9e730d14054af8783046fe1670cbee159d0dc3f70a7",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "complete",
+    "code": "a05f02bcd7341289d68141934ee54d88006d9c9684cd47d1d15a35e662aac82c",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresbefore",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "complete",
+    "code": "a05f02bcd7341289d68141934ee54d88006d9c9684cd47d1d15a35e662aac82c",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "code": "a6b313e9ce6403ac24e7570f9455d4f38107aa0848e45318cea05df1dbf7341b",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "code": "a6b313e9ce6403ac24e7570f9455d4f38107aa0848e45318cea05df1dbf7341b",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "code": "988e5e7061dbc38edb070a8c42cdea3f437f6373d926bf3c122e688a25d109ef",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "code": "988e5e7061dbc38edb070a8c42cdea3f437f6373d926bf3c122e688a25d109ef",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "code": "2cf443608cd6d0205194a7d85cf9f911843c04a9b43f865280ead326e95ec583",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "code": "74e176fab91e9a7421dfd361a649aff9a1c67d9fd2837a6a47cc79c0b7453bcf",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "code": "4a2c9ea76c28f7731212858a3914b6a0ba0c459237d3e76ab9249efcb64dbf68",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "code": "4a2c9ea76c28f7731212858a3914b6a0ba0c459237d3e76ab9249efcb64dbf68",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "code": "d363e1a73f6729fff2b1515309f67fb8faba34130b49dfde3ef9786e3fa545ea",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "code": "d363e1a73f6729fff2b1515309f67fb8faba34130b49dfde3ef9786e3fa545ea",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "failed",
+    "code": null,
+    "retained": false,
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "trial": "faresafter",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "failed",
+    "code": null,
+    "retained": false,
+    "checks": [
+      "no code"
+    ]
+  }
+]

@@ -1,0 +1,24 @@
+[package]
+name = "ci-host"
+version = "0.1.0"
+edition = "2021"
+description = "The CI host behind one interface: what a job knows about its run, what it tells the runner, and the host's runs, jobs, logs, comments and artifacts"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+waits = { version = "0.3.3", registry = "mla" }
+cli-http = { path = "../http" }
+wf-kit = { path = "../wf-kit" }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+tiny_http = "0.12"
+
+[package.metadata.arch]
+type = "rust-lib"
+noConsumerDeps = true
+io = true

@@ -14,6 +14,7 @@ export function SessionTabsSheet(props: SessionTabsSheetProps) {
   return (
     props.visible && (
       <BottomSheet
+        testID={props.testID}
         onClose={props.onClose}
         style={[
           styles.sheet,

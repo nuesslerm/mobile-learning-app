@@ -1,0 +1,17 @@
+Usage: wf design twins --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>]
+
+Compares each of the app's screens on the iPhone with the same screen in the browser, element by element, from what
+visits captured. Elements are matched on their test id. A finding is an element that is `missing on the iPhone`, `missing
+on the web` or `hidden on the iPhone`, or one with another `size` or `place`: more than 4 points and 2 percent off. What
+moved with its holder, or with what stands above it, is no finding, so a button that is taller is one and the rows it
+pushes down are none. Parts of a control, what another layer covers and the keyboard are left out.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to compare (default: tamagui,orca,rn,shadcn)
+  --only     compare only the screens whose name holds this text
+  --out      the report: {schema: "design-twins/1", elements, screens, unpaired}. `elements` holds each finding once with
+             how many screens have it, most first: one on many screens has one cause. `screens` holds them screen by screen
+
+Result: {report, compared, alike, matched, different, most: the ten findings on most screens, unpaired: [{screen, why}]}.
+Nothing fails on a finding.

@@ -100,6 +100,19 @@ impl ExecOpencode {
 
 #[async_trait]
 impl Opencode for ExecOpencode {
+    #[cfg(all(debug_assertions, unix))]
+    fn reader_recorder(
+        &self,
+    ) -> Option<remote_chat_agent_core::application::ports::ReaderRecorder> {
+        let root = std::path::PathBuf::from(std::env::var_os("RCA_PRIVATE_REPLAY_DIR")?);
+        root.is_absolute().then(|| {
+            (
+                uuid::Uuid::new_v4().to_string(),
+                super::private_replay::sink(root),
+            )
+        })
+    }
+
     async fn request(&self, method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Reply, String> {
         let connection = self.connect().await?;
         let id = connection.next.fetch_add(1, Ordering::SeqCst);

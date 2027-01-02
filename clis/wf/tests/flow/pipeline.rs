@@ -14,9 +14,7 @@ struct Workspace {
 }
 
 /// `pnpm ls -r` lists the workspace under the cwd; `list --depth -1` names the packages `$STUB_AFFECTED` holds (what pnpm says a
-/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged, `run lint` fails, and `run export:web` writes a
-/// small export (a dynamic route and its nested page, a dynamic route with a page of its own for one id, the SPA fallback, a script, the flags it got) into the app's dist, or
-/// fails when STUB_EXPORT_FAIL is set.
+/// change reaches; none by default), or prints `$STUB_LIST_FAIL_OUT` and exits 1 when STUB_LIST_FAIL is set; any other call is logged and `run lint` fails.
 const PNPM: &str = r#"if [ "$1" = ls ]; then
   printf '[{"name":"ws","path":"%s"},{"name":"lib","path":"%s/libraries/lib"},{"name":"app","path":"%s/frontend/app"},{"name":"svc","path":"%s/backend/svc"}]' "$PWD" "$PWD" "$PWD" "$PWD"
   exit 0
@@ -24,29 +22,27 @@ fi
 echo "$*" >> "$(dirname "$0")/pnpm.log"
 case "$*" in *"list --depth -1"*) [ -n "$STUB_LIST_FAIL" ] && { printf '%s' "$STUB_LIST_FAIL_OUT"; exit 1; }; printf '%s' "${STUB_AFFECTED:-[]}"; exit 0;; esac
 case "$*" in *"run lint"*) exit 1;; esac
-case "$*" in *"run export:web"*)
-  [ -n "$STUB_EXPORT_FAIL" ] && exit 1
-  d=frontend/mla-tamagui/dist; rm -rf "$d"; mkdir -p "$d/leetcode/[id]" "$d/tamil" "$d/_expo/static/js/web"
-  echo INDEX > "$d/index.html"; echo SPA > "$d/404.html"; echo LEETCODE > "$d/leetcode/[id].html"; echo DESCRIPTION > "$d/leetcode/[id]/description.html"
-  echo TEMPLATE > "$d/tamil/[lessonId].html"; echo UYIR1 > "$d/tamil/uyir-1.html"
-  echo 'console.log(1)' > "$d/_expo/static/js/web/entry.js"; echo "$EXPO_EXPORT_FLAGS" > "$d/flags.txt"; exit 0;;
-esac
 exit 0"#;
 
-/// `nx run-many -t <target> -p <projects>`: logged; `lint` fails. An e2e target names every test as one to run when probed
-/// (`WF_E2E_PROBE`), and otherwise leaves each test's summary where the stage reads it, `shaky` failed.
-const NX: &str = r#"echo "$*" >> "$(dirname "$0")/nx.log"
-[ "$1" = graph ] && { printf '{"graph":{"nodes":{},"dependencies":{}}}'; exit 0; }
-target=$3; projects=$(echo "$5" | tr ',' ' ')
-case "$target" in lint) exit 1;; e2e-*) ;; *) exit 0;; esac
-for p in $projects; do t=${p#e2e-}
-  if [ -n "$WF_E2E_PROBE" ]; then echo "$t" >> "$WF_E2E_PROBE"; continue; fi
-  mkdir -p "$WF_E2E_OUT/$t"; ok=true; [ "$t" = shaky ] && ok=false
-  printf '{"ok":%s,"sha":"%s","units":[{"test":"%s","verdict":"pass"}]}' "$ok" "$WF_E2E_SHA" "$t" > "$WF_E2E_OUT/$t/summary.json"
-done
-[ -n "$WF_E2E_PROBE" ] && exit 1
-case "$projects" in *e2e-shaky*) exit 1;; esac
-exit 0"#;
+/// The build engine's run of the web export: logged, and it writes a small export (a dynamic route and its nested page, a dynamic route with a page of its own
+/// for one id, the SPA fallback, a script, the flags it got) into the app's dist, or fails when STUB_EXPORT_FAIL is set.
+const ENGINE: &str = r#"import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+const { targets, results } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+appendFileSync('../engine.log', `${targets.join(' ')}\n`);
+const passed = !process.env.STUB_EXPORT_FAIL;
+if (passed) {
+  const dist = 'frontend/mla-tamagui/dist';
+  rmSync(dist, { recursive: true, force: true });
+  for (const dir of ['leetcode/[id]', 'tamil', '_expo/static/js/web']) mkdirSync(`${dist}/${dir}`, { recursive: true });
+  const pages = {
+    'index.html': 'INDEX', '404.html': 'SPA', 'leetcode/[id].html': 'LEETCODE', 'leetcode/[id]/description.html': 'DESCRIPTION', 'tamil/[lessonId].html': 'TEMPLATE',
+    'tamil/uyir-1.html': 'UYIR1', '_expo/static/js/web/entry.js': 'console.log(1)', 'flags.txt': process.env.EXPO_EXPORT_FLAGS,
+  };
+  for (const [file, text] of Object.entries(pages)) writeFileSync(`${dist}/${file}`, `${text}\n`);
+}
+writeFileSync(results, JSON.stringify(targets.map((id: string) => ({ id, outcome: 'ran', passed, ms: 1 }))));
+process.exit(passed ? 0 : 1);
+"#;
 
 /// A harness that opens the base it was given the way a browser would: it fetches a few paths of the export and writes each
 /// status, content type and first bytes to `served.txt` in its output dir.
@@ -88,13 +84,12 @@ impl Workspace {
     fn new(prefix: &str) -> Workspace {
         let s = SlotSandbox::new(prefix);
         s.stub("pnpm", PNPM);
-        s.stub("nx", NX);
         let root = s.repo.parent().unwrap().join("ws");
         let w = Workspace { s, root };
         w.write("repo/package.json", r#"{"name":"ws","scripts":{"typecheck":"tsc"}}"#);
         w.write("repo/libraries/lib/package.json", r#"{"name":"lib","scripts":{"typecheck":"tsc","test:unit":"vitest"}}"#);
         w.write("repo/frontend/app/package.json", r#"{"name":"app","dependencies":{"lib":"workspace:*"},"scripts":{"test:flow":"vitest","typecheck":"tsc","lint":"eslint"}}"#);
-        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest","test:verify:deployed":"vitest"}}"#);
+        w.write("repo/backend/svc/package.json", r#"{"name":"svc","scripts":{"test:unit":"vitest"}}"#);
         for (name, header) in [
             ("typing", "platform: android\nagainst: update\npackages: frontend/app\ntimeout: 60\nunits: problem=two-sum; problem=valid-palindrome\nfocus: true\n"),
             ("svc", "platform: browser\nagainst: export\npackages: backend/svc\nfocus: true\n"),
@@ -105,6 +100,7 @@ impl Workspace {
         ] {
             w.write(&format!("e2e/{name}.lua"), &format!("--[[---\n{header}---]]\nlog(1)\n"));
         }
+        w.write("repo/tooling/build-engine/run.ts", ENGINE);
         w.write("e2e/helper.lua", "-- a helper, no header\n");
         w.write("runner.sh", RUNNER);
         Command::new("chmod").args(["+x", &w.path("runner.sh")]).status().unwrap();
@@ -125,7 +121,7 @@ impl Workspace {
         self.root.join(sub).display().to_string()
     }
 
-    /// `wf test prepare --web`: the stub pnpm writes the export the browser units run against.
+    /// `wf test prepare --web`: the engine double writes the export the browser units run against.
     fn export(&self) -> RunResult {
         self.wf(&["test", "prepare", "--web"], &[])
     }
@@ -153,7 +149,6 @@ impl Workspace {
             ("WF_TEST_REPO", self.path("repo")),
             ("WF_TEST_RUNNER", self.path("runner.sh")),
             ("WF_TEST_NO_ADB", "1".to_string()),
-            ("WF_NX_BIN", self.s.bin_dir.join("nx").display().to_string()),
             // the pointer dir the test fills: an Android unit that forgot to never reads the state ref of the real origin
             ("WF_EAS_POINTER_DIR", self.path("eas-pointer")),
         ];
@@ -310,7 +305,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
         w.wf(&full, &env)
     };
     let unit = |r: &RunResult, test: &str| Workspace::summary(r)["units"].as_array().unwrap().iter().find(|u| u["test"] == test).cloned().unwrap_or_else(|| panic!("{}{}", r.stdout, r.stderr));
-    let pnpm_exports = || std::fs::read_to_string(w.s.bin_dir.join("pnpm.log")).unwrap_or_default().lines().filter(|l| l.contains("run export:web")).count();
+    let exports = || std::fs::read_to_string(w.path("engine.log")).unwrap_or_default().lines().filter(|l| *l == "mla-tamagui:export:web").count();
 
     // When a browser unit runs before any export was built
     let missing = run(&["svc", "--out", &out]);
@@ -326,7 +321,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
     // Then the second is the first, kept: the build ran once
     let (b, a) = (last_json(&built), last_json(&again));
     assert_eq!((built.exit_code, b["ok"].clone(), b["reused"].clone()), (0, json!(true), json!(false)), "{}{}", built.stdout, built.stderr);
-    assert_eq!((a["reused"].clone(), a["inputs"].clone(), pnpm_exports()), (json!(true), b["inputs"].clone(), 1), "{again:?}");
+    assert_eq!((a["reused"].clone(), a["inputs"].clone(), exports()), (json!(true), b["inputs"].clone(), 1), "{again:?}");
     assert!(w.root.join("repo/frontend/mla-tamagui/dist/wf-export.json").is_file());
     // and the build carried source maps (the browser debugger resolves logpoints through them) and measured its memory
     assert_eq!((b["flags"].as_str(), std::fs::read_to_string(w.root.join("repo/frontend/mla-tamagui/dist/flags.txt")).unwrap().trim()), (Some("--source-maps"), "--source-maps"), "{built:?}");
@@ -337,14 +332,14 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
     let rebuilt = w.wf(&["test", "prepare", "--web"], &baked);
     let kept = w.wf(&["test", "prepare", "--web"], &baked);
     // Then other baked values are a new build, the credential is never printed or stamped, and the same values keep it
-    assert_eq!((last_json(&rebuilt)["reused"].clone(), last_json(&kept)["reused"].clone(), pnpm_exports()), (json!(false), json!(true), 2), "{}", rebuilt.stdout);
+    assert_eq!((last_json(&rebuilt)["reused"].clone(), last_json(&kept)["reused"].clone(), exports()), (json!(false), json!(true), 2), "{}", rebuilt.stdout);
     let shown = last_json(&rebuilt)["baked"]["EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"].as_str().unwrap().to_string();
     assert!(shown.starts_with("set:") && shown.len() == 12 && last_json(&rebuilt)["baked"]["EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL"] == "http://backend:8789", "{}", rebuilt.stdout);
     let stamp = std::fs::read_to_string(w.root.join("repo/frontend/mla-tamagui/dist/wf-export.json")).unwrap();
     assert!(!format!("{}{}{stamp}", rebuilt.stdout, rebuilt.stderr).contains("s3cret-token"), "{stamp}");
     // and a rotated credential is a new build too, though its stamp still shows only that it is set
     let rotated = w.wf(&["test", "prepare", "--web"], &[baked[0].clone(), ("EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN", "another-token".to_string())]);
-    assert_eq!((last_json(&rotated)["reused"].clone(), pnpm_exports()), (json!(false), 3), "{}", rotated.stdout);
+    assert_eq!((last_json(&rotated)["reused"].clone(), exports()), (json!(false), 3), "{}", rotated.stdout);
     assert_ne!(last_json(&rotated)["baked"]["EXPO_PUBLIC_LEETCODE_BACKEND_TOKEN"].as_str().unwrap(), shown);
 
     // When the browser unit runs, and a failing one
@@ -407,7 +402,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
     assert!(unit(&stale, "svc")["logTail"].is_null(), "{u}");
     // and rebuilding makes it run again, and an edit that cannot reach the bundle leaves the export current
     let fresh = w.export();
-    assert_eq!((last_json(&fresh)["reused"].clone(), pnpm_exports()), (json!(false), 4), "{}", fresh.stdout);
+    assert_eq!((last_json(&fresh)["reused"].clone(), exports()), (json!(false), 4), "{}", fresh.stdout);
     w.write("repo/frontend/app/tests/screen.test.tsx", "test");
     w.write("repo/frontend/app/NOTES.md", "notes");
     w.write("repo/frontend/mla-tamagui/dist.rejected/index.html", "a rejected export");
@@ -457,7 +452,7 @@ fn browser_units_run_against_the_export_wf_serves_and_that_export_must_be_curren
     let failed = w.wf(&["test", "prepare", "--web", "--force"], &[("STUB_EXPORT_FAIL", "1".into())]);
     // Then the failure names the build and the command to run by hand, and the old export no longer passes for current
     let f = last_json(&failed);
-    assert_eq!((failed.exit_code, f["ok"].clone(), f["next"].as_str()), (1, json!(false), Some("pnpm --filter mla-tamagui run export:web")), "{}", failed.stdout);
+    assert_eq!((failed.exit_code, f["ok"].clone(), f["next"].as_str()), (1, json!(false), Some("wf run mla-tamagui:export:web")), "{}", failed.stdout);
     assert!(f["error"].as_str().unwrap().contains("export:web failed"), "{f}");
     assert!(!w.root.join("repo/frontend/mla-tamagui/dist/wf-export.json").exists(), "a failed build left the old stamp");
     let orphan = unit(&run(&["svc", "--out", &out]), "svc");

@@ -20,6 +20,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 pub mod agent;
 pub mod bearers;
 pub mod pair;
+pub mod reader;
 pub mod caller;
 pub mod control;
 pub mod convert;
@@ -130,7 +131,11 @@ impl FromRequest<Arc<App>> for Call {
 }
 
 async fn health(Call { app, .. }: Call) -> Response {
-    respond(200, &json!({ "status": "ok", "wsProtocolVersion": 1, "commit": app.config.commit }))
+    let mut health = json!({ "status": "ok", "wsProtocolVersion": 1, "commit": app.config.commit });
+    if let Some(route) = &app.reader_route {
+        health["reader"] = route.clone();
+    }
+    respond(200, &health)
 }
 
 async fn not_found(_call: Call) -> Response {
@@ -146,7 +151,7 @@ async fn upgrade(
 ) -> Response {
     let ctx = app.ws_context();
     if !auth::socket_authorised(ctx.secret.as_deref(), &req) {
-        rca_service_core::application::log::warn!("ws.upgrade.unauthorized", pathname = req.path, remoteAddress = peer.to_string());
+        rca_service_log::warn!("ws.upgrade.unauthorized", pathname = req.path, remoteAddress = peer.to_string());
         return text(401, "text/plain; charset=utf-8", "unauthorized");
     }
     match upgrade {
@@ -217,6 +222,7 @@ pub fn router_with_inventory(app: Arc<App>, mut registered: impl FnMut(&'static 
         "/hooks/v1/schedules/{id}/{token}" => post(schedules::webhook) [DefaultBodyLimit::max(schedules::BODY_LIMIT)];
         "/runs" => post(runs::post);
         "/runs/log" => get(runs::log);
+        "/runs/models" => get(runs::models);
         "/runs/list" => get(runs::list);
         "/runs/detail/{id}" => get(runs::detail);
         "/runs/sessions" => delete(runs::purge);
@@ -249,7 +255,7 @@ fn cors_layer(allowed: Vec<String>) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(move |origin, _| origin.to_str().is_ok_and(|o| cors::is_origin_allowed(Some(o), &allowed))))
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE, Method::OPTIONS])
-        .allow_headers([CONTENT_TYPE, HeaderName::from_static("authorization"), HeaderName::from_static("x-bot-secret"), HeaderName::from_static("accept")])
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static("authorization"), HeaderName::from_static("x-bot-secret"), HeaderName::from_static("accept"), HeaderName::from_static("traceparent")])
         .max_age(Duration::from_secs(86_400))
 }
 

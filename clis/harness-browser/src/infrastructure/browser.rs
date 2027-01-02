@@ -2,6 +2,7 @@
 //! is started: `wf browser-daemon`). The device verbs are the command table's (`device::cli`); this file serves the daemon's
 //! frozen lifecycle (`start|status|stop`), the session verbs (`start-device`, `stop-device`, `list-devices`, `hierarchy`),
 //! the debugger, the tailnet verbs and `check-taps`; a dropped verb says why and what covers it, any other a usage error.
+pub use cdp::launch::{CONTAINER_BROWSERS, CONTAINER_IMAGE};
 use rca_core::stats::js_json_pretty;
 use serde_json::{json, Map, Value};
 use std::os::unix::process::CommandExt;
@@ -187,7 +188,7 @@ fn spawn_guarded(ctx: &Ctx, extra: &[String]) -> Res<()> {
     unsafe {
         cmd.pre_exec(|| nix::unistd::setsid().map(|_| ()).map_err(std::io::Error::from));
     }
-    cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
+    waits::spawn(&mut cmd).map(|_| ()).map_err(|e| e.to_string())
 }
 
 fn wait_for_daemon(ctx: &Ctx) -> Res<String> {
@@ -438,27 +439,49 @@ fn start_device(p: &Args) -> Result<Value, Out> {
         return Err(Out::Usage(format!("--device names the session; the screen preset '{name}' goes in --screen-size")));
     }
     let size = screen_size(p.val("screen-size")).map_err(Out::Usage)?;
-    let frame = frame(p).map_err(Out::Usage)?;
+    let bare = p.val("frame") == Some("none");
+    let frame = if bare { "none".into() } else { frame(p).map_err(Out::Usage)? };
     let scheme = p.val("color-scheme").unwrap_or("system");
     if !["light", "dark", "system"].contains(&scheme) {
         return Err(Out::Usage(format!("--color-scheme is light, dark or system, got '{scheme}'")));
     }
     let url = device_daemon(true).map_err(|e| failed(e, "wf browser start, then start-device"))?;
-    let mut m = json!({ "name": name, "devicePreset": size, "orientation": "portrait", "colorScheme": scheme, "frame": frame });
+    let orientation = p.val("orientation").unwrap_or("portrait");
+    if !matches!(orientation, "portrait" | "landscape") {
+        return Err(Out::Usage("--orientation is portrait or landscape".into()));
+    }
+    let mut m = json!({ "name": name, "devicePreset": size, "orientation": orientation, "colorScheme": scheme, "frame": frame });
     if p.flag("tailnet") || std::env::var_os("WF_BROWSER_TAILNET").is_some() {
         m["tailnetProxy"] = json!(true);
     }
-    if p.flag("plain") {
+    if bare || p.flag("plain") {
         m["renderMode"] = json!("plain");
     }
     if p.flag("headless") {
         m["headless"] = json!(true);
+    }
+    if p.flag("no-markers") {
+        m["markers"] = json!(false);
+    }
+    if p.flag("keep-drawings") {
+        m["keepDrawings"] = json!(true);
     }
     if p.flag("mute-audio") {
         m["launchArgs"] = json!(["--mute-audio"]);
     }
     let Value::Object(m) = m else { return Err(failed("bad arguments", "")) };
     call_at(&url, "open", m).map_err(|e| failed(e, "wf browser list-devices"))
+}
+
+/// A headless session of the page alone, for a verb that brings its own browser; the daemon is started when none runs.
+pub fn open_plain_session(name: &str, color_scheme: &str) -> Res<Value> {
+    let url = device_daemon(true)?;
+    let opened = json!({ "name": name, "devicePreset": screen_size(None)?, "orientation": "portrait", "colorScheme": color_scheme, "frame": "screen", "renderMode": "plain", "headless": true });
+    call_at(&url, "open", opened.as_object().cloned().unwrap_or_default())
+}
+
+pub fn close_session(name: &str) -> Res<Value> {
+    call_at(&device_daemon(false)?, "close", json!({ "name": name }).as_object().cloned().unwrap_or_default())
 }
 
 fn stop_device(p: &Args) -> Result<Value, Out> {
@@ -494,6 +517,23 @@ fn set_camera_input(name: &str, p: &Args) -> Result<Value, Out> {
         client.call("permission", json!({ "kind": "camera", "state": "granted" })).map_err(|error| failed(error, next))?;
     }
     Ok(result)
+}
+
+fn layers(name: &str, p: &Args) -> Result<Value, Out> {
+    let spec = match (p.val("id"), p.val("member"), p.flag("page"), p.flag("screen")) {
+        (Some(id), None, false, false) => json!({ "id": id }),
+        (Some(id), None, true, false) => json!({ "id": id, "page": true }),
+        (None, Some(member), false, false) => json!({ "member": member }),
+        (None, None, false, true) => json!({ "screen": true }),
+        _ => return Err(Out::Usage("want --id <test id> [--page], --member <name> or --screen, one of them".into())),
+    };
+    let read = crate::infrastructure::driver::BrowserDevice::attach(name.to_string())
+        .layers(&spec)
+        .map_err(|e| failed(e, "wf browser hierarchy lists the test ids on screen"))?;
+    let Some(path) = p.val("out") else { return Ok(read) };
+    let text = serde_json::to_string_pretty(&read).map_err(|e| failed(e.to_string(), "read it without --out"))?;
+    std::fs::write(path, text + "\n").map_err(|e| failed(format!("cannot write {path}: {e}"), "give --out a path in a directory that exists"))?;
+    Ok(json!({ "path": path, "screen": read["screen"], "backdrop": read["backdrop"], "layers": read["layers"] }))
 }
 
 fn check_taps(p: &Args) -> Result<Value, Out> {
@@ -561,11 +601,12 @@ fn tailnet_forward(p: &Args) -> Result<Value, Out> {
 
 fn spec(verb: &str) -> Spec {
     let (values, flags, positional): (&'static [&'static str], &'static [&'static str], Positional) = match verb {
-        "start-device" => (&["device", "screen-size", "frame", "color-scheme"], &["tailnet", "plain", "headless", "mute-audio"], Positional::None),
+        "start-device" => (&["device", "screen-size", "frame", "color-scheme", "orientation"], &["tailnet", "plain", "headless", "mute-audio", "no-markers", "keep-drawings"], Positional::None),
         "stop-device" => (&["device"], &["all"], Positional::None),
         "list-devices" => (&[], &[], Positional::None),
         "set-camera-input" => (&["device"], &["grant-permission"], Positional::Exactly(1)),
         "hierarchy" => (&["device"], &["interactive", "diff", "markup", "paired"], Positional::None),
+        "layers" => (&["device", "id", "member", "out"], &["page", "screen"], Positional::None),
         "check-taps" => (&["inputs"], &[], Positional::Exactly(1)),
         "tailnet-forward" => (&["host", "port", "local-port"], &[], Positional::None),
         "set-breakpoint" | "debug-eval" => (&["device"], &[], Positional::Exactly(1)),
@@ -598,7 +639,7 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
         return usage_error(verb, "--paired cannot be combined with --markup, --interactive or --diff");
     }
     // the verbs on one session resolve it first: --device, else the only open one that no running test owns
-    let on_session = matches!(verb, "hierarchy" | "set-camera-input" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
+    let on_session = matches!(verb, "hierarchy" | "layers" | "set-camera-input" | "set-breakpoint" | "debug-pause" | "debug-step" | "debug-eval" | "debug-resume");
     let device = match on_session.then(|| crate::infrastructure::driver::browser_session(p.val("device"))) {
         Some(Ok(name)) => Some(name),
         Some(Err((2, e))) => return usage_error(verb, &e),
@@ -627,6 +668,7 @@ fn verb(verb: &str, rest: &[String]) -> i32 {
             }
             .map_err(|e| failed(e, "wf browser list-devices"))
         }
+        "layers" => layers(&name, &p),
         "check-taps" => check_taps(&p),
         "set-breakpoint" => set_breakpoint(&name, &p),
         "tailnet-forward" => tailnet_forward(&p),

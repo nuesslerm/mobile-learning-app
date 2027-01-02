@@ -3,8 +3,8 @@
 #[path = "flow/support/mod.rs"]
 mod support;
 #[allow(dead_code)]
-#[path = "rig/mod.rs"]
+#[path = "flow/support/rig.rs"]
 mod rig;
 
-#[path = "e2e/auth.rs"]
+#[path = "e2e_units/testing/auth.rs"]
 mod auth;

@@ -1,33 +1,35 @@
 use super::budget::Budget;
 use std::fmt;
 
-/// A namespace of the bucket with its own expiry. A new cache is a new variant and a row in `data/budget.json`.
+/// A namespace of the bucket with its own expiry. A new cache is a new variant and a row in `data/budget.json`, which holds its prefix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
-    Nx,
-    Pnpm,
+    /// The results and output files of the build engine's targets.
+    Targets,
+    /// Compiled Rust code, one object per compile.
+    Compiler,
+    /// What `wf ci preflight` writes to see whether a store answers.
     Probe,
-    /// Rust compile output, served to `sccache` through the loopback WebDAV server.
-    Sccache,
-    /// The app's Metro transform cache and `tsc` build info, one restore-latest tarball.
-    Metro,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Nx, Kind::Pnpm, Kind::Probe, Kind::Sccache, Kind::Metro];
+    pub const ALL: [Kind; 3] = [Kind::Targets, Kind::Compiler, Kind::Probe];
 
-    pub fn prefix(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
-            Kind::Nx => "nx",
-            Kind::Pnpm => "pnpm",
+            Kind::Targets => "targets",
+            Kind::Compiler => "compiler",
             Kind::Probe => "probe",
-            Kind::Sccache => "sccache",
-            Kind::Metro => "metro",
         }
     }
 
-    pub fn from_prefix(prefix: &str) -> Option<Kind> {
-        Kind::ALL.into_iter().find(|k| k.prefix() == prefix)
+    pub fn named(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    /// The first part of every object name of this kind.
+    pub fn prefix(self) -> &'static str {
+        Budget::committed().prefix(self)
     }
 
     /// Days after the last write that the bucket's lifecycle rule deletes an entry (`infra/oracle-cloud/build-cache.tf`).

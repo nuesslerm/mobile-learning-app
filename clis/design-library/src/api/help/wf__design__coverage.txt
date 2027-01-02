@@ -1,0 +1,15 @@
+Usage: wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]
+
+How far the skin contract has come into the Figma library: which members no showcase item shows, and which are shown
+and not drawn. A component enters the library only through a showcase item, so a missing member cannot be used in a
+Figma screen yet. A member counts as shown when an item's source names it as `skin.<Member>`. It counts as drawn when
+the catalog holds an item titled with its name that declares states, and the record holds every one of them as drawn,
+for each recorded skin in the dark and the light appearance. It reads files only and never fails on a finding.
+
+  --contract      the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
+  --showcase      the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --catalog       the file that declares SHOWCASE_CATALOG (default: the showcase's own)
+  --fingerprints  the record of what was drawn (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {members, shown, drawn, missing, undrawn}: the three counts, the names of the members without an item, and the
+names of the members shown and not drawn, both in contract order.

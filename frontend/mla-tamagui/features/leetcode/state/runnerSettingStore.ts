@@ -6,8 +6,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { RunnerChoice } from '../domain/ports';
+import { DEFAULT_RUNNER } from '../domain/editor-settings/defaults';
 
-export const DEFAULT_RUNNER: RunnerChoice = 'device';
 const runnerChoiceSchema = z.enum(['backend', 'device']);
 
 // zustand's persist never marks the store hydrated when reading the storage fails, so a failed read is its own way to be done
@@ -19,8 +19,7 @@ type RunnerSettingState = {
   setRunner: (runner: RunnerChoice) => void;
 };
 
-/** Where Run Local executes, kept across launches; a stored value that is not one of the two falls back to the default. */
-export const useRunnerSettingStore = create<RunnerSettingState>()(
+const store = create<RunnerSettingState>()(
   persist(
     (set) => ({
       runner: DEFAULT_RUNNER,
@@ -55,8 +54,8 @@ export const useRunnerSettingStore = create<RunnerSettingState>()(
  * Resolves once the persisted setting has been read, so the first run after a cold start cannot see the default; a storage that cannot be
  * read counts as read (the default stays), or every Run Local would wait for ever.
  */
-export function whenRunnerSettingHydrated(): Promise<void> {
-  const { persist: api } = useRunnerSettingStore;
+function whenHydrated(): Promise<void> {
+  const { persist: api } = store;
   if (api.hasHydrated() || rehydrateFailed) return Promise.resolve();
   return new Promise((resolve) => {
     const done = () => {
@@ -68,3 +67,6 @@ export function whenRunnerSettingHydrated(): Promise<void> {
     failureWaiters.add(done);
   });
 }
+
+/** Where Run Local executes, kept across launches; a stored value that is not one of the two falls back to the default. */
+export const useRunnerSettingStore = Object.assign(store, { whenHydrated });

@@ -192,7 +192,7 @@ fn given_a_launched_browser_when_its_page_is_attached_and_driven_then_each_comma
 }
 
 #[test]
-fn given_a_page_when_screenshots_are_taken_then_viewport_and_full_page_pngs_come_back_and_a_tiled_capture_is_taken_again() {
+fn given_a_page_when_screenshots_are_taken_then_viewport_full_page_and_one_box_come_back_and_a_tiled_capture_is_taken_again() {
     // Given a page 3000 CSS pixels tall that answers captures from a queue, else with a blank viewport
     let queue: Arc<Mutex<VecDeque<String>>> = Arc::default();
     let shots = Arc::clone(&queue);
@@ -204,7 +204,7 @@ fn given_a_page_when_screenshots_are_taken_then_viewport_and_full_page_pngs_come
         match call.method.as_str() {
             "Page.getLayoutMetrics" => Ok(json!({ "cssContentSize": { "x": 0, "y": 0, "width": 500, "height": 3000 }, "contentSize": { "x": 0, "y": 0, "width": 1000, "height": 6000 } })),
             "Page.captureScreenshot" if p["clip"].is_object() => {
-                let (w, h) = (p["clip"]["width"].as_u64().unwrap() as usize, p["clip"]["height"].as_u64().unwrap() as usize);
+                let (w, h) = (p["clip"]["width"].as_f64().unwrap() as usize, p["clip"]["height"].as_f64().unwrap() as usize);
                 Ok(json!({ "data": STANDARD.encode(png_gray(w, h, |_, _| 90)) }))
             }
             "Page.captureScreenshot" => Ok(json!({ "data": shots.lock().unwrap().pop_front().unwrap_or_else(|| STANDARD_NO_PAD.encode(png_gray(500, 900, |_, _| 240))) })),
@@ -213,14 +213,15 @@ fn given_a_page_when_screenshots_are_taken_then_viewport_and_full_page_pngs_come
     });
     let mut page = Attached::attach(&browser.endpoint).unwrap();
 
-    // When the viewport and the full page are captured
+    // When the viewport, the full page and one box of the viewport are captured
     let viewport = page.screenshot_png(false).unwrap();
     let full = page.screenshot_png(true).unwrap();
-    // Then both are PNGs (unpadded and padded base64 alike), the full page as tall as the document
+    let part = page.screenshot_png_of([20.0, 300.0, 100.0, 50.0]).unwrap();
+    // Then all are PNGs (unpadded and padded base64 alike), the full page as tall as the document, the box of its own size
     assert_eq!(&viewport[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
-    assert_eq!((png_size(&viewport), png_size(&full)), ((500, 900), (500, 3000)));
+    assert_eq!((png_size(&viewport), png_size(&full), png_size(&part)), ((500, 900), (500, 3000), (100, 50)));
     let captures = page_calls(&browser, "Page.captureScreenshot");
-    assert_eq!(captures, [json!({ "format": "png" }), json!({ "format": "png", "captureBeyondViewport": true, "clip": { "x": 0, "y": 0, "width": 500, "height": 3000, "scale": 1 } })]);
+    assert_eq!(captures, [json!({ "format": "png" }), json!({ "format": "png", "captureBeyondViewport": true, "clip": { "x": 0, "y": 0, "width": 500, "height": 3000, "scale": 1 } }), json!({ "format": "png", "clip": { "x": 20.0, "y": 300.0, "width": 100.0, "height": 50.0, "scale": 1 } })]);
 
     // Given captures that are one band repeated down the image, and real pages that are not
     let cases: Vec<(&str, Vec<u8>, bool)> = vec![

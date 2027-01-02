@@ -276,6 +276,7 @@ impl LocalExecutor {
 
 /// A session's process as `drive` serves it: the name its input is kept under, how it is told the process started, and the bridge of an HTTP server.
 struct Live<'a> {
+    claude: bool,
     name: &'a str,
     started: &'a mut dyn FnMut(Value),
     bridge: Option<Arc<Bridge>>,
@@ -302,7 +303,7 @@ fn probe_version(path: &Path, search: &str, limit: Duration) -> Result<Option<St
     if let Some(home) = std::env::var_os("HOME") {
         cmd.env("HOME", home);
     }
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut child = waits::spawn(&mut cmd).map_err(|e| e.to_string())?;
     let (tx, rx) = mpsc::channel();
     if let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) {
         pump(out, Stream::Stdout, tx.clone());
@@ -445,7 +446,7 @@ impl ToolExecutor for LocalExecutor {
             None
         };
         self.sessions.reserve(&args.session)?;
-        let live = Live { name: &args.session, started: events, bridge };
+        let live = Live { claude: args.program == "claude", name: &args.session, started: events, bridge };
         let ended = match ClaudeTaskOutput::for_session(args) {
             Some(mut relay) => {
                 let ended = self.drive(id, cmd, None, usize::MAX, Some(live), &mut |stream, text| {
@@ -522,7 +523,7 @@ impl ToolExecutor for LocalExecutor {
             let given = if args.worktree.is_some() { dir.join(path).to_string_lossy().into_owned() } else { path.to_string() };
             command.arg("--").arg(self.resolve(&given)?);
         }
-        let out = command.stdin(Stdio::null()).output().map_err(|e| ExecError::new(Code::Io, format!("git diff: {e}")))?;
+        let out = waits::output(command.stdin(Stdio::null()), waits::TOOL_DEADLINE).map_err(|e| ExecError::new(Code::Io, format!("git diff: {e}")))?;
         if !out.status.success() {
             return Err(ExecError::new(Code::Io, format!("git diff: {}", String::from_utf8_lossy(&out.stderr).trim())));
         }
@@ -1139,7 +1140,7 @@ impl LocalExecutor {
     fn drive(&self, id: &str, mut cmd: Command, limit: Option<Duration>, cap: usize, session: Option<Live<'_>>, output: &mut dyn FnMut(Stream, &str)) -> ExecResult<RunResult> {
         let cancelled = Arc::new(AtomicBool::new(false));
         self.running.lock().unwrap().insert(id.to_string(), cancelled.clone());
-        let mut child = match cmd.spawn() {
+        let mut child = match waits::spawn(&mut cmd) {
             Ok(c) => c,
             Err(e) => {
                 self.stop(id);
@@ -1148,12 +1149,12 @@ impl LocalExecutor {
         };
         let pid = child.id() as i32;
         let bridge = session.as_ref().and_then(|live| live.bridge.clone());
-        if let Some(Live { name, started, .. }) = session {
+        if let Some(Live { name, started, claude, .. }) = session {
             match &bridge {
                 Some(bridge) => self.sessions.attach_http(name, Arc::clone(bridge)),
                 None => {
                     if let Some(input) = child.stdin.take() {
-                        self.sessions.attach(name, input);
+                        self.sessions.attach(name, input, claude);
                     }
                 }
             }
@@ -1250,14 +1251,13 @@ impl LocalExecutor {
 
     /// One git invocation in `dir`: no prompt, no hooks of the repository, stdout on success and git's own message on failure.
     fn git(&self, dir: &Path, args: &[&str]) -> ExecResult<String> {
-        let out = Command::new("git")
+        let out = waits::output(Command::new("git")
             .args(if self.git_hooks { ["-c", "core.fsmonitor=false"] } else { ["-c", "core.hooksPath=/dev/null"] })
             .arg("-C")
             .arg(dir)
             .args(args)
             .env("GIT_TERMINAL_PROMPT", "0")
-            .stdin(Stdio::null())
-            .output()
+            .stdin(Stdio::null()), waits::TOOL_DEADLINE)
             .map_err(|e| ExecError::new(Code::Io, format!("git {}: {e}", args[0])))?;
         if !out.status.success() {
             return Err(ExecError::new(Code::Io, format!("git {}: {}", args[..2.min(args.len())].join(" "), String::from_utf8_lossy(&out.stderr).trim())));

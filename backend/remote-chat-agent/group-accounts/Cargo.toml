@@ -11,7 +11,7 @@ path = "src/lib.rs"
 doctest = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 futures-util.workspace = true
 serde.workspace = true
@@ -20,6 +20,7 @@ tokio.workspace = true
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-accounts = { version = "0.1", registry = "mla" }
 agent-api-git = { version = "0.1", registry = "mla" }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 rca-cli-driver = { path = "../cli-driver" }
 rca-exec-channel = { path = "../exec-channel" }
@@ -27,6 +28,8 @@ exec-proto = { version = "0.1", registry = "mla" }
 exec-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+rca-group-accounts = { path = ".", features = ["testing"] }
+use-case = { workspace = true, features = ["testing"] }
 agent-api-proto = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-accounts = { version = "0.1", registry = "mla", features = ["testing"] }
 agent-api-git = { version = "0.1", registry = "mla", features = ["testing"] }
@@ -38,3 +41,4 @@ testing = ["agent-api-git/testing", "agent-api-accounts/testing"]
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

@@ -5,14 +5,18 @@ edition = "2021"
 publish = false
 description = "`wf vm` (logs and the tailnet) and `wf ship` (`ship build` and `ship promote` for images, `ship eas` for the app as an EAS Update)"
 
-# The test kit hides every registry secret from the binary; ship.rs compares the desktop leg's Dockerfile and its listener's crate manifests
-# with the leg's trigger paths and runs the app's publish script. The repo copy the leg plans read is pipeline's contract, not listed here.
+# Beyond stubs, the flow tests read every Dockerfile, the crates the images build and the script that publishes an update.
 [package.metadata.flow]
-inputs = ["../secrets/src/data/registry.json", "../vnc-auth-capture/Dockerfile", "../vnc-auth-capture/listener/Cargo.toml", "../wf-login/Cargo.toml", "../cdp/Cargo.toml", "../telemetry/Cargo.toml", "../../frontend/mla-tamagui/app.config.ts", "../../frontend/mla-tamagui/scripts/publish-eas-update.cts"]
-
-[package.metadata.flow.groups]
-ship = []
-tailnet = []
+tools = ["backup"]
+inputs = [
+  "../../libraries.json",
+  "../../backend/**/Dockerfile*",
+  "../../infra/**/Dockerfile*",
+  "../../clis/**/Dockerfile*",
+  "../../clis/**/Cargo.toml",
+  "../../frontend/mla-tamagui/app.config.ts",
+  "../../frontend/mla-tamagui/scripts/publish-eas-update.cts",
+]
 
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
@@ -26,11 +30,12 @@ path = "src/bin/deploy.rs"
 test = false
 
 [dependencies]
-waits = { version = "0.3", registry = "mla" }
+toolchain = { path = "../toolchain" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
 secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
-wf-bucket = { path = "../wf-bucket" }
+ci-database = { path = "../ci-database" }
 hex = "0.4"
 pipeline = { path = "../pipeline" }
 rca-core = { version = "0.1", registry = "mla" }
@@ -43,7 +48,5 @@ tempfile = "3"
 wf-testkit = { path = "../wf-testkit", features = ["tls"] }
 base64 = "0.22"
 tempfile = "3"
-# ship.rs reads the desktop listener's manifests to compare its cargo closure with the leg and the Dockerfile.
-
 [package.metadata.arch]
 type = "rust-cli"

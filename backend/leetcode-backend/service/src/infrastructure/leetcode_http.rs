@@ -1,8 +1,8 @@
 use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
 use leetcode_backend_core::application::ports::{Leetcode, PortResult};
-use leetcode_backend_core::application::requests::{SubmitRequest, TestRequest};
-use leetcode_backend_core::application::session::Session;
+use leetcode_backend_core::domain::requests::{SubmitRequest, TestRequest};
+use leetcode_backend_core::domain::session::Session;
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use reqwest::header::{CONTENT_TYPE, COOKIE};
 use reqwest::Method;

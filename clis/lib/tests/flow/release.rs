@@ -22,7 +22,7 @@ fn a_released_crate_and_its_index_are_committed_to_dev_under_registry_and_need_n
     // When it is released as a patch
     let r = repo.lib(&["release", "fixture-core", "patch"]);
 
-    // Then the version is raised, and the crate, its index file and config.json are written under registry/ and pushed to origin
+    // Then the crate, its index file and config.json are written under registry/ and pushed to origin in one commit with the raised version
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     let out = last_json(&r);
     assert_eq!((out["ok"].clone(), out["version"].as_str(), out["previous"].as_str(), out["publisher"].as_str()), (true.into(), Some("0.1.1"), Some("0.1.0"), Some("git-sparse")));
@@ -32,6 +32,9 @@ fn a_released_crate_and_its_index_are_committed_to_dev_under_registry_and_need_n
     for name in [CRATE, "index/config.json", INDEX] {
         assert!(origin_has(&repo, &format!("registry/{name}")), "{name}");
     }
+    let pushed = git(&repo.work(), &["show", "--name-only", "--format=", "origin/dev"]);
+    assert!(pushed.contains("libs/fixture-core/Cargo.toml") && pushed.contains(CRATE), "{pushed}");
+    assert_eq!(git(&repo.work(), &["status", "--porcelain", "--", "libs"]), "");
     let line: serde_json::Value = serde_json::from_str(repo.registry.text(INDEX).unwrap().lines().next().unwrap()).unwrap();
     assert_eq!((line["name"].as_str(), line["vers"].as_str(), line["yanked"].as_bool()), (Some("fixture-core"), Some("0.1.1"), Some(false)));
     assert_eq!(line["cksum"].as_str(), Some(sha256_hex(&repo.registry.get(CRATE).unwrap()).as_str()));

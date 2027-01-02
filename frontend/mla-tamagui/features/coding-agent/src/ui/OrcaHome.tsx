@@ -7,14 +7,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useHomeNavigation } from '../state/useHomeNavigation';
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
 import { OrcaAgentsTab } from './home/OrcaAgentsTab';
 import { OrcaAutomationsTab } from './home/OrcaAutomationsTab';
 import { OrcaBotsTab } from './home/OrcaBotsTab';
 import { OrcaUsageTab } from './home/OrcaUsageTab';
 import { useAgentNav } from '../state/agentNav';
 
-export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; computer: string | null | undefined; api?: T3MobilePort; pair?: Pairing }) {
+export function OrcaHome({ feed, computer, pair }: { feed: ReactNode; computer: string | null | undefined; pair?: Pairing }) {
   const nav = useAgentNav();
   const { bottom } = useSafeAreaInsets();
   const { entries, active, visited, select } = useHomeNavigation();
@@ -57,7 +56,7 @@ export function OrcaHome({ feed, computer, api, pair }: { feed: ReactNode; compu
             ) : entry.id === 'bots' ? (
               <OrcaBotsTab computer={computer} />
             ) : entry.id === 'agents' ? (
-              <OrcaAgentsTab active={active === entry.id} api={api} pair={pair} computer={computer} />
+              <OrcaAgentsTab active={active === entry.id} pair={pair} computer={computer} />
             ) : entry.id === 'usage' ? (
               <OrcaUsageTab />
             ) : (

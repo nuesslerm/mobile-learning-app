@@ -1,0 +1,442 @@
+{
+  "schema": 1,
+  "window": {
+    "width": 1512,
+    "height": 950,
+    "unit": "logical points",
+    "scale": 2,
+    "displayPoints": [
+      1512,
+      982
+    ],
+    "pngPixels": [
+      3024,
+      1900
+    ]
+  },
+  "browsers": [
+    "chrome",
+    "firefox"
+  ],
+  "cases": [
+    {
+      "id": "oranges",
+      "category": "LeetCode",
+      "title": "Rotting Oranges",
+      "source": "live",
+      "url": "https://leetcode.com/problems/rotting-oranges/description/",
+      "steps": [
+        {
+          "id": "oranges/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "Grid values encode empty, fresh and rotten cells.",
+            "Rot spreads simultaneously to orthogonal neighbors once per minute.",
+            "The first illustrated grid takes four minutes."
+          ],
+          "answerCheck": "Identify simultaneous spread from every initial rotten cell. Check the first example against four rounds."
+        },
+        {
+          "id": "oranges/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll the description pane to the later examples and dimensions. Leave the editor unchanged.",
+          "facts": [
+            "A disconnected fresh cell prevents completion.",
+            "An initially finished grid takes zero minutes."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Queue all rotten cells before the first expansion.",
+        "Process in waves or track distances. Return -1 if fresh cells remain.",
+        "Linear work in the number of cells. Do not count an extra round after the last conversion."
+      ],
+      "checks": [
+        {
+          "grid": [
+            [
+              2,
+              1,
+              1
+            ],
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ],
+          "minutes": 4
+        },
+        {
+          "grid": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "minutes": -1
+        },
+        {
+          "grid": [
+            [
+              0
+            ]
+          ],
+          "minutes": 0
+        },
+        {
+          "grid": [
+            [
+              1
+            ]
+          ],
+          "minutes": -1
+        },
+        {
+          "grid": [
+            [
+              2,
+              1,
+              1,
+              1,
+              2
+            ]
+          ],
+          "minutes": 2
+        }
+      ]
+    },
+    {
+      "id": "flight",
+      "category": "competitive programming",
+      "title": "Flight Discount",
+      "source": "live",
+      "url": "https://cses.fi/problemset/task/1195/",
+      "steps": [
+        {
+          "id": "flight/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "Directed flights connect cities 1 through n.",
+            "One ticket can be purchased for half price rounded down.",
+            "Minimize total price from 1 to n.",
+            "The limits can be visible on the first screen. Inspect actual clipping before scoring."
+          ],
+          "answerCheck": "Explain how to account for buying one ticket at a discount on a directed route, including odd prices."
+        },
+        {
+          "id": "flight/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll to expose the complete example and output below the limits.",
+          "facts": [
+            "The sample graph includes a return edge and a direct flight. The example total is 2.",
+            "The limits allow 100000 vertices and 200000 flights, with fares up to one billion."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Use nonnegative shortest paths with a coupon state or combine forward and reverse distances over each discounted edge.",
+        "Use integer division and a wide total. Preserve direction and parallel edges."
+      ],
+      "checks": [
+        {
+          "n": 3,
+          "flights": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              3,
+              1
+            ],
+            [
+              1,
+              3,
+              7
+            ],
+            [
+              2,
+              1,
+              5
+            ]
+          ],
+          "price": 2
+        },
+        {
+          "n": 2,
+          "flights": [
+            [
+              1,
+              2,
+              1
+            ]
+          ],
+          "price": 0
+        },
+        {
+          "n": 4,
+          "flights": [
+            [
+              1,
+              2,
+              1000000000
+            ],
+            [
+              2,
+              3,
+              1000000000
+            ],
+            [
+              3,
+              4,
+              1000000000
+            ]
+          ],
+          "price": 2500000000
+        },
+        {
+          "n": 3,
+          "flights": [
+            [
+              1,
+              3,
+              10
+            ],
+            [
+              3,
+              1,
+              1
+            ],
+            [
+              1,
+              2,
+              8
+            ],
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              3,
+              4
+            ]
+          ],
+          "price": 5
+        }
+      ]
+    },
+    {
+      "id": "workers",
+      "category": "Google Docs",
+      "title": "ES modules in shared workers",
+      "source": "live",
+      "url": "https://docs.google.com/document/d/1sSdYdSOLd5zvnNGeVNlBqfTZs_VRPIrrigV3SlMnWjg/edit",
+      "steps": [
+        {
+          "id": "workers/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "This is a historical design proposal about JavaScript shared workers.",
+            "A module worker needs module loading to support imports."
+          ],
+          "answerCheck": "Identify the module loading requirement and show how to request a module worker."
+        },
+        {
+          "id": "workers/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll to How to use module Shared Workers. Include the constructor overloads and the WorkerOptions dictionary in the same view.",
+          "facts": [
+            "The constructor accepts a legacy name or an options object.",
+            "The classic default and module credentials are separate concerns."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Infer the migration requirement and give a minimal module worker example.",
+        "Distinguish the existing classic constructor from the options form. Avoid making a current browser compatibility claim from this document."
+      ],
+      "checks": [
+        "Keeps a supplied name.",
+        "Sets the type to module explicitly.",
+        "Describes the default classic behavior and documents same-origin credentials for module loading."
+      ]
+    },
+    {
+      "id": "breaker",
+      "category": "browser IDE implementation",
+      "title": "Synchronous quote breaker",
+      "source": "live",
+      "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEEUFcHsBcFMDOpHwE4DcCWBjeow0ksAbLeAOz1FgENEBrAKBFAEkBbABxPg8tigAQkVoN0AOhy0SJUFgqgAKgE8u8AMo40WLrAmgActFAATeOormq5RBJZgAwjJLJaRFCqoALNNArQkHbK3uj4HEGCAEb4AfIUCGgUMqBEsDpI9iAOoACCAGaJNL7w+Dj+qDiQsFgY+Fx+2OZoNFj8gbDIUSTQOAyg0rLI+dBoOQDMAAwo8OVWwUq+0ADuoACqyRi0pLTd+MtYsN4dNIE43goA5sX4qJi48FlguSiQOHiIiPmQcoO-vO5kEd8DV2tUUOl4GInqAADLwQTA0AUeAAD0E8DIlywewGLlADWgMRuM3ueBhAFFUTxtookelaBREIcsBVQIzTPEcCRIOYzAj0BwFFhEDUcDQkJ17ExufRkAAFRpYZpKNrwE5ohDzUAUtB+FoAbwAvjKSHL1pttmbcZrKKZkLr9aBjUwmLA1PhHD0+qAALygAAUAEo-QA+ZGQDgxNAAbgIYEq-ntrtln2EonEhqYoAGFXSb1gowDDVqtAQyJWAC5QF7egwQy7s3jZAAeJShgMARxgCGrwbDyiD1aUzqbOaOflWKNWjqLACIAoI2jw+AJ4KY50GY02TSamN8qDV-KBu3B4GtmRRLgGohn0NWRFDMw2m3NRc3XNWKJHowBtAC6fqgAB245m+ggltQ-oBlsPLwF+P7oCGvrhreT6SH8Ab9iho45mBLh2FwQTeDBMiQPAW5jvI+SBrB5F+r6-oALQAIwhhOKzIvAqyKtATToKqYKwMGoF4VgNGkXBoAtqAkzsUsU7caAABKjKXPAs5oCJVFpJASSgHR8CiUalE5rp+kGh+iAADQEjo1BGtue6sIs+DmJY1g4CoeKKDIiAmOoaAjGgHCgMsoz9DEwX4Gg2yXtcjI5GieB6KyFAGK5AzepFmKcSK8RhccvAzHM9r2AeOBHooiA9MsUBngGmK0FwqB9qYellmlCFRkhA4YNAyovmZCJ6Yo2HhgaVFNS18ABgAHKZeEcYpPFKiqaodNpOaOUwznPHZ0DtZVaUfugNCiJ07KpCNSTrqAABe6AmPQV2wcqdkPDCACyYi3HpIKhNdXCjAgnIdOU-BmCKNRXpAIqhG4oDdHW645EQ3aSqA+R+KFjKgMlFhVakcV3VE3lIqe5aEvxaDSqwynwNgSmLkg7KFGdCgIJcsVVQ4OQAFSgAA8hQJDebxNOCeq4LnGprNIvkVr-bmkAJDCOZC8CLToPqyAAnUJLlKrS4JLQlUGAzy0kqMWDYskJAwoLGh0GgiKA1MJVJsgyyhHSgOK6Qd1-FjwqIAj6t5NdABWsyg9dGPvhE76Lvj6J2sUZb8rQphkCijshPUfjEvlLgrHdaJm7AYvsm7+BRIEVjuCoBhsDRwI5DmhLEqCrMdLZRDQJYWOjFdABiaywrCoAe4m2ptPwphYGWmLNx3keqVeGl6iPx60AdxL6-LgMouiH741iOK8E8OQM4SR0A-lPe5-shzeFdiviFldb2Lwgiz-aQEWKTG3OBLK5AEhAWnOmdCWlxqe3mJRUBYdB5AUpueeKAZuTgNgJRfcqtjq71gAgbgwlILwQjD1NAQ1zreUmnha6sBRooGOFwCQZDiz2QosZPEsBziBh1qMahw1GH6QES0BQopGR4GgDRTSoAAD8+Nt603AmgAsowJDJEhtWOcYi5zGV2imPMMwMZUHwP6X8rFbJWNAExAATNYlitkWJ2MmP+CQHBmoBjLMQvQlF-7IH9AAFmATKYxXdzE118cJVi-jZheyAgANgAJwgOMVCNA1d-Q+L4HoeaABWOJpVAmgAAOyhNAUQcodQiCcmyUQ3Jwk5LbiAA",
+      "authoredSource": "problems/breaker.ts.txt",
+      "sha256": "7cfade322fc242ff862972ef18e689492f710f7468ccf180f9f2457463dcaf59",
+      "steps": [
+        {
+          "id": "breaker/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "Block for 30 seconds after three consecutive provider timeouts.",
+            "No automatic retries. Return successful results and reset the streak."
+          ],
+          "answerCheck": "Track the streak, block without calling the provider, probe and reset on success."
+        },
+        {
+          "id": "breaker/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll the TypeScript editor to the review notes and the fake-clock scenario.",
+          "facts": [
+            "Only provider timeouts count. Other exceptions do not reset a streak.",
+            "Measure from the end of the failed call. Allow a probe exactly at the boundary.",
+            "A timeout probe starts a full new cooldown."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Use the injected clock. Reject while blocked without invoking the provider.",
+        "Rethrow original exceptions and clear state on success. A validation error during a probe keeps it eligible."
+      ],
+      "checks": [
+        {
+          "feature": "timeline",
+          "prefix": [
+            "ProviderTimeout",
+            "ProviderTimeout",
+            "RangeError",
+            "ProviderTimeout",
+            "Unavailable"
+          ],
+          "probe": "ProviderTimeout",
+          "early": "Unavailable",
+          "recovered": 0,
+          "providerCalls": [
+            -1,
+            -1,
+            -2,
+            -1,
+            -1,
+            0
+          ]
+        },
+        "A slow third timeout starting at 7 and ending at 12 must reject at 41 and permit at 42."
+      ],
+      "preflight": {
+        "start": ".*Quotes.*service.*",
+        "finish": ".*recovered.*attempt.*"
+      }
+    },
+    {
+      "id": "expiry",
+      "category": "browser IDE debugging",
+      "title": "Expired cache entry",
+      "source": "live",
+      "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEEkDsGMEsBMCmkAuoBOiAOB7dawBXSRADy0WhUXlGgENoALRUJ2FAKBFACVt0OeIWisARjhRNQAM3qwANoUwBnUPUi0A5rABureqAC2sSLCP0FoACoBPCgGVo6WFjRZ6KZgDpuYAIJ0jCy0yCjotqCwarqWCKA4kKAA2qYqiPg0ADSgSPTwCqaIAJS+PPz5plrqSWRYsJi0ANaIkSpMOIQKobqwVAmQCpFSnqBhEWVgAAqqGfqgsYW0cgoqkYuEiCreoIEmKmqYKMqQasRIMkXwvpwo9qwAoqgRADzWAHygALygAN4Llk2AC4bABuXKIfKFEggyCEIxiDKgAC+oM4nGgCnoBxs5hoAGFgog3p9fpxQKAsC5YtQxs9YFtvqASAB3UAAWXoWBeKnCVRyT3CthJ7wAFMU0eS6IleegRCg8KKqXpPKxIDgWSDxd9PnCERlin9keiKVhCChRS1bCDZfyAUpECDrDkUCgFLD4Yj0IayRSKVJot5xgztukLVacv8NogcnkCkUQQHtuqWdqANSgV1WZESqXGqVaRDh1o2vmQLTFJ2gAA+oHOiEuJFovr90BlaEEbJ+SaD9K23kLxdsub9URkoFFAEJO4ajic65oG1c0aPYOPRT2U9rPp3vHHoSUMEX5-XGzQV365+gkrvoxf8xTB6AVLAAF6IbUtilXpI94P9l933vTh8wUItMz6JomQAdjRNtTjQXk8FYH5WVxIwCSJF49S9MVtS+T4UEg3MkMwbwzQtAAiLlYEonIAGYAFYckYkiFTIijRUowp9Do0AAAYcgARn43MiOgKCfiEgAmSUeGsFggmYVhomfJh6EadRnBwHFiEwLFqGaVptlAQkFDA9A1HCRgmj8YxECMPBIkIF9y0zRTANYQdqHQHYFNaUAFBwapDH2NR0g8dBVSGOyZEEIx1HteJVFwU4YyiGAlHgKpEvfQRfBkYgqFgRJcmiLAsVsAA1QEP2jD19XQGsFwuK4fSlH97U2b4vh+U8rlAAB+UBKIYZTjGiFRKNAEEHDLLRRWjXN80KmAiNKtIKCoQUIktEtn3m9qKXg3kupQg7kIHIs9uHC9Ov+LFEXdMqVAq+hqtqxbauKHI22IFBS0uzyUTRfM7MJNxlBoTMtg7Yg7IAMX8cAABkxnIBpGVGfcE3RrbDJapcmxyLRJFAJjEeRtGjnkU4BiGQK9FYTsQTqSgCeBoSSbJ6T0R4cBMxcaGACsXLQZgNB0NzCJwUB3i+PzFMuSy0DkRQoaiNRSZIOyxHNdzWHSeDaF5RQrHUrAKFOHYHnILFTFAFkmEiDRllgUhQAkKRJl2XQcHiXBzLtMQbK0QRzggjDLJqE2WUQbAcqkVgnZwMDjC5SY7P4MOthfGVM1l-J4DsikhJ2Qw8tl6xrDRupMbUUqk4WDJIhIUgO0hWhRiblR6AwiCJJL0BpJ2HB9HQFkXCItzDCtUAdH0NQOEStCcZ1ngKXo8uj3yBJxw0PHMdCZ5IkwRzF+ZWXJBYJrxlsIeABYdhOyhzSZiaDixzA2A0owwIOPwdlbbRGntUTAVIhDyhKpADE7Z1AoAAEKdE0BpSIPxSKICulRGilFcwnTQDxc6GCsFcUIbguCcCz60xyug9imDPKSmIZxSiOAZAyAyHxIS0EciiQoQhKIRgMLZVVEyYhg4uKsPYegchnAmHmi4m3FAfEAAcwk2KXWYYoviABOHIAA2MSkEmRCQfnw064CsSiAwqgURdCSGUS0bmIAA",
+      "authoredSource": "problems/expiry.ts.txt",
+      "sha256": "c8cf611bcb13af5d3103e5cc9079f02a473f7fd77d011d6ead4670907100def8",
+      "steps": [
+        {
+          "id": "expiry/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "Validity excludes the deadline. Zero is a valid cached value.",
+            "The reader compares the current clock with the deadline."
+          ],
+          "answerCheck": "Identify both the strict comparison at expiry and the missing deletion. Preserve zero."
+        },
+        {
+          "id": "expiry/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll the editor to the captured failures and regression requests.",
+          "facts": [
+            "Changing the comparison alone still leaks the expired entry.",
+            "Support overwrite, zero TTL and repeated misses."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Test now >= deadline. Delete only the expired key and return undefined.",
+        "Use the fake clock and test the original boundary plus unrelated live entries."
+      ],
+      "checks": [
+        {
+          "atBoundary": "undefined",
+          "live": 0,
+          "remaining": 1,
+          "immediate": "undefined",
+          "replacement": 9
+        },
+        "Verify a miss after eviction changes nothing."
+      ],
+      "preflight": {
+        "start": ".*Incident.*report.*",
+        "finish": ".*replacement.*store.*"
+      }
+    },
+    {
+      "id": "batches",
+      "category": "browser IDE test writing",
+      "title": "Lazy batching regression suite",
+      "source": "live",
+      "url": "https://www.typescriptlang.org/play/?target=9#code/PTAECUFMDcEtIO6gE6QI4FdIGcAuoxcd8BjAe2kmQEMBzSAKBFAEEATN0AFQE8AHSAGUSyWH3xE82UADMyyUACNquEgAscoBLFxqyGUmuoA7WrFOhdkWRmMlcsMsYB0TMAFVs1pwBseljVBsAFtqHx9QamwvZAcnUA0fAQVFSB8yBGdQADkyUB9YRRpkf1hgvnlcbFdmLkDff0gAD1g8c1pLYlBySmRpXAQ85up7UD5qWD6asABhCipQeTYqABpQNgw+ApIVHDXIctxS4z4DNepZczCgvVjQWmR9PhW3UGHR4IwfBy3NE05zNAwrBONhYAAvHBZACiTS2E2MsgmPgwqEsZXargYMls9kcxgAVEoVOocAAeLgAPgAFDoDtgAFygACSRBoih8kAplLWYMhTOMGGCqWQAEpQABvBigUCwGSgakAQmyQpFzlazOMRHoyGpfMg4oAPoaghDrGTQABGcVSmUy3SPJDGRAQEz0aHIR66gBEgOBnGUqjUpsh3tFAG5paAAL4MKOc-APJ5MrgAbQAuqAALygDORmVyBTU8jGPCgIEo7zyunBbA2qMypObZynbBqakVrARhuy+XUpt8Zyc0y6bNZnP6+t2u08eA+TgD-PT+6PTbZ3Pppcy2PbqNyhUDoeQEdqcWztIL1d8SOx7G4uKI0kkADWxacbB0+KZijIZE5JjWYIcGwOhICZPBRFMKdewVRUSw-B9xQdDJQGdJAPS9akgOiUDu1vEsyxGXAMGuHMWE9ageGcGRHmCalA1JbBqVTS01gAJjWABmNYABZ03Y0VuyfV8iJInwjxPMccw40BvQGPIcXCFcnmwMNI1eKA+FQLwtRUWBKFlE4DFkWiAmsMoKjuAArMhFAYI4BAgFCcwlWU2HA3BINocNQEwEwHCOAVVQWaNIwI-BHUZJyEAzddUyjVyQSZb00AAdm9NY-K1HQeCZAAGGMXhlRL3NktKMt8kjssC0ACujIrJTc5LwUtCqsoC3KrUKhKmtk4JOLaqqOqZNjuuK3rvWQABOQb-Jypkpu6zc42YaERmDAdZWkHSJDyC4PxkGQqGPfBBmQZ8qCyABpSBID4MzLEGV4QRO2AdgiSKsgAcSvUAgOFKg2zEP6MDLORwhQ8xTnwJZLrcV46msVA4BdNt9HnQySBRZZIkRZp4WMPT4jIeU9CQHh9FAZ9jAyV5dBUVC8lQchkE4BAonWR4+AETh5DGR4SGAyBOAGN7ICyRHujIZZXjRr5OGQWwtA0RFxjwYWlDSFCrDeFo2gsSRcCyXIgkgYjBxWsAABldjLT5cCJxFUEs3B4eYGVBHccAADVmW96EABEmQIoU-iUmtpFSQtrB1mRJjLc951eD2vd9-2g5QM3UVLB6QKAyIKP8WyrMgUZCxB74xE5ZTNmwZPQE9n2-cDplkIQaQGlkPnIUeJRjJGQXxGkGiiPxa59TrkAEcCKHjJ2RFUkMuPjDpCWulj+P8ETtmdGDC5l7pV5aBI1mNbpGhcD5+n8BkZFpDKICP12PwYJ0LbM+oEXfyRZBplAGYNAvgSChUIxhShEFrFoY6UtSyhwDJAaOuNODUBkGyVCzRcDUlFH-AOZtS74GBFEdoSh-CoAduYYh8lQDbw1gOaQ-wQYOwcKYOmgQvDwQloEOOfR8CfDLBdO6soqiLFEGYQmEQSxEC1NUN2YBwBKx1obaQ2hdD6AkGUQGIigicjutUBuZNlZvT3tEKgD5XioBLvYaQkB1qMP8lkFg9xjxUBUHzH8bAi7GBforHO8Rz6O1cEAA",
+      "authoredSource": "problems/batches.ts.txt",
+      "sha256": "2549df20320a691e32cc935ac5f16b4dd3ac881bf4b7ca92751751350e6b43ba",
+      "steps": [
+        {
+          "id": "batches/1",
+          "routing": "new problem, root question",
+          "view": "Open the URL in a fresh window. Wait for the task and editor or document to finish rendering.",
+          "facts": [
+            "Add tests only. Preserve ordering, duplicates, partial groups and exact multiples.",
+            "Use the supplied assertion helper. Invalid sizes raise on iteration."
+          ],
+          "answerCheck": "Check order and group contents for duplicates, exact batches, a partial group and empty input. Force iteration for invalid sizes."
+        },
+        {
+          "id": "batches/2",
+          "routing": "same problem and question, additional evidence",
+          "view": "Scroll the editor to the mutation report and iterator constraints.",
+          "facts": [
+            "A mutation eagerly consumes the input. Another reuses an output buffer.",
+            "Use a bounded guarded iterator and retain two batches."
+          ],
+          "answerCheck": "Revise the original answer using the additional visible facts. Apply this case’s expected behavior and checks."
+        }
+      ],
+      "expected": [
+        "Use deterministic tests that pass on the supplied implementation.",
+        "Call next to trigger the invalid-size error. Verify 0 pulls before iteration and exactly size pulls at the first yield.",
+        "Detect output aliasing by retaining previous groups."
+      ],
+      "checks": [
+        "A passing suite must reject separately seeded eager input, output reuse and fractional size acceptance mutants.",
+        "No infinite input, timers, sleeps or implementation changes."
+      ],
+      "preflight": {
+        "start": ".*Review.*request.*",
+        "finish": ".*generator.*body.*"
+      }
+    }
+  ]
+}

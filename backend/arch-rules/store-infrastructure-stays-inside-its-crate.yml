@@ -3,12 +3,16 @@ language: rust
 severity: error
 message: A consumer of a store crate imports its domain and application only; the infrastructure ring (SQL adapter) is wired by the store crate's own constructor.
 files:
-  # BEGIN generated:ast-grep-files
+  # BEGIN generated:rule-files
   - "**/clis/agent-config-sync/src/**/*.rs"
   - "**/clis/blob-cache/src/**/*.rs"
+  - "**/clis/build-cache/src/**/*.rs"
   - "**/clis/cdp/src/**/*.rs"
+  - "**/clis/ci-database/src/**/*.rs"
+  - "**/clis/ci-host/src/**/*.rs"
   - "**/clis/conductor-serve/src/**/*.rs"
   - "**/clis/deploy/src/**/*.rs"
+  - "**/clis/design-library/src/**/*.rs"
   - "**/clis/device-api/src/**/*.rs"
   - "**/clis/electron-run/src/**/*.rs"
   - "**/clis/harness-android/src/**/*.rs"
@@ -45,6 +49,7 @@ files:
   - "**/clis/pipeline-architecture/src/**/*.rs"
   - "**/clis/pipeline-reporting/src/**/*.rs"
   - "**/clis/pipeline/src/**/*.rs"
+  - "**/clis/push-review/src/**/*.rs"
   - "**/clis/rca-code/src/**/*.rs"
   - "**/clis/rca-exec/src/**/*.rs"
   - "**/clis/rca/src/**/*.rs"
@@ -55,13 +60,14 @@ files:
   - "**/clis/t3-serve/http/src/**/*.rs"
   - "**/clis/t3-serve/src/**/*.rs"
   - "**/clis/t3-serve/store/src/**/*.rs"
+  - "**/clis/toolchain/src/**/*.rs"
   - "**/clis/vnc-auth-capture/listener/src/**/*.rs"
   - "**/clis/wf-bench/src/**/*.rs"
-  - "**/clis/wf-bucket/src/**/*.rs"
   - "**/clis/wf-harness/src/**/*.rs"
   - "**/clis/wf-kit/src/**/*.rs"
   - "**/clis/wf-lazy/src/**/*.rs"
   - "**/clis/wf-login/src/**/*.rs"
+  - "**/clis/wf-run/src/**/*.rs"
   - "**/clis/wf-tailnet/src/**/*.rs"
   - "**/clis/wf-testkit/src/**/*.rs"
   - "**/clis/wf/src/**/*.rs"
@@ -95,10 +101,13 @@ files:
   - "**/libraries/agent-api/exec-proto/src/**/*.rs"
   - "**/libraries/agent-api/exec-pty/src/**/*.rs"
   - "**/libraries/agent-api/exec-testkit/src/**/*.rs"
+  - "**/libraries/logging/model-rust/src/**/*.rs"
   - "**/libraries/logging/rust/src/**/*.rs"
   - "**/libraries/model-call/rust/src/**/*.rs"
+  - "**/libraries/model-sources/rust/src/**/*.rs"
   - "**/libraries/rca-core/plugins/ladder/src/**/*.rs"
   - "**/libraries/rca-core/src/**/*.rs"
+  - "**/libraries/use-case/rust/src/**/*.rs"
   - "**/libraries/waits/rust/src/**/*.rs"
   - "**/remote-chat-agent/agent-core/src/**/*.rs"
   - "**/remote-chat-agent/cli-driver/src/**/*.rs"
@@ -121,13 +130,14 @@ files:
   - "**/remote-chat-agent/opencode/src/**/*.rs"
   - "**/remote-chat-agent/render/src/**/*.rs"
   - "**/remote-chat-agent/service-core/src/**/*.rs"
+  - "**/remote-chat-agent/service-log/src/**/*.rs"
   - "**/remote-chat-agent/service/src/**/*.rs"
   - "**/remote-chat-agent/speech/src/**/*.rs"
   - "**/reporting-service/core/src/**/*.rs"
   - "**/reporting-service/service/src/**/*.rs"
   - "**/service-kit/src/**/*.rs"
-  # END generated:ast-grep-files
-# BEGIN generated:ast-grep-forbid
+  # END generated:rule-files
+# BEGIN generated:rule-forbid
 rule:
   any:
     - kind: scoped_identifier
@@ -177,4 +187,4 @@ rule:
       has:
         field: name
         regex: '^tests?$'
-# END generated:ast-grep-forbid
+# END generated:rule-forbid

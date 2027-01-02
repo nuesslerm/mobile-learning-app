@@ -17,6 +17,28 @@ type Frame = {
 const tag = 'coding-agent-terminal';
 type TerminalHost = HTMLElement & { terminalFrame: Frame };
 
+function openTerminal(host: HTMLElement, theme: Frame['theme']) {
+  const terminal = new Terminal({
+    disableStdin: true,
+    fontFamily: 'Menlo, monospace',
+    cursorBlink: false,
+    allowTransparency: false,
+    scrollback: 5000,
+    theme,
+  });
+  terminal.open(host);
+  terminal.textarea?.setAttribute('aria-hidden', 'true');
+  return terminal;
+}
+
+const sameTheme = (a: Frame['theme'] | undefined, b: Frame['theme']) => a?.background === b.background && a.foreground === b.foreground && a.cursor === b.cursor;
+
+/** What brings a terminal showing `previous` to `current`: the new output alone where it only grew, else a reset and all of it. */
+function writtenFor(previous: Frame | undefined, current: Frame): string {
+  const grew = previous?.snapshot === current.snapshot && current.output.startsWith(previous.output);
+  return grew ? current.output.slice(previous.output.length) : '\x1bc' + current.output;
+}
+
 if (typeof customElements !== 'undefined' && !customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
     private terminal?: Terminal;
@@ -41,30 +63,12 @@ if (typeof customElements !== 'undefined' && !customElements.get(tag)) {
     private renderFrame() {
       const current = this.pending;
       if (!current || !this.isConnected) return;
-      if (!this.terminal) {
-        const terminal = new Terminal({
-          disableStdin: true,
-          fontFamily: 'Menlo, monospace',
-          cursorBlink: false,
-          allowTransparency: false,
-          scrollback: 5000,
-          theme: current.theme,
-        });
-        terminal.open(this);
-        terminal.textarea?.setAttribute('aria-hidden', 'true');
-        this.terminal = terminal;
-      }
-      const terminal = this.terminal;
+      const terminal = (this.terminal ??= openTerminal(this, current.theme));
       const previous = this.rendered;
       if (previous?.fontSize !== current.fontSize) terminal.options.fontSize = current.fontSize;
       if (previous?.cols !== current.cols || previous?.rows !== current.rows) terminal.resize(current.cols, current.rows);
-      if (previous?.theme.background !== current.theme.background || previous.theme.foreground !== current.theme.foreground || previous.theme.cursor !== current.theme.cursor) {
-        terminal.options.theme = current.theme;
-      }
-      if (previous?.snapshot !== current.snapshot || previous.output !== current.output) {
-        const append = previous?.snapshot === current.snapshot && current.output.startsWith(previous.output);
-        terminal.write(append ? current.output.slice(previous.output.length) : '\x1bc' + current.output);
-      }
+      if (!sameTheme(previous?.theme, current.theme)) terminal.options.theme = current.theme;
+      if (previous?.snapshot !== current.snapshot || previous.output !== current.output) terminal.write(writtenFor(previous, current));
       this.rendered = current;
     }
   });

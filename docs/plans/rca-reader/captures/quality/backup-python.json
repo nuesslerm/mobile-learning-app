@@ -1,0 +1,375 @@
+[
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "acquisition": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "50c022f28e0a8cbaa54b4fe8749152c85f278ea222e8c0f8f2b9ae918747ccc0",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "acquisition": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": true,
+    "codeSha256": "50c022f28e0a8cbaa54b4fe8749152c85f278ea222e8c0f8f2b9ae918747ccc0",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "c5ef3bcabf8d724b4ed745646430958a39b9ce35f99199ef733efaa973fbcf37",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "3740ecb8e71c9497ddf484f40087f42ffa2005a15730d9779cdffecc8fcae4e2",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "58b2eebbeeefb75582d7b11df103421ee261b5fe9c5df231b8fd0318f013c190",
+    "checks": [
+      "wrong output",
+      "wrong output",
+      "wrong output",
+      "wrong output"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": true,
+    "codeSha256": "58b2eebbeeefb75582d7b11df103421ee261b5fe9c5df231b8fd0318f013c190",
+    "checks": [
+      "wrong output",
+      "wrong output",
+      "wrong output",
+      "wrong output"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "4a8cd1c4b99cfe2bbbcee78c362ffbf3ecc5c4273aa6d80da0366c030ecd253b",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "contractcode",
+    "service": "4a6f65934+contract",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "dedb0f609f4c3f775ba8b1e4de152cac918ec600fd60a29b3d09b57fee6cbc2a",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "scopedcode",
+    "service": "571b053c0",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "012cc5b334101579dc4aed682db3cb544ceb0149c3cb259e5465ba766c0127e7",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "scopedcode",
+    "service": "571b053c0",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": true,
+    "codeSha256": "012cc5b334101579dc4aed682db3cb544ceb0149c3cb259e5465ba766c0127e7",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "acquisition": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "failed",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "c62c645270f33973e61b2591819ca5a776fd3b206647f751020ef8599ecea226",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "acquisition": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "33d972ee2759d864ac103c74fd401af1b7c20007aadb87ae8e587980ecf4d728",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "69f488343ed7b70b1427a326bc433a6bf441f130dc863bb274cad52bd59b8c5d",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "9b3b908ce43d0bda9d6ba2715780e864f51184e004a372b41c21f91383049268",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "acquisition": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "failed",
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ],
+    "reusedReceipt": false,
+    "codeSha256": null,
+    "checks": [
+      "no code"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "acquisition": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "7a9c5a00a04ec1427233dfe41dfcc8f3dab98243d6a292671adcd5fd1935875c",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "acquisition": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": false,
+    "codeSha256": "dbd7c68a305407e0363478974fc868fa1c5e42c265ecdedc42af9c4b285aa9f7",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  {
+    "trial": "retainedcode",
+    "service": "d88ee349f",
+    "platform": "local-api",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "acquisition": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+    "status": "complete",
+    "missing": [],
+    "reusedReceipt": true,
+    "codeSha256": "dbd7c68a305407e0363478974fc868fa1c5e42c265ecdedc42af9c4b285aa9f7",
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "Rotting oranges"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Each cell of a rectangular grid is empty (0), fresh (1) or rotten (2).\nEach minute, all rotten fruit infect adjacent fresh fruit up, down, left and right.\nFind how many minutes it takes for no fresh fruit to remain.\nExample: [[2,1,1],[1,1,0],[0,1,1]] takes 4 minutes."
+    }
+  ],
+  "scope": "visible"
+}

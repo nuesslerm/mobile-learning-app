@@ -25,6 +25,8 @@ VERSION = "58.0.7"
 ARCHIVE = f"Expo-Go-{VERSION}.tar.gz"
 DOWNLOAD = f"https://github.com/expo/expo-go-releases/releases/download/Expo-Go-{VERSION}/{ARCHIVE}"
 SHA256 = "17ab20f856c72690a750e79826ab5c90550a1441b1d1d67db6cd252af979b903"
+FIXED_STATUS_BAR = ("override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiBars", "3", "--cellularBars", "4",
+                    "--batteryState", "charged", "--batteryLevel", "100")
 
 
 def sim(*args):
@@ -103,7 +105,7 @@ def install_expo_go(udid):
 
 def prepare(udid):
     if not udid:
-        if os.getenv("GITHUB_ACTIONS") != "true":
+        if os.getenv("WF_CI") != "true":
             raise ValueError("Local runs require --device <UDID>")
         xcode = subprocess.check_output(["xcodebuild", "-version"], text=True).strip()
         print(f"{xcode}\nChecking {RUNTIME} for {MODEL}", file=sys.stderr, flush=True)
@@ -284,7 +286,7 @@ def prepare_android_learner(device, base, manifest):
     adb = ["adb", "-s", device]
     revision = hashlib.sha256(base.encode()).hexdigest()[:16]
     name = "wf-learner-" + revision
-    directory = Path(os.environ["RUNNER_TEMP"]) / f"{device}-{name}"
+    directory = Path(os.environ["WF_TEMP_DIR"]) / f"{device}-{name}"
     directory.mkdir(exist_ok=True)
     saved = directory / "saved"
 
@@ -298,7 +300,7 @@ def prepare_android_learner(device, base, manifest):
             snapshot("load")
             back_online(adb, 120)
         except (RuntimeError, subprocess.SubprocessError):
-            log = Path(os.environ["RUNNER_TEMP"]) / "emulator.log"
+            log = Path(os.environ["WF_TEMP_DIR"]) / "emulator.log"
             lines = log.read_text(errors="replace").splitlines()[-60:] if log.exists() else ["no emulator.log"]
             alive = subprocess.run(["pgrep", "-fl", "qemu-system"], capture_output=True, text=True).stdout.strip() or "no emulator process"
             seen = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout.strip()
@@ -343,17 +345,20 @@ def paired_desktop(args):
     desktop = next((b for b in json.loads(state.read_text())["backends"] if b["name"] == "agent-desktop"), None) if state.exists() else None
     if desktop is None:
         raise ValueError("case=paired needs a desktop: wf test backends up --only agent-desktop")
+    url = desktop["url"]
     if args.platform == "android":
-        # the app takes plain http only from this device, so the emulator's own port is sent on to the runner's
-        subprocess.run(["adb", "-s", args.device, "reverse", f"tcp:{desktop['port']}", f"tcp:{desktop['port']}"], check=True)
-    minted = subprocess.check_output([*shlex.split(desktop["mint"]), "--base-url", desktop["url"]], text=True)
+        # The app takes plain http only from this device, so a port of the emulator is sent on to the runner's.
+        # The emulator picks it (tcp:0): the runner's number can be in use there.
+        port = subprocess.check_output(["adb", "-s", args.device, "reverse", "tcp:0", f"tcp:{desktop['port']}"], text=True).strip()
+        url = f"http://127.0.0.1:{int(port)}"
+    minted = subprocess.check_output([*shlex.split(desktop["mint"]), "--base-url", url], text=True)
     return ["--env", "pair_url=" + json.loads(minted)["url"], "--env", "reply=" + desktop["reply"]]
 
 
 def run_case(args):
     if args.platform == "ios":
         prepared = os.getenv("WF_NATIVE_DEVICE_INFO")
-        if prepared and os.getenv("GITHUB_ACTIONS") == "true":
+        if prepared and os.getenv("WF_CI") == "true":
             manifest = json.loads(prepared)
             if (manifest.get("udid"), manifest.get("model"), manifest.get("runtime"), manifest.get("expoGo")) != (
                     args.device, MODEL, RUNTIME, VERSION):
@@ -365,7 +370,7 @@ def run_case(args):
             sim("launch", args.device, EXPO)
             env = {**os.environ, "WF_NATIVE_DEVICE_INFO": json.dumps(manifest)}
             return subprocess.call([*args.command, *paired_desktop(args)], env=env)
-    if not (os.getenv("GITHUB_ACTIONS") == "true" and args.device.startswith("emulator-")):
+    if not (os.getenv("WF_CI") == "true" and args.device.startswith("emulator-")):
         raise ValueError("Android learner suites require a hosted emulator")
     adb = ["adb", "-s", args.device, "shell"]
     def prop(key):
@@ -397,6 +402,7 @@ def main():
     prepare_verb.add_argument("--shutdown", action="store_true")
     prepare_verb.add_argument("--orientation", choices=("portrait", "landscape-left", "landscape-right"))
     prepare_verb.add_argument("--reduce-motion", choices=("on", "off"))
+    prepare_verb.add_argument("--status-bar", choices=("fixed", "live"))
     prepare_verb.add_argument("--expo-go", action="store_true")
     prepare_verb.add_argument("--apps-from", metavar="DEVICE")
     prepare_verb.add_argument("--app", action="append", default=[], metavar="BUNDLE")
@@ -431,6 +437,12 @@ def main():
             sim("spawn", args.device, "defaults", "write", "com.apple.Accessibility", "ReduceMotionEnabled",
                 "-bool", "true" if args.reduce_motion == "on" else "false")
             print(json.dumps({"device": args.device, "reduceMotion": args.reduce_motion == "on"}))
+            return 0
+        if args.status_bar:
+            if not args.device:
+                parser.error("--status-bar requires --device UDID")
+            sim("status_bar", args.device, *(FIXED_STATUS_BAR if args.status_bar == "fixed" else ("clear",)))
+            print(json.dumps({"device": args.device, "statusBar": args.status_bar}))
             return 0
         if args.stop_automation:
             try:

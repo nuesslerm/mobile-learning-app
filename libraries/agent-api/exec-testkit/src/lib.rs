@@ -2,7 +2,7 @@
 //! `rca-service`, `rca-exec`, `rca-cli-driver` and the `t3-serve` integration chain, and of nothing that ships (`wf check --layout` checks it: a testkit is reachable through dev-dependencies only).
 //!
 //! - `fakes`: the fake programs below run without a build of their own. The test process is their host: each test crate that installs one
-//!   writes `exec_testkit::fake_entry!();` at its root, a program of its own (an example) calls `exec_testkit::fake_host()` first in `main`.
+//!   writes `exec_testkit::fake_entry!();` once. A program of its own (an example) calls `exec_testkit::fake_host()` first in `main`.
 //! - `ScriptedCli`: one program (`scripted-cli`) installed as `claude`, `codex` and `opencode`. It prints the lines a script gives it (a
 //!   recording's stream-json, and the lines of a tool call it makes through the MCP server it was started with), logs its argv, its working
 //!   directory and the environment variables the script names, and then exits with the code the script gives or stays until it is killed.

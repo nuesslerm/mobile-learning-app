@@ -1,4 +1,4 @@
-//! The flow tests of `rca-exec` (`docs/plans/rca-client/protocol.md`): the local adapter on a real temp directory with real processes, and
+//! The flow tests of `rca-exec` (`docs/solutions/architecture/rca-executor-channel.md`): the local adapter on a real temp directory with real processes, and
 //! the channel client against an in-test WebSocket server that plays rca. Nothing here doubles the executor.
 exec_testkit::fake_entry!();
 
@@ -28,9 +28,11 @@ mod sessions;
 mod workspace;
 
 use serde_json::{json, Value};
+use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use exec_fs::{EntryKind, ListDir, ReadFile, WriteFile};
@@ -41,6 +43,13 @@ use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::Message;
 use rca_exec::infrastructure::exec_channel::ExecChannel;
 use rca_exec::infrastructure::local_executor::{LocalExecutor, OUTPUT_CAP};
+
+/// A program at `path`, written by a child process: another test's fork can hold a file this process wrote, and starting it then fails (`ETXTBSY`).
+fn executable(path: &Path, text: &str, mode: u32) {
+    let mut writer = Command::new("/bin/sh").args(["-c", "cat > \"$1\" && chmod \"$2\" \"$1\"", "sh"]).arg(path).arg(format!("{mode:o}")).stdin(Stdio::piped()).spawn().unwrap();
+    writer.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+    assert!(writer.wait().unwrap().success(), "{} was not written", path.display());
+}
 
 fn executor(dir: &Path) -> LocalExecutor {
     LocalExecutor::new(dir).unwrap()

@@ -61,6 +61,22 @@ fn given_a_normal_command_when_traced_then_stdout_and_failure_status_are_preserv
 }
 
 #[test]
+fn given_a_command_that_starts_programs_when_traced_then_each_program_is_a_span_inside_the_commands_span() {
+    // Given an empty history
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("history.sqlite");
+
+    // When a check that asks git for its files is traced
+    let traced = run_wf(&["--performance", "check", "--hook-launcher"], &RunOpts::default().env("WF_PERFORMANCE_DB", db.to_str().unwrap()));
+    assert_eq!(traced.exit_code, 0, "{}", traced.stderr);
+
+    // Then git's run belongs to the command and names where it was started
+    let query = "SELECT DISTINCT parent.name, child.name, source.caller_file FROM spans child JOIN spans parent ON parent.span_id = child.parent_id JOIN span_sources source ON source.span_id = child.span_id WHERE child.name = 'process.run.git' AND source.caller_file LIKE '%known.rs'";
+    let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchall())", db.to_str().unwrap(), query]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), "[('cli.check', 'process.run.git', 'pipeline-architecture/src/infrastructure/known.rs')]");
+}
+
+#[test]
 fn given_a_catalog_baseline_when_calls_slow_change_outcome_or_disappear_then_the_gate_distinguishes_each_case() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wf-kit/src/infrastructure");
     let checked = std::process::Command::new("python3").arg("-c").arg(r#"
@@ -155,7 +171,7 @@ fn given_the_serve_mode_when_an_app_posts_a_screen_span_then_it_lands_in_the_dat
     let posted = std::process::Command::new("python3").args(["-c", r#"
 import json,sys,urllib.request
 span = dict(traceId="a"*32, spanId="b"*16, name="ui.lcp", startTimeUnixNano="1", endTimeUnixNano="900000001", kind=1, attributes=[dict(key="screen", value=dict(stringValue="leetcode/[id]/problem"))])
-body = {"resourceSpans":[{"resource":{"attributes":[dict(key="service.name", value=dict(stringValue="mla-tamagui"))]},"scopeSpans":[{"spans":[span]}]}]}
+body = {"resourceSpans":[{"resource":{"attributes":[dict(key="service.name", value=dict(stringValue="mla-tamagui")), dict(key="platform", value=dict(stringValue="web"))]},"scopeSpans":[{"spans":[span]}]}]}
 req = urllib.request.Request(sys.argv[1]+"/v1/traces", json.dumps(body).encode(), {"Content-Type":"application/json"})
 reply = urllib.request.urlopen(req)
 pre = urllib.request.urlopen(urllib.request.Request(sys.argv[1]+"/v1/traces", method="OPTIONS"))
@@ -165,7 +181,7 @@ print(reply.status, reply.headers.get("Access-Control-Allow-Origin"), pre.status
     assert_eq!(String::from_utf8_lossy(&posted.stdout).trim(), "200 * 204", "{}", String::from_utf8_lossy(&posted.stderr));
 
     let stored = std::process::Command::new("python3").args(["-c", "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); print(d.execute(\"SELECT s.name, a.attributes, r.suite, src.service FROM spans s JOIN span_attributes a USING(run_id,trace_id,span_id) JOIN runs r ON r.id=s.run_id JOIN span_sources src USING(run_id,trace_id,span_id)\").fetchone())", db.to_str().unwrap()]).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
+    assert_eq!(String::from_utf8_lossy(&stored.stdout).trim(), r#"('ui.lcp', '{"platform": "web", "screen": "leetcode/[id]/problem"}', 'app-session', 'mla-tamagui')"#);
 }
 
 fn screen_sessions(db: &std::path::Path, sessions: &[(&str, &str, f64, f64)]) {
@@ -219,6 +235,13 @@ fn given_app_sessions_when_the_screens_are_checked_then_a_budget_breach_or_a_reg
     assert_eq!(code, 1);
     assert_eq!(regressed["violations"][0]["kind"], "regressed", "{regressed}");
 
+    // the same session passes on a machine whose profile has a wider budget
+    std::fs::write(scenarios.join("app-screens.json"), r#"{"suite":"app-session","p95_ms":{"ui.lcp":1000},"profiles":{"mac":{"ui.lcp":2000}},"regress_pct":50,"regress_min_ms":25}"#).unwrap();
+    let wide = root.join("wide.sqlite");
+    screen_sessions(&wide, &[("r1", "2026-12-01 10:00:00", 1000.0, 1200.0)]);
+    let (code, allowed) = check_screens(&wide, root);
+    assert_eq!((code, allowed["profile"].clone()), (0, Value::from("mac")), "{allowed}");
+
     // a database with no session timings yet passes and says so
     let (code, empty) = check_screens(&root.join("none.sqlite"), root);
     assert_eq!((code, empty["checked"].clone()), (0, Value::from(0)), "{empty}");
@@ -229,7 +252,7 @@ fn given_a_sealed_and_a_plain_database_when_opened_then_the_sealed_one_becomes_p
     let tmp = tempfile::tempdir().unwrap();
     let plain = b"SQLite format 3\0 rows rows".repeat(20);
     let sealed = tmp.path().join("sealed.sqlite");
-    std::fs::write(&sealed, wf_bucket::seal_filter::clean(&[7; 32], &plain).unwrap()).unwrap();
+    std::fs::write(&sealed, ci_database::seal_filter::clean(&[7; 32], &plain).unwrap()).unwrap();
     let untouched = tmp.path().join("plain.sqlite");
     std::fs::write(&untouched, &plain).unwrap();
     let opts = RunOpts::default().env("CI_DB_KEY", &"07".repeat(32));

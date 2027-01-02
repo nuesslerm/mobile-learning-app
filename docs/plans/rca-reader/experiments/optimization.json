@@ -1,0 +1,932 @@
+{
+  "proposal": {
+    "budget": 6,
+    "id": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+    "live": 0,
+    "ok": true,
+    "proposal": {
+      "after": {
+        "checkpoints": [
+          10,
+          20,
+          30,
+          45,
+          60,
+          90
+        ],
+        "effort": "medium",
+        "id": "f7cbed0ec483247af10bd6e401fac126261db5bf26bee9dd2981ae8d78c3e077",
+        "model": "claude-sonnet-5-5",
+        "repetitions": 1,
+        "stages": [
+          {
+            "depends": [],
+            "evaluators": [
+              "structure@1"
+            ],
+            "id": "answer",
+            "inputs": [
+              "$capture"
+            ],
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "prompt": "answer@1.0.1",
+            "revision": "1db8ca140d1d7ead8cac8e5b3352b0752f31f135b8d8057b938fcd61123a5687",
+            "subscription": "claude"
+          }
+        ],
+        "variant": "hybrid"
+      },
+      "before": {
+        "checkpoints": [
+          10,
+          20,
+          30,
+          45,
+          60,
+          90
+        ],
+        "effort": "medium",
+        "id": "27943f675b31525be662c79394721079d99c2b1f4fbb4063df40828d13ffe009",
+        "model": "claude-sonnet-5-5",
+        "repetitions": 1,
+        "stages": [
+          {
+            "depends": [],
+            "evaluators": [
+              "structure@1"
+            ],
+            "id": "answer",
+            "inputs": [
+              "$capture"
+            ],
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "prompt": "answer@1.0.0",
+            "revision": "634fc92fb037654a3e925545d90f169bfc1745a09aad5a5577c486c27173e6e8",
+            "subscription": "claude"
+          }
+        ],
+        "variant": "hybrid"
+      },
+      "checks": [
+        "correctness",
+        "generated",
+        "structure",
+        "beginner"
+      ],
+      "hypothesis": "Explicitly preserving the judge's class and method signature prevents the standalone-function failure seen twice on Water without breaking Oranges or delaying usable code.",
+      "minimumReduction": 0.1,
+      "objectives": {
+        "completionMs": 20000,
+        "p95": 45000,
+        "usableMs": 10000
+      },
+      "patience": 2,
+      "window": [
+        "8fdc47c40e9361affc7becaaa9d576bb8bb5c4b7fd6650022cc46e1089aa3e3f",
+        "e69162009094f702a56ef5961d71569f5c7145fa380670d65ffa55e25e32c648"
+      ]
+    }
+  },
+  "verdict": {
+    "decision": {
+      "active": {
+        "checkpoints": [
+          10,
+          20,
+          30,
+          45,
+          60,
+          90
+        ],
+        "effort": "medium",
+        "id": "27943f675b31525be662c79394721079d99c2b1f4fbb4063df40828d13ffe009",
+        "model": "claude-sonnet-5-5",
+        "repetitions": 1,
+        "stages": [
+          {
+            "depends": [],
+            "evaluators": [
+              "structure@1"
+            ],
+            "id": "answer",
+            "inputs": [
+              "$capture"
+            ],
+            "model": "claude-sonnet-5-5",
+            "parameters": {
+              "effort": "medium"
+            },
+            "prompt": "answer@1.0.0",
+            "revision": "634fc92fb037654a3e925545d90f169bfc1745a09aad5a5577c486c27173e6e8",
+            "subscription": "claude"
+          }
+        ],
+        "variant": "hybrid"
+      },
+      "evidence": "38ebdf5b544e47015caec353766a6c79c671e8aa60af98f3dd5ff29489600544",
+      "id": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "reason": "failed regression gate",
+      "stop": "budget"
+    },
+    "live": 0,
+    "observations": [
+      {
+        "card": {
+          "algorithm": true,
+          "applied": null,
+          "beginner": false,
+          "completedIn30": true,
+          "completionMs": 9099,
+          "correctness": true,
+          "eligible": false,
+          "generated": true,
+          "interface": true,
+          "regression": null,
+          "requirements": null,
+          "retained": null,
+          "step": 1,
+          "structure": true,
+          "unnecessaryRevision": null,
+          "usableMs": 5009,
+          "version": "reader-1.0.0"
+        },
+        "config": "before",
+        "identity": "bdc360ea40b691c2dc03717e7ebb98d3df6650e31e88c673458d7978c7a8275f",
+        "match": "8fdc47c40e9361affc7becaaa9d576bb8bb5c4b7fd6650022cc46e1089aa3e3f"
+      },
+      {
+        "card": {
+          "algorithm": true,
+          "applied": null,
+          "beginner": false,
+          "completedIn30": true,
+          "completionMs": 9260,
+          "correctness": true,
+          "eligible": false,
+          "generated": true,
+          "interface": true,
+          "regression": null,
+          "requirements": null,
+          "retained": null,
+          "step": 1,
+          "structure": true,
+          "unnecessaryRevision": null,
+          "usableMs": 4209,
+          "version": "reader-1.0.0"
+        },
+        "config": "after",
+        "identity": "a035f7cf2ef2f4d31abc760444e2c03e8b722b2d5e64db331c42fa4e0a3cf292",
+        "match": "8fdc47c40e9361affc7becaaa9d576bb8bb5c4b7fd6650022cc46e1089aa3e3f"
+      },
+      {
+        "card": {
+          "algorithm": true,
+          "applied": null,
+          "beginner": false,
+          "completedIn30": true,
+          "completionMs": 10175,
+          "correctness": true,
+          "eligible": false,
+          "generated": true,
+          "interface": true,
+          "regression": null,
+          "requirements": null,
+          "retained": null,
+          "step": 1,
+          "structure": true,
+          "unnecessaryRevision": null,
+          "usableMs": 4985,
+          "version": "reader-1.0.0"
+        },
+        "config": "after",
+        "identity": "a035f7cf2ef2f4d31abc760444e2c03e8b722b2d5e64db331c42fa4e0a3cf292",
+        "match": "e69162009094f702a56ef5961d71569f5c7145fa380670d65ffa55e25e32c648"
+      },
+      {
+        "card": {
+          "algorithm": true,
+          "applied": null,
+          "beginner": false,
+          "completedIn30": true,
+          "completionMs": 9939,
+          "correctness": true,
+          "eligible": false,
+          "generated": true,
+          "interface": true,
+          "regression": null,
+          "requirements": null,
+          "retained": null,
+          "step": 1,
+          "structure": true,
+          "unnecessaryRevision": null,
+          "usableMs": 4829,
+          "version": "reader-1.0.0"
+        },
+        "config": "before",
+        "identity": "bdc360ea40b691c2dc03717e7ebb98d3df6650e31e88c673458d7978c7a8275f",
+        "match": "e69162009094f702a56ef5961d71569f5c7145fa380670d65ffa55e25e32c648"
+      }
+    ],
+    "ok": true,
+    "usage": [
+      {
+        "calls": 4,
+        "completed": 4,
+        "estimatedTokens": 75100,
+        "interrupted": 0,
+        "measured": 4,
+        "reportedTokens": 85321,
+        "running": 0,
+        "sub": "claude",
+        "unknownQuota": 4
+      },
+      {
+        "calls": 2,
+        "completed": 2,
+        "estimatedTokens": 53878,
+        "interrupted": 0,
+        "measured": 2,
+        "reportedTokens": 80554,
+        "running": 0,
+        "sub": "codex",
+        "unknownQuota": 2
+      }
+    ]
+  },
+  "smoke": {
+    "failure": "failed",
+    "graphs": {
+      "checked": {
+        "consistency": "complete",
+        "explanation": "complete",
+        "repair": "skipped",
+        "review": "complete",
+        "solution": "complete"
+      },
+      "combined": {
+        "answer": "complete"
+      },
+      "parallel": {
+        "explanation": "complete",
+        "solution": "complete"
+      },
+      "planned": {
+        "explanation": "complete",
+        "plan": "complete",
+        "solution": "complete"
+      },
+      "sequential": {
+        "explanation": "complete",
+        "solution": "complete"
+      }
+    },
+    "live": 0,
+    "nativeDeltas": 81,
+    "ok": true,
+    "readerUpdates": 81,
+    "replays": 14
+  },
+  "reuse": {
+    "baseline": 3,
+    "cachedLatency": false,
+    "live": 0,
+    "ok": true,
+    "rerun": [
+      "explanation",
+      "consistency"
+    ],
+    "reused": [
+      "solution"
+    ],
+    "savedReplayCalls": 5,
+    "validatorCalls": 0
+  },
+  "data": [
+    {
+      "actual": [
+        "claude-sonnet-5-5"
+      ],
+      "candidate": "27943f675b31525be662c79394721079d99c2b1f4fbb4063df40828d13ffe009",
+      "card": {
+        "algorithm": true,
+        "applied": null,
+        "beginner": false,
+        "completedIn30": true,
+        "completionMs": 9099,
+        "correctness": true,
+        "eligible": false,
+        "generated": true,
+        "interface": true,
+        "regression": null,
+        "requirements": null,
+        "retained": null,
+        "step": 1,
+        "structure": true,
+        "unnecessaryRevision": null,
+        "version": "reader-1.0.0"
+      },
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "codeAvailableMs": 5009,
+      "effort": "medium",
+      "endedNs": "1798842163422367000",
+      "first": 3485,
+      "formattedHash": "acf99a3e1c209ecf21ad555ea509959c59a0430963a064f5e8cc9af9ea07e819",
+      "history": [
+        "a1314c2f511ea5000d5cddb817ec145eba07307c88c9a2a81714ce85838a066c"
+      ],
+      "id": "27912ab3a732726efdbee973146b00305dc913035a6cfd30acfdcc4824bd9e0c",
+      "inputHash": "a1314c2f511ea5000d5cddb817ec145eba07307c88c9a2a81714ce85838a066c",
+      "match": "8fdc47c40e9361affc7becaaa9d576bb8bb5c4b7fd6650022cc46e1089aa3e3f",
+      "missing": [],
+      "model": "claude-sonnet-5-5",
+      "outputHash": "b6e0169eab40c5fdf872fd05e09e4dc6ce04706ec7d5ff0e78866c5f0e075e36",
+      "parent": {},
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.0 · 634fc92f",
+      "promptHash": "634fc92fb037654a3e925545d90f169bfc1745a09aad5a5577c486c27173e6e8",
+      "proposal": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "rawMissing": [],
+      "receipt": "3b360bac-b288-49c4-9047-67f3293d483f",
+      "rep": 3,
+      "revision": "24570394c85dd28ea48fca63fff8785002bbf17c",
+      "startedNs": "1798842154230423000",
+      "state": "complete",
+      "task": "water",
+      "thresholds": [
+        {
+          "chars": 2148,
+          "second": 10,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2148,
+          "second": 20,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2148,
+          "second": 30,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2148,
+          "second": 45,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2148,
+          "second": 60,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2148,
+          "second": 90,
+          "stalled": false,
+          "status": "final"
+        }
+      ],
+      "tokens": 26017,
+      "variant": "hybrid"
+    },
+    {
+      "actual": [
+        "claude-sonnet-5-5"
+      ],
+      "candidate": "f7cbed0ec483247af10bd6e401fac126261db5bf26bee9dd2981ae8d78c3e077",
+      "card": {
+        "algorithm": true,
+        "applied": null,
+        "beginner": false,
+        "completedIn30": true,
+        "completionMs": 9260,
+        "correctness": true,
+        "eligible": false,
+        "generated": true,
+        "interface": true,
+        "regression": null,
+        "requirements": null,
+        "retained": null,
+        "step": 1,
+        "structure": true,
+        "unnecessaryRevision": null,
+        "version": "reader-1.0.0"
+      },
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "codeAvailableMs": 4209,
+      "effort": "medium",
+      "endedNs": "1798842172801499000",
+      "first": 2157,
+      "formattedHash": "0b0b99147b9e7dc1fb029a8dead7ddc4127672f4797028f527f187fd76585262",
+      "history": [
+        "a1314c2f511ea5000d5cddb817ec145eba07307c88c9a2a81714ce85838a066c"
+      ],
+      "id": "4312fae773425bcc2acd4719460c803f27725ab4bbabdd3873f14d6af366f859",
+      "inputHash": "a1314c2f511ea5000d5cddb817ec145eba07307c88c9a2a81714ce85838a066c",
+      "match": "8fdc47c40e9361affc7becaaa9d576bb8bb5c4b7fd6650022cc46e1089aa3e3f",
+      "missing": [],
+      "model": "claude-sonnet-5-5",
+      "outputHash": "8addf6d2b82b3a22ce53f896d9cd3c292b1a7002bc313248716247b1051781ff",
+      "parent": {},
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.1 · 1db8ca14",
+      "promptHash": "1db8ca140d1d7ead8cac8e5b3352b0752f31f135b8d8057b938fcd61123a5687",
+      "proposal": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "rawMissing": [],
+      "receipt": "d09bc25b-c5b2-420d-8b3d-8fccdf96dd46",
+      "rep": 3,
+      "revision": "24570394c85dd28ea48fca63fff8785002bbf17c",
+      "startedNs": "1798842163435565000",
+      "state": "complete",
+      "task": "water",
+      "thresholds": [
+        {
+          "chars": 2571,
+          "second": 10,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2571,
+          "second": 20,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2571,
+          "second": 30,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2571,
+          "second": 45,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2571,
+          "second": 60,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2571,
+          "second": 90,
+          "stalled": false,
+          "status": "final"
+        }
+      ],
+      "tokens": 26261,
+      "variant": "hybrid"
+    },
+    {
+      "actual": [
+        "claude-sonnet-5-5"
+      ],
+      "candidate": "f7cbed0ec483247af10bd6e401fac126261db5bf26bee9dd2981ae8d78c3e077",
+      "card": {
+        "algorithm": true,
+        "applied": null,
+        "beginner": false,
+        "completedIn30": true,
+        "completionMs": 10175,
+        "correctness": true,
+        "eligible": false,
+        "generated": true,
+        "interface": true,
+        "regression": null,
+        "requirements": null,
+        "retained": null,
+        "step": 1,
+        "structure": true,
+        "unnecessaryRevision": null,
+        "version": "reader-1.0.0"
+      },
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "codeAvailableMs": 4985,
+      "effort": "medium",
+      "endedNs": "1798842183085327000",
+      "first": 2376,
+      "formattedHash": "d461a3181a161a2a4bae772f2a2c7826d2c4e0ba8cb5dab9252f706140401414",
+      "history": [
+        "b874c094355109b9dd9565cffa908e98e3afab04d9f00dbf9192efd17e8fac35"
+      ],
+      "id": "8d9577c1d7213801dda9f28dd394de3329bc32470906491cf6ca0430c847bd32",
+      "inputHash": "b874c094355109b9dd9565cffa908e98e3afab04d9f00dbf9192efd17e8fac35",
+      "match": "e69162009094f702a56ef5961d71569f5c7145fa380670d65ffa55e25e32c648",
+      "missing": [],
+      "model": "claude-sonnet-5-5",
+      "outputHash": "77159a5f4b2b5c4d04c6c9fdba5c85f93a11f01c98a90ed4ef7d0e98626b25b3",
+      "parent": {},
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.1 · 1db8ca14",
+      "promptHash": "1db8ca140d1d7ead8cac8e5b3352b0752f31f135b8d8057b938fcd61123a5687",
+      "proposal": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "rawMissing": [],
+      "receipt": "a6ad66a0-a9e8-426b-8755-e27aa26e5ed0",
+      "rep": 3,
+      "revision": "24570394c85dd28ea48fca63fff8785002bbf17c",
+      "startedNs": "1798842172810642000",
+      "state": "complete",
+      "task": "oranges",
+      "thresholds": [
+        {
+          "chars": 2727,
+          "second": 10,
+          "stalled": false,
+          "status": "pending"
+        },
+        {
+          "chars": 2783,
+          "second": 20,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2783,
+          "second": 30,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2783,
+          "second": 45,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2783,
+          "second": 60,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2783,
+          "second": 90,
+          "stalled": false,
+          "status": "final"
+        }
+      ],
+      "tokens": 16535,
+      "variant": "hybrid"
+    },
+    {
+      "actual": [
+        "claude-sonnet-5-5"
+      ],
+      "candidate": "27943f675b31525be662c79394721079d99c2b1f4fbb4063df40828d13ffe009",
+      "card": {
+        "algorithm": true,
+        "applied": null,
+        "beginner": false,
+        "completedIn30": true,
+        "completionMs": 9939,
+        "correctness": true,
+        "eligible": false,
+        "generated": true,
+        "interface": true,
+        "regression": null,
+        "requirements": null,
+        "retained": null,
+        "step": 1,
+        "structure": true,
+        "unnecessaryRevision": null,
+        "version": "reader-1.0.0"
+      },
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "codeAvailableMs": 4829,
+      "effort": "medium",
+      "endedNs": "1798842193133189000",
+      "first": 2275,
+      "formattedHash": "77b57bdd100db7b34027f925e67e51b7b7f96db2b8229734025a48c5f8d2c600",
+      "history": [
+        "b874c094355109b9dd9565cffa908e98e3afab04d9f00dbf9192efd17e8fac35"
+      ],
+      "id": "e8733957f91709ae977029b0f003fc14dd04aca8e8ed59045ab3ed20a288297f",
+      "inputHash": "b874c094355109b9dd9565cffa908e98e3afab04d9f00dbf9192efd17e8fac35",
+      "match": "e69162009094f702a56ef5961d71569f5c7145fa380670d65ffa55e25e32c648",
+      "missing": [],
+      "model": "claude-sonnet-5-5",
+      "outputHash": "edd989aa9c834f60c8e76e1d60458605be528c831ffefa13996d13add593e698",
+      "parent": {},
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.0 · 634fc92f",
+      "promptHash": "634fc92fb037654a3e925545d90f169bfc1745a09aad5a5577c486c27173e6e8",
+      "proposal": "752de818a8ed5b158baed61a31bd6d1dc7210fbea4624777cd3b12dee2987013",
+      "rawMissing": [],
+      "receipt": "2a874dca-e477-4004-b53f-46fac77605c0",
+      "rep": 3,
+      "revision": "24570394c85dd28ea48fca63fff8785002bbf17c",
+      "startedNs": "1798842183096044000",
+      "state": "complete",
+      "task": "oranges",
+      "thresholds": [
+        {
+          "chars": 2861,
+          "second": 10,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2861,
+          "second": 20,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2861,
+          "second": 30,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2861,
+          "second": 45,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2861,
+          "second": 60,
+          "stalled": false,
+          "status": "final"
+        },
+        {
+          "chars": 2861,
+          "second": 90,
+          "stalled": false,
+          "status": "final"
+        }
+      ],
+      "tokens": 16508,
+      "variant": "hybrid"
+    }
+  ],
+  "judgments": [
+    {
+      "diagram": false,
+      "effort": "low",
+      "evidence": "bb2e5ce8-9db8-413f-9cb7-07f66247849c",
+      "glanceable": false,
+      "hashes": [
+        "06a5857b2cf191b7eac6c7d8c7af96a72489b2610dcbf48f0fced90c90c8f5a6",
+        "cd04b6c0c0a68d36c48851c82ff7ba539d78811c9065c2562aa3e8edbd683b05",
+        "52855e1f74e1a2b16f020ab5faa421798188d8d382c14f653b59730272a8249c",
+        "edfc65f7c15d789b738208161fa23cd45e5d91ade08297755d6b1a21eab652de"
+      ],
+      "identity": "gpt-6.2-sol",
+      "key": "38ee94fb71810d9e8377ec27dcaac8e260759a12c9010e355fa4022f7b00bef2",
+      "pass": false,
+      "reason": "The example subtracts from 4 without showing why 4 is the limit or how the pointers move. The compact view clips the takeaway.",
+      "target": "3b360bac-b288-49c4-9047-67f3293d483f",
+      "tokens": 40214
+    },
+    {
+      "diagram": false,
+      "effort": "low",
+      "evidence": "bb2e5ce8-9db8-413f-9cb7-07f66247849c",
+      "glanceable": true,
+      "hashes": [
+        "06a5857b2cf191b7eac6c7d8c7af96a72489b2610dcbf48f0fced90c90c8f5a6",
+        "cd04b6c0c0a68d36c48851c82ff7ba539d78811c9065c2562aa3e8edbd683b05",
+        "52855e1f74e1a2b16f020ab5faa421798188d8d382c14f653b59730272a8249c",
+        "edfc65f7c15d789b738208161fa23cd45e5d91ade08297755d6b1a21eab652de"
+      ],
+      "identity": "gpt-6.2-sol",
+      "key": "38ee94fb71810d9e8377ec27dcaac8e260759a12c9010e355fa4022f7b00bef2",
+      "pass": false,
+      "reason": "Repeated “Bar 2” labels confuse heights with indices. The steps say to move before adding, and the comments confuse the current bar with the running maximum.",
+      "target": "d09bc25b-c5b2-420d-8b3d-8fccdf96dd46",
+      "tokens": 40214
+    },
+    {
+      "diagram": false,
+      "effort": "low",
+      "evidence": "3e372c5d-80d9-4e1d-99ab-0966d6c9a5ce",
+      "glanceable": false,
+      "hashes": [
+        "dbb72d3e01378805a163ee2177f5f60448584cb96dff64f848daee6cb2b16c4a",
+        "938793ab86910e6b95014aefe104730b247076594cb08fb4c14122dfd09c1faa",
+        "63e553ff1504b0a7e82902305933de24f5b72f9d030f5c191405a514e0a49211",
+        "d6f19eafce101877a51ff75f7ef345daa0839555135eca7598213a97379a8470"
+      ],
+      "identity": "gpt-6.2-sol",
+      "key": "fa36f6dcea7933842be63c540ed2882e45fdd9da1c6e3a35414732e6e167b071",
+      "pass": false,
+      "reason": "The example uses unexplained symbols and shows no waves. The nearest-orange wording obscures travel time, and the expanded glossary is clipped.",
+      "target": "a6ad66a0-a9e8-426b-8755-e27aa26e5ed0",
+      "tokens": 40340
+    },
+    {
+      "diagram": false,
+      "effort": "low",
+      "evidence": "3e372c5d-80d9-4e1d-99ab-0966d6c9a5ce",
+      "glanceable": true,
+      "hashes": [
+        "dbb72d3e01378805a163ee2177f5f60448584cb96dff64f848daee6cb2b16c4a",
+        "938793ab86910e6b95014aefe104730b247076594cb08fb4c14122dfd09c1faa",
+        "63e553ff1504b0a7e82902305933de24f5b72f9d030f5c191405a514e0a49211",
+        "d6f19eafce101877a51ff75f7ef345daa0839555135eca7598213a97379a8470"
+      ],
+      "identity": "gpt-6.2-sol",
+      "key": "fa36f6dcea7933842be63c540ed2882e45fdd9da1c6e3a35414732e6e167b071",
+      "pass": false,
+      "reason": "The example uses unexplained grid notation and skips minutes two and three. The explanation leaves out why the queue processes cells in time order.",
+      "target": "2a874dca-e477-4004-b53f-46fac77605c0",
+      "tokens": 40340
+    }
+  ],
+  "summary": [
+    {
+      "codeAvailable": {
+        "median": 4919.0,
+        "n": 2,
+        "p95": 5009
+      },
+      "completedBy": {
+        "10": 2,
+        "20": 2,
+        "30": 2,
+        "45": 2,
+        "60": 2,
+        "90": 2
+      },
+      "completion": {
+        "median": 9519.0,
+        "n": 2,
+        "p95": 9939
+      },
+      "distinctCases": 2,
+      "effort": "medium",
+      "first": {
+        "median": 2880.0,
+        "n": 2,
+        "p95": 3485
+      },
+      "measured": 2,
+      "model": "claude-sonnet-5-5",
+      "observations": 2,
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.0 · 634fc92f",
+      "scores": {
+        "beginner": {
+          "interval": [
+            0,
+            0.658
+          ],
+          "n": 2,
+          "passed": 0,
+          "unknown": 0
+        },
+        "correctness": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        },
+        "generated": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        },
+        "structure": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        }
+      },
+      "step": 1,
+      "tokens": 42525,
+      "variant": "hybrid"
+    },
+    {
+      "codeAvailable": {
+        "median": 4597.0,
+        "n": 2,
+        "p95": 4985
+      },
+      "completedBy": {
+        "10": 1,
+        "20": 2,
+        "30": 2,
+        "45": 2,
+        "60": 2,
+        "90": 2
+      },
+      "completion": {
+        "median": 9717.5,
+        "n": 2,
+        "p95": 10175
+      },
+      "distinctCases": 2,
+      "effort": "medium",
+      "first": {
+        "median": 2266.5,
+        "n": 2,
+        "p95": 2376
+      },
+      "measured": 2,
+      "model": "claude-sonnet-5-5",
+      "observations": 2,
+      "phase": "routine",
+      "pipeline": "Combined",
+      "prompt": "answer@1.0.1 · 1db8ca14",
+      "scores": {
+        "beginner": {
+          "interval": [
+            0,
+            0.658
+          ],
+          "n": 2,
+          "passed": 0,
+          "unknown": 0
+        },
+        "correctness": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        },
+        "generated": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        },
+        "structure": {
+          "interval": [
+            0.342,
+            1
+          ],
+          "n": 2,
+          "passed": 2,
+          "unknown": 0
+        }
+      },
+      "step": 1,
+      "tokens": 42796,
+      "variant": "hybrid"
+    }
+  ],
+  "versions": {
+    "claude": "2.1.353 (Claude Code)",
+    "codex": "codex-cli 0.177.4"
+  }
+}

@@ -1,4 +1,4 @@
-import type { Skin, SkinId } from '@lib/skin';
+import { markRoot, markRoots, type Skin, type SkinId } from '@lib/skin';
 import { OrcaRootProvider, OrcaThemeProvider, orcaSkin } from '@lib/orca-skin';
 import * as orcaLayout from '@lib/orca-skin/layout';
 import * as orcaUi from '@lib/orca-skin/ui';
@@ -15,6 +15,10 @@ import type { ComponentType, ReactNode } from 'react';
 
 export { OrcaNativeAppearance, useOrcaSkinTheme } from '@lib/orca-skin';
 export { useOrcaBoxStyle } from '@lib/orca-skin/layout';
+export { useRnSkinTheme } from '@lib/rn-skin';
+export { useRnBoxStyle } from '@lib/rn-skin/layout';
+export { useShadcnSkinTheme } from '@lib/shadcn-skin';
+export { useShadcnBoxStyle } from '@lib/shadcn-skin/layout';
 
 export interface SkinEntry {
   skin: Skin;
@@ -27,12 +31,18 @@ export interface SkinBundle extends SkinEntry {
   layout: typeof tamaguiLayout | typeof orcaLayout | typeof rnLayout | typeof shadcnLayout;
 }
 
+// Only the device lab's web export marks component roots: `wf browser layers` reads them to find a component's box in a screen.
+const MARK_ROOTS = process.env.EXPO_PUBLIC_DEVICE_LAB === '1';
+const lab = (skin: Skin) => (MARK_ROOTS ? markRoots(skin) : skin);
+
+export const labRoot: typeof markRoot = (name, component) => (MARK_ROOTS ? markRoot(name, component) : component);
+
 /** All four skins, compiled only in dev and EXPO_PUBLIC_DEVICE_LAB=1 builds. Production release builds resolve to labSkins.empty.ts. */
 export const LAB_SKINS: Record<SkinId, SkinEntry> | null = {
-  tamagui: { skin: tamaguiSkin, Theme: TamaguiThemeProvider, Root: TamaguiRootProvider },
-  orca: { skin: orcaSkin, Theme: OrcaThemeProvider, Root: OrcaRootProvider },
-  rn: { skin: rnSkin, Theme: RnThemeProvider, Root: RnRootProvider },
-  shadcn: { skin: shadcnSkin, Theme: ShadcnThemeProvider, Root: ShadcnRootProvider },
+  tamagui: { skin: lab(tamaguiSkin), Theme: TamaguiThemeProvider, Root: TamaguiRootProvider },
+  orca: { skin: lab(orcaSkin), Theme: OrcaThemeProvider, Root: OrcaRootProvider },
+  rn: { skin: lab(rnSkin), Theme: RnThemeProvider, Root: RnRootProvider },
+  shadcn: { skin: lab(shadcnSkin), Theme: ShadcnThemeProvider, Root: ShadcnRootProvider },
 };
 
 export const SKIN_BUNDLES = LAB_SKINS

@@ -1,6 +1,5 @@
 use crate::domain::{BadName, Breaker, Budget, Degraded, Failure, Generation, Key, Kind, Meter, Seeded, Stats, Timing};
 use crate::domain::ports::{BlobStore, PutOutcome, StoreError};
-use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
@@ -117,37 +116,9 @@ impl<S: BlobStore> Cache<S> {
         self.timed(|s| &mut s.exists, || self.store.exists(key)).map_err(|error| self.failed(&error))
     }
 
-    /// The object streamed into `dest`: `Ok(Some(bytes))` for a hit, `Ok(None)` for a miss (no file), `Err` as `fetch`. The bytes
-    /// count against the run's byte limit once they have arrived.
-    pub fn get_file(&self, key: &Key, dest: &Path) -> Result<Option<u64>, Skip> {
-        self.admit(1, 0)?;
-        match self.timed(|s| &mut s.get, || self.store.get_file(key, dest)) {
-            Ok(true) => {
-                let bytes = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
-                let mut state = self.lock();
-                state.meter.received(bytes);
-                state.stats.hits += 1;
-                Ok(Some(bytes))
-            }
-            Ok(false) => {
-                self.lock().stats.misses += 1;
-                Ok(None)
-            }
-            Err(error) => Err(self.failed(&error)),
-        }
-    }
-
-    /// `if_absent`: the first writer of a key wins (what Nx needs); false overwrites (the pnpm store, in place).
+    /// `if_absent`: the first writer of a key wins (what the build engine needs); false overwrites.
     pub fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Put {
         self.put_via(key, body.len() as u64, if_absent, |store| store.put(key, body, if_absent))
-    }
-
-    /// `put` with the body streamed from `source`, which is never held in memory.
-    pub fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Put {
-        match std::fs::metadata(source) {
-            Ok(meta) => self.put_via(key, meta.len(), if_absent, |store| store.put_file(key, source, if_absent)),
-            Err(_) => self.skipped(Skip::Rejected),
-        }
     }
 
     fn put_via(&self, key: &Key, bytes: u64, if_absent: bool, send: impl FnOnce(&S) -> Result<PutOutcome, StoreError>) -> Put {
@@ -229,7 +200,7 @@ impl<S: BlobStore> Cache<S> {
 
     pub fn stats(&self) -> Stats {
         let state = self.lock();
-        Stats { requests: state.meter.requests(), bytes: state.meter.bytes(), degraded: state.breaker.open(), ..state.stats.clone() }
+        Stats { requests: state.meter.requests(), bytes: state.meter.bytes(), degraded: state.breaker.open(), stores: self.store.split(), ..state.stats.clone() }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {

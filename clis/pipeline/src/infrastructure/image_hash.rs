@@ -1,7 +1,6 @@
 //! The content hash of a service image: its Dockerfile, every file the Dockerfile COPYs from the build context, and for a Rust image
 //! the locked dependencies of the crates it builds (not the whole lockfile, and not the workspace crates it only needs on disk). The
-//! hash tags the image `nx-<hash>`: an image with that tag in the registry is never rebuilt, and `wf ci plan legs` compares the hash
-//! of the commit a service runs with the hash of HEAD. The base image tag is part of the Dockerfile.
+//! hash tags the image `inputs-<hash>`: an image with that tag in the registry is never rebuilt. The base image tag is part of the Dockerfile.
 use crate::infrastructure::copy_closure::{copy_sources, path_closure_by};
 use crate::domain::docker_ignore::DockerIgnore;
 use std::cell::RefCell;
@@ -33,38 +32,13 @@ pub const IMAGES: &[Image] = &[
     image("orca-serve", "clis/orca-serve/Dockerfile", ".", &["clis/orca-serve"]),
     image("rca-exec", "infra/rca-exec/Dockerfile", ".", &["clis/rca-exec"]),
     image("mla-map", "infra/mla-map/Dockerfile", ".", &["clis/t3-serve", "clis/orca-serve", "clis/conductor-serve"]),
-    image("logger-cli", "infra/oracle-cloud/logger-cli/Dockerfile", ".", &[]),
     image("vnc-auth-capture", "clis/vnc-auth-capture/Dockerfile", ".", &[]),
 ];
-
-/// Where an app's compose project lives when it is not beside its Dockerfile.
-const COMPOSE_DIRS: &[(&str, &str)] = &[];
 
 /// Images a release needs besides the app's own: the sidecars its compose file pulls on the same tag.
 pub fn release_companions(app: &str) -> &'static [&'static str] {
     match app {
         "remote-chat-agent" => &["remote-chat-agent-stt"],
-        _ => &[],
-    }
-}
-
-/// A compose service that runs an image of its own: the container it runs in and the image it is built from.
-pub struct ServiceImage {
-    pub service: &'static str,
-    pub container: &'static str,
-    pub image: &'static str,
-}
-
-const fn service_image(service: &'static str, container: &'static str, image: &'static str) -> ServiceImage {
-    ServiceImage { service, container, image }
-}
-
-/// The compose services of `app` that run an image of their own, the app's own service first (a gradual redeploy always moves that one). A
-/// service whose image inputs did not change is left on the tag it runs; a service listed here is one the redeploy request may tag alone.
-pub fn service_images(app: &str) -> &'static [ServiceImage] {
-    const RCA: [ServiceImage; 2] = [service_image("agent", "remote-chat-agent", "remote-chat-agent"), service_image("stt", "remote-chat-agent-stt", "remote-chat-agent-stt")];
-    match app {
-        "remote-chat-agent" => &RCA,
         _ => &[],
     }
 }
@@ -171,7 +145,7 @@ fn locked(tree: &Tree, roots: &[&str], lock_file: &str) -> Result<String, String
         })
         .collect::<Result<Vec<_>, _>>()?;
     let lock: toml::Table = tree.show(lock_file)?.parse().map_err(|e| format!("{lock_file}: {e}"))?;
-    Ok(crate::infrastructure::lock_closure::cargo_closure(&lock, &names).into_iter().collect::<Vec<_>>().join("\n"))
+    Ok(crate::infrastructure::lock_closure::crate_closure(&lock, &names).into_iter().collect::<Vec<_>>().join("\n"))
 }
 
 /// The names a crate takes from its workspace (`dep.workspace = true` or `dep = { workspace = true, ... }`), in any dependency table.
@@ -253,34 +227,6 @@ pub fn hash(dir: Option<&Path>, rev: &str, image: &str) -> Result<String, String
     let digest = format!("{}\n{lock}", tree.files(&sources, &|file| ignore.excludes(&in_context(spec.context, file)))?);
     let hash = tree.git(&["hash-object", "--stdin"], Some(&digest))?;
     Ok(hash.trim().chars().take(24).collect())
-}
-
-/// Whether `image` hashes the same at commits `a` and `b`; an image that cannot be hashed at either is not shown unchanged.
-pub fn unchanged_between(dir: Option<&Path>, a: &str, b: &str, image: &str) -> bool {
-    matches!((hash(dir, a, image), hash(dir, b, image)), (Ok(x), Ok(y)) if x == y)
-}
-
-/// The hash of everything a deploy of `app` is built from at `rev`: its images' hashes and its compose project, which no image holds
-/// (the `docker-compose*` files beside its Dockerfile).
-pub fn leg_hash(dir: Option<&Path>, rev: &str, app: &str) -> Result<String, String> {
-    let tree = Tree { dir, rev };
-    let mut parts = images_of(app).into_iter().map(|i| hash(dir, rev, i).map(|h| format!("{i} {h}"))).collect::<Result<Vec<_>, _>>()?;
-    let compose: BTreeSet<String> = if let Some(own) = IMAGES.iter().find(|i| i.name == app_image(app)) {
-        let beside = COMPOSE_DIRS.iter().find(|(a, _)| *a == app).map(|(_, d)| *d).unwrap_or_else(|| own.dockerfile.rsplit_once('/').map_or("", |(d, _)| d));
-        // the files directly in `beside`, from the commit's one listing
-        let all = tree.listing()?;
-        all.lines()
-            .filter_map(|l| l.split_once('\t').map(|(_, f)| f))
-            .filter(|f| f.strip_prefix(beside).and_then(|r| r.strip_prefix('/')).is_some_and(|name| !name.contains('/') && name.starts_with("docker-compose")))
-            .map(String::from)
-            .collect()
-    } else {
-        BTreeSet::new()
-    };
-    if !compose.is_empty() {
-        parts.push(tree.files(&compose, &|_| false)?);
-    }
-    tree.git(&["hash-object", "--stdin"], Some(&parts.join("\n"))).map(|h| h.trim().chars().take(24).collect())
 }
 
 /// The image an app runs, when its compose project is not named after it: the desktop app runs `vnc-auth-capture`.

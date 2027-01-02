@@ -15,10 +15,9 @@ name = "orca-serve"
 path = "src/bin/orca-serve.rs"
 test = false
 
-# The method-table test reads the reference scan's rows, the status test the pinned protocol constants and the agent API checks the recorded
-# `service.status` exchange: editing any reruns the flow task.
+# Flow tests read the method table, the pinned status exchanges and the recorded mobile bundle.
 [package.metadata.flow]
-inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/plans/rca-parity/coverage/orca-decisions.json", "../../tooling/orca-conformance/orca-pin.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "map-mobile/fixtures/orca-mobile-bundle/**"]
+inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/plans/rca-parity/coverage/orca-decisions.json", "../../tooling/orca-conformance/orca-pin.json", "../../libraries/agent-api/agent-api-service/tests/fixtures/**", "map-mobile/fixtures/orca-mobile-bundle/**", "cassettes/orca-v1.4.259-recorded/cassette.json", "cassettes/orca-v1.4.259-recorded/interactions.jsonl"]
 
 # The integration chain (tests/integration.rs) runs the built binaries orca-serve, rca-service and rca-exec against each other, with the scripted CLI
 # of exec-testkit (a registry version) hosted by the test binary: a change to either of the last two reruns it, and so does a change to the methods list it
@@ -26,21 +25,21 @@ inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "../../docs/
 # (tests/integration/mimic_x2.rs), whose run record carries the clean diff `wf mimic coverage` counts a mimic-backed row for. The Orca oracle
 # (tests/integration/mimic_x6.rs) runs the `orca` driver of tooling/mimic-drivers under Node against orca-serve and a scripted host double, over cassettes/.
 [package.metadata.integration]
+tools = ["browser", "references"]
 uses = ["rca-service", "rca-exec", "wf-mimic", "mimic-core"]
 inputs = ["../../docs/plans/rca-parity/coverage/orca-methods.json", "map-mobile/fixtures/orca-mobile-bundle/**", "map-mobile/examples/**", "cassettes/**", "../../tooling/mimic-drivers/src/**", "../../tooling/orca-conformance/orca-pin.json", "../../tooling/mimic-drivers/package.json", "../../pnpm-lock.yaml"]
-# `evidence`: while the Orca table has pending rows, this chain is planned on every push, since its trace bundle is what serves them (`wf ci plan tests`).
-evidence = "orca"
 
 # The recorded sets replayed by feature (tests/integration/replay_features.rs): each mapping crate names its rows in its own
-# `[package.metadata.integration.replay]`, and `wf test plan` makes one Nx task of each, `replay-<crate>`, instead of one replay of everything.
+# `[package.metadata.integration.replay]`, and the build graph makes one target of each, `replay-<crate>`, instead of one replay of everything.
 [package.metadata.integration.replay]
 sets = ["orca-v1.4.259-recorded", "orca-v1.4.259-crawl"]
+tools = ["references"]
 
 [features]
 testing = ["orca-core/testing", "orca-crypto/testing", "orca-map-mobile/testing"]
 
 [dependencies]
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 tracing = "0.1"
 wf-kit = { path = "../wf-kit" }
 serve-lifecycle = { path = "../serve-lifecycle" }

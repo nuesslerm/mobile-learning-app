@@ -1,6 +1,7 @@
 //! The records of the panes group (`PaneStore`: each thread's state, read mark and clear mark) as one JSON file on the state volume, written beside
 //! the target and renamed over it, so they survive a restart of the service.
-use rca_service_core::application::agent_groups::{PaneStore, PaneRecord};
+use rca_service_core::application::ports::panes::{PaneRecord, PaneStore};
+use service_kit::trace::db_span;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -17,6 +18,7 @@ impl PaneFile {
 
 impl PaneStore for PaneFile {
     fn load(&self) -> Result<Vec<PaneRecord>, String> {
+        let _span = db_span("panes", "load").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         match std::fs::read_to_string(&self.path) {
             Ok(text) => serde_json::from_str(&text).map_err(|e| format!("the panes file is not readable: {e}")),
@@ -26,6 +28,7 @@ impl PaneStore for PaneFile {
     }
 
     fn save(&self, all: &[PaneRecord]) -> Result<(), String> {
+        let _span = db_span("panes", "save").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let dir = self.path.parent().ok_or("the panes file has no directory")?;
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

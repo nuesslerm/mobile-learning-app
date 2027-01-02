@@ -170,7 +170,7 @@ export function RangePills(props: RangePillsProps) {
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', padding: 3, gap: 2 },
   item: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: shadcnRadii.control - 3 },
-  stretch: { flexGrow: 1 },
+  stretch: { flexGrow: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 6 },
   hug: { flexDirection: 'row' },
   label: { fontSize: 13, fontWeight: '600' },
   raised: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },

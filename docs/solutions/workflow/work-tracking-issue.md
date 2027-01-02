@@ -47,4 +47,5 @@ Every open issue starts with this section, above all other content. Keep it verb
 - Order the issue by order of work, top to bottom: sections first, and the todos inside each section.
 - Use subagents whenever useful to speed up independent work in parallel.
 - Work trunk-based on `dev`: no new sub workspaces or worktrees. Commit small and often so the trunk stays as clean as possible.
+- Recording required for each milestone: a milestone is verified only once a recording of it working is linked in its bullet.
 ```

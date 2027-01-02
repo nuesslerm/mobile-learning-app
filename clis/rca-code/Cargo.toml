@@ -14,10 +14,11 @@ path = "src/bin/rca-code.rs"
 test = false
 
 [dependencies]
+wf-kit = { path = "../wf-kit" }
 agent-api-runs = { version = "0.1", registry = "mla" }
 serde_json = { version = "1", features = ["preserve_order"] }
 model-call = { version = "0.1", registry = "mla" }
-waits = { version = "0.2", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 
 [dev-dependencies]
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

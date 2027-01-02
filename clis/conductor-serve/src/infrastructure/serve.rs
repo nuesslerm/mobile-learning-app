@@ -1,12 +1,12 @@
 use crate::infrastructure::{
+    mapper::Mapper,
     rca::Rca,
     state::{Store, Track},
     stream,
 };
-use crate::application::mapper::{Mapped, Mapper};
 use crate::application::ports::{State as MapperState, Write};
 use crate::domain::{
-    operation::{classify, Operation},
+    operation::{classify, Mapped, Operation},
     setup::CheckoutScript,
 };
 use agent_api_client::{Client, Config};
@@ -33,6 +33,7 @@ use tokio_tungstenite::{
     tungstenite::{client::IntoClientRequest, Message as NativeMessage},
     MaybeTlsStream, WebSocketStream,
 };
+use tracing::Instrument;
 
 pub struct Settings {
     pub native: SocketAddr,
@@ -118,7 +119,7 @@ async fn upgrade(
     if let Some(auth) = gateway.authorization(&headers) {
         request.headers_mut().insert(header::AUTHORIZATION, auth);
     }
-    let upstream = tokio::time::timeout(Duration::from_secs(5), connect_async(request)).await;
+    let upstream = tokio::time::timeout(Duration::from_secs(5), connect_async(request).instrument(tracing::info_span!("socket.connect", network.peer.address = %gateway.settings.native))).await;
     let Ok(Ok((native, _))) = upstream else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
@@ -205,7 +206,7 @@ impl Gateway {
             project: &self.settings.project,
             repository: &self.settings.repository,
         };
-        match mapper.handle(operation)? {
+        match mapper.run(operation)? {
             Mapped::Forward => Ok(Action::Forward),
             Mapped::Reply(result) => Ok(Action::Reply(result)),
             Mapped::SidecarReply(id, result) => Ok(Action::SidecarReply(id, result)),

@@ -1,10 +1,10 @@
 import { useSkinTheme } from '@lib/skin';
-import { CompactIconButton, Icon, PlacedText } from '@lib/skin/ui';
+import { Button, CompactIconButton, Icon, PlacedText, ProgressBar } from '@lib/skin/ui';
 import { router, useNavigation } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { exerciseCount } from '../../domain/lessons/course';
+import { exerciseCount, resumeTopic } from '../../domain/lessons/course';
 import { useCourse } from '../../state/lessons/useCourse';
 import { CourseMessage } from './CourseLayout';
 import { TamilLibraryDock } from './TamilLibraryDock';
@@ -17,9 +17,16 @@ export function TamilLibraryScreen() {
   const navigation = useNavigation();
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { course, error, reload } = useCourse();
+  const { course, error, reload, open } = useCourse();
   const topics = course?.sections.flatMap((section) => section.topics) ?? [];
   const bannerWidth = Math.min(440, width * 0.83);
+  const resume = course && resumeTopic(course.sections, course.progress);
+  function continueTopic() {
+    if (!resume) return;
+    const params = { groupId: resume.topic.id, taskId: resume.task.id };
+    // the screen opens once the task is recorded as the topic's active one, which it reads on mount
+    void open(resume.topic.id, resume.task).then(() => router.push({ pathname: '/tamil/lessons/[groupId]/[taskId]', params }));
+  }
   const openSection = (section: string) => router.push({ pathname: '/tamil/all-topics', params: { section } });
 
   return <View testID="TamilLibrary" style={{ flex: 1, backgroundColor: colors.background, paddingTop: top }}>
@@ -32,6 +39,12 @@ export function TamilLibraryScreen() {
       {error && <CourseMessage text="Couldn’t load the Tamil course." retry={() => { void reload(); }} />}
       {!course && !error && <CourseMessage text="Loading lessons…" />}
       {course && <>
+        {resume && <View testID="TamilContinue" style={[styles.resume, { backgroundColor: colors.surface }]}>
+          <PlacedText accessibilityRole="header" style={[styles.tileName, { color: colors.foreground }]}>Continue · {resume.topic.title}</PlacedText>
+          <PlacedText style={{ color: colors.muted }}>{resume.done} of {resume.total} tasks done</PlacedText>
+          <ProgressBar ratio={resume.done / resume.total} testID="TamilContinueProgress" />
+          <View style={styles.start}><Button label="Continue" emphasis="primary" testID="TamilContinueButton" onPress={continueTopic} /></View>
+        </View>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={bannerWidth + 10} decelerationRate="fast" contentContainerStyle={styles.rail}>
           {course.sections.map((section, index) => {
             const sample = section.topics[0]?.tasks[0]?.exercises[0];
@@ -80,6 +93,8 @@ export function TamilLibraryScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   title: { fontSize: 30, fontWeight: '700' },
+  resume: { marginHorizontal: 16, borderRadius: 14, padding: 14, gap: 8 },
+  start: { alignSelf: 'flex-start' },
   rail: { gap: 10, paddingHorizontal: 16 },
   cover: { minHeight: 155, borderRadius: 14, padding: 18, justifyContent: 'flex-end', overflow: 'hidden' },
   sample: { fontWeight: '700', fontSize: 29, marginBottom: 10 },

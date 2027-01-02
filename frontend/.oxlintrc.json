@@ -85,6 +85,11 @@
   },
   "overrides": [
     {
+      // a switch counts as one branch; plain JavaScript may not change without becoming TypeScript, and then this holds for it too
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": { "complexity": ["error", { "max": 20, "variant": "modified" }] }
+    },
+    {
       "files": ["**/*.{ts,tsx}"],
       "rules": {
         // AbortSignal.timeout() typechecks and works in every browser check, but Hermes lacks it: it crashed a real device
@@ -96,6 +101,15 @@
         // every request and persisted write is a span: tracedFetch instead of fetch, tracedPort around a storage
         "mobile-learn/no-untraced-io": "error"
       }
+    },
+    {
+      // issue #121: a feature's state/ hands out use cases and the hooks that lead to them, and nothing runs one without its span
+      "files": ["mla-tamagui/features/*/{state,src/state,plan/state}/**/*.{ts,tsx}"],
+      "rules": { "mobile-learn/application-exports-only-use-cases": "error" }
+    },
+    {
+      "files": ["mla-tamagui/features/*/**/*.{ts,tsx}"],
+      "rules": { "mobile-learn/use-case-runs-through-its-binding": "error" }
     },
     {
       "files": ["**/*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}"],
@@ -255,7 +269,7 @@
     {
       // tests drive the code from outside: they may use the ambient globals the rules above keep out of the rings
       "files": ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/tests/**", "**/testing/**", "**/e2e/**"],
-      "rules": { "no-restricted-globals": "off", "no-restricted-imports": "off" }
+      "rules": { "complexity": "off", "no-restricted-globals": "off", "no-restricted-imports": "off" }
     },
     {
       // the one home of effect hooks: each is owner-approved, one file per hook (issue 119, decision 13)

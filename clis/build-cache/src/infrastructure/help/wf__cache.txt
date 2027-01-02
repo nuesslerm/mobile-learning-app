@@ -1,0 +1,124 @@
+Usage: wf cache [options] [command]
+
+Target results and compiler output come from the shared store or stay on this
+machine. Hosted jobs use the first; ~/.config/wf/cache.json holds the choice, each
+layer `local` or `blob`:
+  {"targets":"blob","compiler":"blob"}
+
+Layers (one prefix and one expiry each; `docs/solutions/ci/cache-layers.md`):
+  targets    results and declared outputs of targets   14 days
+  compiler   Rust compile output                       7 days
+
+`wf ci run`, `wf run` and `wf check --staged` start loopback servers
+that give the build engine and the compiler the shared store, each with a token of
+this run, and stop them when the command exits (127.0.0.1 and localhost are added to
+NO_PROXY, CARGO_INCREMENTAL is 0). Both use the store profile below. A required blob cache refuses
+to start the command if its store cannot be used and fails the run if writes
+are lost. The final cache.session.finished event carries compiler counts and
+its requests separately from backing store activity. Keep CARGO_TARGET_DIR
+stable between builds for compiler reuse.
+
+Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
+and BUILD_CACHE_WRITE_STORES (the environment, then the vault) each hold a comma
+list, and one entry names one store by its URL scheme:
+  par+https://<link ending /o/>    an OCI pre-authenticated request; the link is the
+                                   credential
+  dav+https://host:port/o/         the bearer server of `wf bucket serve`
+                                   (BLOB_DAV_READ_TOKEN, BLOB_DAV_WRITE_TOKEN)
+  s3://bucket/prefix?endpoint=https://host&region=R&path_style=1&conditional=0&credential=r2|b2
+                                   Cloudflare R2, Hetzner Object Storage, B2, AWS,
+                                   MinIO, over SigV4 (BLOB_S3_READ_CREDENTIAL and
+                                   BLOB_S3_WRITE_CREDENTIAL, each ACCESS_KEY_ID:SECRET_ACCESS_KEY).
+                                   credential=r2 or credential=b2 gives that entry its own pair
+                                   (BLOB_S3_{READ,WRITE}_CREDENTIAL_{R2,B2}), so one list can mix accounts
+  azure://account/container/prefix an Azure Blob container, signed with the token of the signed-in
+                                   `az` CLI (`azure/login` in CI); no key is stored
+  file:///dir                      a directory on this machine
+A credential is never part of a URL (one that is gets the entry refused) and never
+printed. region defaults to auto; path_style=1 puts the bucket in the path instead
+of the host name; plain http is accepted only for a loopback host.
+With several entries each key has its own order of the stores, the same on every
+machine: weighted rendezvous hashing of the key over the stores, each weighted by
+what a GB of cache costs a month on its provider (clis/blob-cache/data/store-prices.json:
+list prices with the free tier used first; R2, B2 and Azure are priced, any other
+store gets the mean weight). A write goes to the first store of the key's order
+(placement.writeCopies in that file, or WF_CACHE_WRITE_COPIES, for more copies), a
+read asks the stores in the key's order and returns the first hit, and the
+generation pointer is written to every store. WF_CACHE_USAGE, a file holding a
+`wf ci cost` line, weighs the stores with each provider's use this month; every job
+of a run must see the same file, or none. The write list names the same stores in
+the same order as the read list, and it resolves only where a write is allowed (a
+push to dev). A store that fails is passed over: the key's next store takes the
+write, a read comes from the stores that answer, and a store that fails five calls
+in a row is left out for the rest of the run (one stderr line says so).
+Only when no store answers is it an error, and that error names the store. A list
+of one store therefore fails as before. `wf ci preflight` probes each store and
+fails only when none answers; with some down it warns and names them.
+An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
+which is the same as not declared: nothing contacts it. A list whose entries are
+all disabled declares no store and fails commands that require blob caching. With
+neither list set, BUILD_CACHE_READ_PAR_URL and BUILD_CACHE_WRITE_PAR_URL are read
+as a one-entry par+https list, so nothing existing changes.
+
+A run writes only when the tree is clean (untracked files count; under
+`wf check --staged` what is staged does not), HEAD is an ancestor of origin/dev,
+and node and pnpm are the versions mise.toml pins. Otherwise one stderr line
+gives the reason (`dirty`, `not-on-dev`, `tools-unpinned`) and the run reads
+only. The caps are in clis/blob-cache/data/budget.json.
+
+Each cache layer ends with one `cache.session.finished` JSON record on stderr.
+The record contains run/job context and the session outcome and duration. Its
+`store` field contains:
+  {"hits": n, "misses": n, "puts": n, "skipped": n, "quotaExceeded": n, "droppedPuts": n,
+   "lastFailure": null | {"class": "unreachable" | "credential" | "rejected" | "quota-exceeded", "status": n | null},
+   "requests": n, "bytes": n,
+   "degraded": null | "unreachable" | "credential" | "budget",
+   "latencyMs": {"get": T, "put": T, "exists": T},   T = {"n", "sumMs", "maxMs"}
+   "stores": {"<name>": {"share", "calls", "hits", "puts", "failures", "bytesRead", "bytesWritten"}}}
+hits and misses count reads, puts the entries written, skipped the calls that
+sent nothing (cold, read-only, too large, or an entry already there), quotaExceeded
+the writes the tenancy's full Object Storage refused (HTTP 400 StorageQuotaExceeded;
+one extra stderr line `wf: build cache storage quota exceeded` flags it), requests
+and bytes what the run spent against its cap, degraded why the run went cold.
+latencyMs is how long the store took to answer the calls that went out: n of
+them, their total and the slowest, in milliseconds (a put is the whole call,
+with its existence check). droppedPuts counts the writes that were wanted and did
+not land (a read-only run is not one: its refusal has its own event), lastFailure the
+class and HTTP status of the last store call that failed, never the store's words.
+stores is there only for a list of several: each store by a short name (provider and
+bucket, never an endpoint), the share of keys it comes first for, and what this run
+sent it.
+
+Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
+`cache.write.refused` (warn: why the
+run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
+`cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
+`targets.summary` and `cache.event` (`wf cache event`: every restore and
+save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
+Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
+(labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
+ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.targets.count{stage,outcome}, ci.targets.replay_ratio{stage},
+ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+(`wf cache event`). Best effort: at most 6 seconds, never
+a failed run; WF_CI_METRICS=off turns them off.
+
+The verbs print one JSON object on stdout, documented under each verb; none
+prints a PAR link. `status`, `gc` and `purge` are the operator's.
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  compiler <command...>       Run a command with Rust compiles served from the
+                              shared store
+  status [options]            Bytes stored and requests this month against the
+                              caps; exits 1 above either
+  gc [options]                Delete cache objects: --evict-to <bytes>,
+                              --prefix <p>, or --status
+  purge <kind>                Start a new empty generation (every kind starts
+                              over; the old entries expire by lifecycle)
+  event <layer> <phase>       Record one restore or save of a CI cache layer in
+                              CI_CACHE_EVENT; loud (an ::error annotation) when
+                              it failed, never a failed job
+  help [command]              display help for command

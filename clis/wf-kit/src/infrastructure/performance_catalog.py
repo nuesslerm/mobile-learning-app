@@ -22,10 +22,12 @@ def host_entries(root):
 
 
 def exercise(host_command, root, env):
+    # the command that runs tests, up to the workspace it runs them in
+    tests = host_command[:host_command.index("--manifest-path")]
     commands = [
         host_command,
-        ["cargo", "test", "--locked", "--manifest-path", str(root / "clis/Cargo.toml"), "-p", "rca-exec", "--lib", "performance_catalog", "--", "--ignored"],
-        ["cargo", "test", "--locked", "--manifest-path", str(root / "backend/remote-chat-agent/Cargo.toml"),
+        [*tests, "--manifest-path", str(root / "clis/Cargo.toml"), "-p", "rca-exec", "--lib", "performance_catalog", "--", "--ignored"],
+        [*tests, "--manifest-path", str(root / "backend/remote-chat-agent/Cargo.toml"),
          "--target-dir", env.get("CARGO_TARGET_DIR", str(root / "clis/target/rca-service-build")), "-p", "rca-service", "--test", "flow", "performance_catalog", "--", "--ignored"],
     ]
     entries = list(host_entries(root))

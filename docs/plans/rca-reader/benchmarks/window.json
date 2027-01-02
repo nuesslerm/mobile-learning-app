@@ -1,0 +1,33 @@
+{
+  "window": "reader-decision-148-1",
+  "target": "mac-local-rca",
+  "incumbent": {
+    "observed": "2027-01-02T07:10Z",
+    "target": "reader143-host-rca",
+    "revision": "04d21c5556e10f71cd0b66cef61421b07092b13a",
+    "image": "sha256:6701854a8ca83f22eb2014d0d409cdcc1780f8129784387de019ba1990095470",
+    "primary": "opencode-go/minimax-m3.1-flash",
+    "effort": "low",
+    "alternate": "opencode-go/minimax-m3",
+    "alternateThresholdSeconds": 5,
+    "appDeadlineSeconds": 30
+  },
+  "assignments": {
+    "A": [["claude-sonnet-5-5", "medium"]],
+    "B": [["gpt-6.2-sol", "low"]],
+    "C": [["gpt-6.2-sol", "low"], ["claude-sonnet-5-5", "medium"]]
+  },
+  "order": [["wheel","ABC"],["aliases","BCA"],["quote","CAB"],["loans","ACB"]],
+  "tier": "standard",
+  "input": "hybrid",
+  "repetitions": 1,
+  "tuning": 12,
+  "reviews": 9,
+  "verification": {"incumbentAttempts":10,"candidateStagesPerStep":2,"pairedReviews":3,"distinctWins":2},
+  "latency": {"medianCodeMs":10000,"medianCompletionMs":20000,"p95CompletionMs":45000,"maximumSlowdown":0.2,"speedOnlyReduction":0.1},
+  "quality": {"correct":0.95,"success":0.99,"structure":0.99,"comprehension":0.9},
+  "ranking": ["correctness","reliability","comprehension","responsiveness","usage"],
+  "stop": ["failure pending diagnosis","protected subscription window","verification at risk","no actionable difference","invocation cap"],
+  "reuse": "identical effective settings, capture history, upstream results and repetition only, excluded from speed and promotion",
+  "comparison": "one window from registration through a single frozen finalist and its held-out comparison, same target and scored renderer within each pair"
+}

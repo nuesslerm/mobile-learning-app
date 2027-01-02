@@ -2,7 +2,6 @@
 //! test loads. `e2e_run.rs` uses them.
 use serde_json::Value;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 /// The package files a result carries: `recording: <file>` lines of the harness run.
@@ -65,7 +64,7 @@ fn same_commit(a: &str, b: &str) -> bool {
 }
 
 /// The update units of commit `sha` load, given how this push's eas-update job ended (`result`, empty on a dispatch): its own publish,
-/// else the pointer's, which must carry this commit's app by `crate::infrastructure::legs::app_changed_since`, the rule that decides to publish.
+/// else the pointer's, which must carry this commit's app by `crate::infrastructure::app_update::app_changed_since`.
 fn resolve_update(platform: &str, branch: &str, sha: &str, result: &str, pointer: Result<Value, String>, app: &Path, changed: impl Fn(&str) -> Result<Vec<String>, String>) -> Result<UpdateTarget, UpdateProblem> {
     let problem = |error: String, next: &str| UpdateProblem { error, next: next.to_string() };
     let ran = if result.is_empty() { "no eas-update job ran".to_string() } else { format!("eas-update: {result}") };
@@ -137,22 +136,9 @@ pub fn update_target(sha: &str, platform: &str) -> Result<UpdateTarget, UpdatePr
         }
     }
     let root = crate::infrastructure::e2e_tests::repo();
-    let answer = resolve_update(platform, &branch, sha, &result, crate::infrastructure::eas::latest_pointer(&branch), &root, |commit| crate::infrastructure::legs::app_changed_since(commit, Some(&root)));
+    let answer = resolve_update(platform, &branch, sha, &result, crate::infrastructure::eas::latest_pointer(&branch), &root, |commit| crate::infrastructure::app_update::app_changed_since(commit, Some(&root)));
     if let Ok(mut g) = UPDATE.lock() {
         *g = Some((key, answer.clone()));
     }
     answer
-}
-
-/// Connects adb to a TCP serial (`127.0.0.1:5555`) and waits up to 60 s for the device to answer.
-pub fn connect_serial(serial: &str) -> Result<String, String> {
-    let serial = serial.to_string();
-    let adb = |args: &[&str]| Command::new("adb").args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let policy = waits::Backoff { first: Duration::from_secs(3), longest: Duration::from_secs(3), attempts: 21 };
-    waits::retry("the device answers adb", policy, || {
-        adb(&["connect", &serial]);
-        if adb(&["-s", &serial, "get-state"]) == "device" { Ok(()) } else { Err(()) }
-    })
-    .map(|()| serial.clone())
-    .map_err(|_| format!("adb cannot reach the device at {serial}"))
 }

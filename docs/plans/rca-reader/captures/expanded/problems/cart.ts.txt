@@ -1,0 +1,45 @@
+// Basket regression · TypeScript debugging task
+// Allocate a discount in whole cents across product lines.
+// Find all causes of the accounting failures, fix and test.
+// Inputs are nonnegative integers. Total and all intermediate
+// integer products are safe integers. No imported libraries.
+
+type Line = {
+  sku: string;
+  price: number;
+  units: number;
+};
+
+function shares(lines: readonly Line[], discount: number) {
+  const total = lines.reduce(
+    (sum, line) => sum + line.price * line.units, 0,
+  );
+  return lines.map(line =>
+    Math.round(discount * line.price / total)
+  );
+}
+
+// Checkout trace
+const lines: Line[] = [
+  { sku: "mug", price: 99, units: 2 },
+  { sku: "card", price: 99, units: 1 },
+  { sku: "pen", price: 99, units: 1 },
+];
+
+const tiny: Line[] = [
+  { sku: "a", price: 1, units: 1 },
+  { sku: "b", price: 1, units: 1 },
+  { sku: "a", price: 1, units: 1 },
+];
+
+// Integration failures
+// shares(lines, 12) returned [3,3,3]. Expected [6,3,3].
+// shares(tiny, 2) returned [1,1,1]. Expected [1,1,0].
+// Zero total plus zero discount returned NaN entries.
+
+// Accounting decisions
+// Prorate by extended line value. Award leftover cents in
+// order of decreasing fractional remainder, ties by position.
+// Keep the original result order. Do not combine duplicate SKUs.
+// A discount greater than total must throw RangeError.
+// Never charge a zero-value line. Empty basket is allowed.

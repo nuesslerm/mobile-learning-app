@@ -1,9 +1,10 @@
 //! The adapters of the attachments group's ports: the blob store as one directory per attachment on the state volume (`<id>/blob` and
 //! `<id>/meta.json`, readable by the service's user only), the system clock, and ids from the system's randomness.
 use agent_api_attachments::{valid_id, AttachmentView};
-use rca_service_core::application::agent_groups::{AttachmentClock, AttachmentIds, BlobPut, BlobStore};
+use rca_service_core::infrastructure::{AttachmentClock, AttachmentIds, BlobPut, BlobStore};
 use super::ambient::random_hex;
 use rca_service_core::domain::util::now_ms;
+use service_kit::trace::db_span;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -52,6 +53,7 @@ impl BlobDir {
 
 impl BlobStore for BlobDir {
     fn put(&self, view: &AttachmentView, bytes: &[u8]) -> Result<BlobPut, String> {
+        let _span = db_span("attachments", "put").entered();
         let dir = self.dir(&view.id)?;
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&self.root).map_err(|e| io(&self.root, e))?;
         // The directory is the claim on the id: whoever creates it writes the attachment, everyone else reads what is there.
@@ -81,10 +83,12 @@ impl BlobStore for BlobDir {
     }
 
     fn meta(&self, id: &str) -> Result<Option<AttachmentView>, String> {
+        let _span = db_span("attachments", "meta").entered();
         Self::read_meta(&self.dir(id)?)
     }
 
     fn read(&self, id: &str, offset: u64, length: u64) -> Result<Option<(AttachmentView, Vec<u8>)>, String> {
+        let _span = db_span("attachments", "read").entered();
         let dir = self.dir(id)?;
         let Some(view) = Self::read_meta(&dir)? else { return Ok(None) };
         let file = dir.join("blob");
@@ -98,6 +102,7 @@ impl BlobStore for BlobDir {
     }
 
     fn delete(&self, id: &str) -> Result<bool, String> {
+        let _span = db_span("attachments", "delete").entered();
         let dir = self.dir(id)?;
         if !dir.exists() {
             return Ok(false);

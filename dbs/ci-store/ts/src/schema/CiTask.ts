@@ -17,16 +17,11 @@ export const ciTaskSchema = z.object({
   cpu_s: z.number().nullable(),
   workflow: z.string().nullable(),
   gh_job: z.string().nullable(),
-  cache_stage: z.string().nullable(),
   attempt: z.string().nullable(),
-  restored_key: z.string().nullable(),
-  dir_has_hash: z.number().nullable(),
-  db_has_hash: z.number().nullable(),
-  miss_reason: z.string().nullable(),
-  miss_detail: z.string().nullable(),
   cores_used: z.number().nullable(),
   concurrent: z.number().nullable(),
   cpu_avg: z.number().nullable(),
   mem_peak_mb: z.number().nullable(),
+  shard: z.string().optional(),
 });
 export type CiTask = z.infer<typeof ciTaskSchema>;

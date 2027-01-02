@@ -1,0 +1,44 @@
+id: use-case-runs-through-its-binding
+language: rust
+severity: error
+message: "A use case is run with `UseCase::run`, which opens its span; calling its handler leaves it out of the trace."
+note: "Covers the packages with `useCases = true` in their arch table (libraries/use-case/SPEC.md)."
+files:
+  # BEGIN generated:rule-files
+  - "**/clis/conductor-serve/src/**/*.rs"
+  - "**/clis/design-library/src/**/*.rs"
+  - "**/clis/mimic/proxy-core/src/**/*.rs"
+  - "**/clis/t3-serve/core/src/**/*.rs"
+  - "**/dbs/ci-store/src/**/*.rs"
+  - "**/dbs/fuzzer-store/src/**/*.rs"
+  - "**/dbs/perf-store/src/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/core/src/**/*.rs"
+  - "**/leetcode-auth-cookie-capture/service/src/**/*.rs"
+  - "**/leetcode-backend/core/src/**/*.rs"
+  - "**/leetcode-backend/service/src/**/*.rs"
+  - "**/remote-chat-agent/cli-driver/src/**/*.rs"
+  - "**/remote-chat-agent/core/src/**/*.rs"
+  - "**/remote-chat-agent/group-accounts/src/**/*.rs"
+  - "**/remote-chat-agent/group-agent/src/**/*.rs"
+  - "**/remote-chat-agent/group-attachments/src/**/*.rs"
+  - "**/remote-chat-agent/group-browser/src/**/*.rs"
+  - "**/remote-chat-agent/group-catalog/src/**/*.rs"
+  - "**/remote-chat-agent/group-gateway/src/**/*.rs"
+  - "**/remote-chat-agent/group-git/src/**/*.rs"
+  - "**/remote-chat-agent/group-hosted/src/**/*.rs"
+  - "**/remote-chat-agent/group-preview/src/**/*.rs"
+  - "**/remote-chat-agent/group-schedules/src/**/*.rs"
+  - "**/remote-chat-agent/group-state/src/**/*.rs"
+  - "**/remote-chat-agent/group-terminal/src/**/*.rs"
+  - "**/remote-chat-agent/group-workspace/src/**/*.rs"
+  - "**/remote-chat-agent/service-core/src/**/*.rs"
+  - "**/reporting-service/core/src/**/*.rs"
+  - "**/reporting-service/service/src/**/*.rs"
+  # END generated:rule-files
+rule:
+  kind: call_expression
+  has:
+    field: function
+    any:
+      - { kind: field_expression, has: { field: field, regex: '^handle$' } }
+      - { kind: scoped_identifier, regex: '::handle$' }

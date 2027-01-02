@@ -1,6 +1,6 @@
 //! The process's environment as the service's `Environment` port: variables, working directory, home and temporary directories, read at each call.
 
-use rca_service_core::application::environment::Environment;
+use rca_service_core::application::ports::environment::Environment;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Default)]

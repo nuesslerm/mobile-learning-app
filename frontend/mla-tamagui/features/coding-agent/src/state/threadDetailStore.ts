@@ -59,7 +59,7 @@ type ThreadDetailStoreState = {
 const LAST_ERROR_MAX = 200;
 
 /** Log fields for where a run stands; `lastError` is the provider's message, cut short, never message text. */
-export function threadSessionFields(
+function threadSessionFields(
   thread: Pick<ThreadDetailState, 'latestTurn' | 'session'> | undefined,
 ): {
   turnState: string | undefined;

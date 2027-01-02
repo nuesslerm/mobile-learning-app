@@ -18,7 +18,6 @@ const models = {
   CiJobResources: schemas.ciJobResourcesSchema,
   CiStepResources: schemas.ciStepResourcesSchema,
   CiTaskResources: schemas.ciTaskResourcesSchema,
-  CiMissReason: schemas.ciMissReasonSchema,
   CiJobHitRate: schemas.ciJobHitRateSchema,
 } as const;
 
@@ -34,16 +33,16 @@ describe('the ci-store schemas on rows exported from the real ledger', () => {
     }
   });
 
-  it('given the real task row that ran, when it is parsed, then its miss reason and resource columns are filled and its cache columns are null', () => {
+  it('given the real task row that ran, when it is parsed, then its resource columns are filled', () => {
     const ran = schemas.ciTaskSchema.array().parse(rowsOf('CiTask')).find((t) => t.outcome === 'ran');
 
-    expect(ran).toMatchObject({ miss_reason: expect.any(String), cores_used: expect.any(Number), cache_stage: null, restored_key: null });
+    expect(ran).toMatchObject({ cores_used: expect.any(Number) });
   });
 
-  it('given the real task row that replayed, when it is parsed, then it has no miss reason and no resource columns', () => {
+  it('given the real task row that replayed, when it is parsed, then it has no resource columns', () => {
     const hit = schemas.ciTaskSchema.array().parse(rowsOf('CiTask')).find((t) => t.outcome === 'hit');
 
-    expect(hit).toMatchObject({ miss_reason: null, cores_used: null, cpu_avg: null });
+    expect(hit).toMatchObject({ cores_used: null, cpu_avg: null });
   });
 
   it('given the real job placeholder the sampler left, when it is parsed, then its job facts are empty and its resource columns are filled', () => {

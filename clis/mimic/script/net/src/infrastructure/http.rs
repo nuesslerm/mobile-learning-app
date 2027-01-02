@@ -2,7 +2,7 @@
 use flate2::read::{GzDecoder, ZlibDecoder};
 use mimic_script_core::{HttpCall, HttpReply, TransportError};
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -47,7 +47,7 @@ fn decode(body: Vec<u8>, encoding: &str) -> Vec<u8> {
 }
 
 pub fn exchange(addr: SocketAddr, call: &HttpCall) -> Result<HttpReply, TransportError> {
-    let mut stream = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|e| TransportError(code(&e)))?;
+    let mut stream = waits::connect(addr, TIMEOUT).map_err(|e| TransportError(code(&e)))?;
     stream.set_read_timeout(Some(TIMEOUT)).map_err(failed)?;
     let body = call.body.as_deref().unwrap_or("");
     let mut head = format!("{} {} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nAccept-Encoding: gzip, deflate\r\n", call.method, call.path);

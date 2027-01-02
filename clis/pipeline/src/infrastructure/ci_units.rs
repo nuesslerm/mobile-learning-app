@@ -1,70 +1,49 @@
-//! The shard runner's per-unit rows (`CI_UNIT`): a row when a test unit of a weighted stage starts and its span when it ends, so a long step shows which
-//! unit it is in and the series of spans regenerates `data/shard-weights.json` (`wf ci plan shard-weights`). The rows go to the job-local database; the report
-//! job's merge folds them into the sealed one, and nothing pushes the state ref from a job.
-use crate::infrastructure::nx_ledger::TaskRun;
-use std::collections::BTreeMap;
-use wf_bucket::ci_db::{self, UnitSpan};
-use wf_bucket::ci_metrics::Gauges;
+//! The rows one CI job writes about the targets it runs (`CI_UNIT`): a row when a target starts and its span when it ends, so a long step shows
+//! which target it is in. The rows go to the job-local database; the report job's merge sends them to the shared database, and no job holds a
+//! database credential.
+use crate::infrastructure::target_ledger::TaskRun;
+use std::collections::{BTreeMap, BTreeSet};
+use ci_database::ci_db::{self, UnitSpan};
+use ci_database::ci_metrics::Gauges;
 
-/// A unit shorter than this is not a gauge: the series would be many and say nothing.
+/// The suite of a target that is no test: a build another target needs.
+pub(crate) const BUILD: &str = "build";
+/// The suite of a browser or device test.
+pub(crate) const E2E: &str = "e2e";
+
+/// What the rows of a job are filed under.
+#[derive(Clone, Debug)]
+pub(crate) struct JobRows {
+    pub run: String,
+    /// The job's name as GitHub shows it, which joins a row to that job's step.
+    pub job: String,
+    suites: BTreeMap<String, String>,
+}
+
+impl JobRows {
+    pub fn new(run: &str, job: &str, suites: impl IntoIterator<Item = (String, String)>) -> JobRows {
+        JobRows { run: run.to_string(), job: job.to_string(), suites: suites.into_iter().collect() }
+    }
+
+    /// None outside a CI run: nothing reads the rows of a run by hand.
+    pub fn of_this_job(suites: impl IntoIterator<Item = (String, String)>) -> Option<JobRows> {
+        Some(JobRows::new(&ci_host::job::run()?, &job_name(), suites))
+    }
+
+    pub fn suite_of(&self, target: &str) -> &str {
+        self.suites.get(target).map_or(BUILD, String::as_str)
+    }
+}
+
+/// A target shorter than this is not a gauge: the series would be many and say nothing.
 const GAUGE_MIN_S: f64 = 2.0;
 
-fn var(key: &str) -> Option<String> {
-    std::env::var(key).ok().filter(|v| !v.is_empty())
+/// The job's name as GitHub shows it when the workflow sets `WF_CI_JOB_NAME` (`tests 3/36`), else its key in the workflow.
+pub(crate) fn job_name() -> String {
+    ci_host::job::name().unwrap_or_default()
 }
 
-/// The job a stage's rows belong to: a `core-tests` job runs two stages, so the stage names it (as `CI_TASK.JOB` does).
-pub(crate) fn job_of(stage: &str) -> String {
-    var("GITHUB_JOB").map(|j| if j == "core-tests" { stage.to_string() } else { j }).unwrap_or_default()
-}
-
-/// The job a unit row names: the job's display name when the workflow sets `WF_CI_JOB_NAME` (`integration-tests (3/4)`), so the report joins the
-/// row to that shard's step; else `job_of`.
-pub(crate) fn row_job_of(stage: &str) -> String {
-    var("WF_CI_JOB_NAME").unwrap_or_else(|| job_of(stage))
-}
-
-/// A row per project the stage's Nx run is about to run, `running` until the run ends.
-pub(crate) fn started(stage: &str, target: &str, projects: &[String]) {
-    let Some(run) = var("GITHUB_RUN_ID").filter(|_| crate::infrastructure::shard_weights::weighted(stage)) else { return };
-    let (job, now) = (row_job_of(stage), wf_kit::time::now_ms() as i64);
-    let first = target.split(',').next().unwrap_or_default();
-    let spans: Vec<UnitSpan> = projects
-        .iter()
-        .filter_map(|p| crate::infrastructure::shard_weights::unit_of(stage, &format!("{p}:{first}")))
-        .map(|unit| UnitSpan { run: run.clone(), job: job.clone(), stage: stage.to_string(), unit, started_ms: now, ended_ms: None, ms: None, outcome: "running".to_string() })
-        .collect();
-    if let Err(why) = ci_db::record_units_local(&spans) {
-        wf_kit::wf_err!("wf: ci units not recorded: {why}");
-    }
-}
-
-/// The spans of the units the tasks of one Nx run belong to: the first start to the last end, the milliseconds of the tasks that ran, `ran` when any did,
-/// `failed` when any failed and `hit` when all were replayed.
-pub(crate) fn spans(run: &str, stage: &str, tasks: &[TaskRun]) -> Vec<UnitSpan> {
-    if !crate::infrastructure::shard_weights::weighted(stage) {
-        return Vec::new();
-    }
-    let job = row_job_of(stage);
-    let mut by_unit: BTreeMap<String, Vec<&TaskRun>> = BTreeMap::new();
-    for t in tasks {
-        if let Some(unit) = crate::infrastructure::shard_weights::unit_of(stage, &t.task) {
-            by_unit.entry(unit).or_default().push(t);
-        }
-    }
-    by_unit
-        .into_iter()
-        .map(|(unit, ts)| {
-            let ran = ts.iter().any(|t| t.outcome == "ran");
-            let started = ts.iter().map(|t| t.started_ms).filter(|m| *m > 0).min().unwrap_or(0);
-            let ended = ts.iter().map(|t| t.ended_ms).max().filter(|m| *m > 0);
-            let outcome = if ts.iter().any(|t| !t.passed) { "failed" } else if ran { "ran" } else { "hit" };
-            UnitSpan { run: run.to_string(), job: job.clone(), stage: stage.to_string(), unit, started_ms: started, ended_ms: ended, ms: Some(ts.iter().filter(|t| t.outcome == "ran").map(|t| t.ms).sum()), outcome: outcome.to_string() }
-        })
-        .collect()
-}
-
-pub(crate) fn record(spans: &[UnitSpan]) {
+fn record(spans: &[UnitSpan]) {
     if spans.is_empty() {
         return;
     }
@@ -73,30 +52,50 @@ pub(crate) fn record(spans: &[UnitSpan]) {
     }
 }
 
-/// One iOS case as a unit of `ios-e2e-tests`: the Nx task is a whole journey book of half an hour, so the step's breakdown is its cases.
-pub(crate) fn ios_case(case: &str, started_ms: i64, ended_ms: i64, verdict: &str) {
-    const STAGE: &str = "ios-e2e-tests";
-    let Some(run) = var("GITHUB_RUN_ID") else { return };
-    let outcome = if verdict == "pass" { "ran" } else { "failed" };
-    let span = UnitSpan { run, job: row_job_of(STAGE), stage: STAGE.to_string(), unit: case.to_string(), started_ms, ended_ms: Some(ended_ms), ms: Some(ended_ms - started_ms), outcome: outcome.to_string() };
-    record(&[span]);
+fn span(rows: &JobRows, target: &str, started_ms: i64, outcome: &str) -> UnitSpan {
+    UnitSpan { run: rows.run.clone(), job: rows.job.clone(), stage: rows.suite_of(target).to_string(), unit: target.to_string(), started_ms, ended_ms: None, ms: None, outcome: outcome.to_string() }
 }
 
-/// `ci.unit.duration_s{stage,unit}` of each unit that ran for 2 s or more.
+/// The target prints its first line now: `running` until `ended`.
+pub(crate) fn started(rows: &JobRows, target: &str, now_ms: i64) {
+    record(&[span(rows, target, now_ms, "running")]);
+}
+
+pub(crate) fn spans(rows: &JobRows, tasks: &[TaskRun]) -> Vec<UnitSpan> {
+    tasks
+        .iter()
+        .map(|t| {
+            let ran = t.outcome == "ran";
+            let outcome = if !t.passed { "failed" } else if ran { "ran" } else { "hit" };
+            UnitSpan { ended_ms: Some(t.ended_ms).filter(|ms| *ms > 0), ms: Some(if ran { t.ms } else { 0 }), ..span(rows, &t.task, t.started_ms, outcome) }
+        })
+        .collect()
+}
+
+/// The run ended: every target's span is written and whatever is still `running` is dropped.
+pub(crate) fn ended(rows: &JobRows, spans: &[UnitSpan]) {
+    record(spans);
+    let suites: BTreeSet<&str> = rows.suites.values().map(String::as_str).chain([BUILD]).collect();
+    for suite in suites {
+        if let Err(why) = ci_db::clear_running_units(&rows.run, &rows.job, suite) {
+            wf_kit::wf_err!("wf: ci units not cleared: {why}");
+        }
+    }
+}
+
+/// One iOS case as a unit of its own: the target is a whole journey book of half an hour, so the step's breakdown is its cases.
+pub(crate) fn ios_case(case: &str, started_ms: i64, ended_ms: i64, verdict: &str) {
+    let Some(rows) = JobRows::of_this_job([(case.to_string(), E2E.to_string())]) else { return };
+    let outcome = if verdict == "pass" { "ran" } else { "failed" };
+    record(&[UnitSpan { ended_ms: Some(ended_ms), ms: Some(ended_ms - started_ms), ..span(&rows, case, started_ms, outcome) }]);
+}
+
+/// `ci.unit.duration_s{stage,unit}` of each target that ran for 2 s or more.
 pub(crate) fn gauges(into: &mut Gauges, spans: &[UnitSpan]) {
     for u in spans.iter().filter(|u| u.outcome != "hit") {
         let seconds = u.ms.unwrap_or(0) as f64 / 1000.0;
         if seconds >= GAUGE_MIN_S {
             into.set("ci.unit.duration_s", &u.stage, &u.unit, seconds);
-        }
-    }
-}
-
-/// The run ended: whatever it left `running` is dropped.
-pub(crate) fn clear_running(stage: &str) {
-    if let (Some(run), true) = (var("GITHUB_RUN_ID"), crate::infrastructure::shard_weights::weighted(stage)) {
-        if let Err(why) = ci_db::clear_running_units(&run, &row_job_of(stage), stage) {
-            wf_kit::wf_err!("wf: ci units not cleared: {why}");
         }
     }
 }

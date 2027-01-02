@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+
+// Given ties and unequal quantities, when apportioning cents, then the result conserves the total in input order.
+const item = (units: number, price = 1) => ({ sku: "same", price, units });
+assert.deepEqual(shares([item(2, 99), item(1, 99), item(1, 99)], 12), [6, 3, 3], "units");
+assert.deepEqual(shares([item(1), item(1), item(1)], 2), [1, 1, 0], "ties");
+assert.deepEqual(shares([item(3), item(1), item(4), item(0)], 2), [1, 0, 1, 0]);
+
+// Given a zero total, when requesting discounts, then zero is valid and a positive amount fails.
+assert.deepEqual(shares([item(0)], 0), [0]);
+assert.deepEqual(shares([], 0), []);
+assert.throws(() => shares([item(1)], 2), RangeError);

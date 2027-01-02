@@ -65,6 +65,7 @@ backend/*/target*/
 /target/*-build/
 libraries/logging/rust/target/
 libraries/waits/rust/target/
+libraries/use-case/rust/target/
 clis/mimic/script/target/
 clis/mimic/core/target/
 backend/*/dist/
@@ -102,7 +103,7 @@ backend/*/android/
 frontend/*/.storybook/storybook.requires.ts
 backend/*/.storybook/storybook.requires.ts
 
-# Env convention — see infra/oracle-cloud/AGENTS.md "Secrets policy":
+# Env convention — see clis/secrets/AGENTS.md:
 #   .env.defaults  committed, per-package NON-SECRET config (ports/URLs/modes).
 #                  Source of truth.
 #   .env           generated at deploy = .env.defaults + vault secrets (via

@@ -1,0 +1,12 @@
+function shares(lines: readonly Line[], discount: number) {
+  const values = lines.map(x => x.price * x.units);
+  const total = values.reduce((a, b) => a + b, 0);
+  if (discount > total) throw new RangeError();
+  if (!total) return values;
+  const result = values.map(value => Math.floor(value * discount / total));
+  const order = values.map((value, i) => ({ i, remainder: value * discount % total }));
+  order.sort((a, b) => b.remainder - a.remainder || a.i - b.i);
+  const left = discount - result.reduce((a, b) => a + b, 0);
+  for (const row of order.slice(0, left)) result[row.i]++;
+  return result;
+}

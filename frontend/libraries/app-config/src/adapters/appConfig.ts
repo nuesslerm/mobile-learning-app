@@ -80,6 +80,10 @@ type EnvConfig = {
    * Defaults to the Pages site; override with EXPO_PUBLIC_CI_REPORT_URL.
    */
   ciReportUrl?: string;
+  /** The address the dashboards site is published at (`EXPO_PUBLIC_SITE_URL`); sign-in returns to it. */
+  siteUrl?: string;
+  /** The Microsoft app that signs people in to the dashboards site (`EXPO_PUBLIC_ENTRA_CLIENT_ID`, `EXPO_PUBLIC_ENTRA_TENANT_ID`). */
+  microsoftSignIn?: { clientId: string; tenantId: string };
   /** ORDS auto-REST endpoint of the health-reports table (`EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL`); unset until the database is provisioned. */
   healthReportsOrdsBaseUrl?: string;
   /** ORDS basic-auth user; the reader defaults to `health_rpt` when unset. */
@@ -140,6 +144,12 @@ export const appConfig: EnvConfig = {
   } : {}),
   ...(process.env.EXPO_PUBLIC_CI_REPORT_URL ? {
     ciReportUrl: process.env.EXPO_PUBLIC_CI_REPORT_URL
+  } : {}),
+  ...(process.env.EXPO_PUBLIC_SITE_URL ? {
+    siteUrl: process.env.EXPO_PUBLIC_SITE_URL
+  } : {}),
+  ...(process.env.EXPO_PUBLIC_ENTRA_CLIENT_ID && process.env.EXPO_PUBLIC_ENTRA_TENANT_ID ? {
+    microsoftSignIn: { clientId: process.env.EXPO_PUBLIC_ENTRA_CLIENT_ID, tenantId: process.env.EXPO_PUBLIC_ENTRA_TENANT_ID }
   } : {}),
   ...(process.env.EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL ? {
     healthReportsOrdsBaseUrl: process.env.EXPO_PUBLIC_HEALTH_REPORTS_ORDS_BASE_URL

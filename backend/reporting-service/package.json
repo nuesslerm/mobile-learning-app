@@ -5,33 +5,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cargo run --release --locked -p reporting-service-rs --manifest-path Cargo.toml",
-    "test:flow": "cargo test --locked -p reporting-service-rs --test flow --manifest-path Cargo.toml",
-    "test:integration": "cargo test --locked -p reporting-service-rs --test integration --manifest-path Cargo.toml",
-    "test:verify:deployed": "cargo test --locked -p reporting-service-rs --test deployed_verification --manifest-path Cargo.toml -- --ignored"
-  },
-  "nx": {
-    "targets": {
-      "test:flow": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
-        ]
-      },
-      "test:integration": {
-        "inputs": [
-          "default",
-          "^production",
-          "^native",
-          {
-            "externalDependencies": []
-          }
-        ]
-      }
-    }
+    "dev": "cargo run --release --locked -p reporting-service-rs --manifest-path Cargo.toml"
   }
 }

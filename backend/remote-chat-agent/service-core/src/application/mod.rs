@@ -1,16 +1,12 @@
-//! The service's use cases: what a turn, an attachment, a one-shot run, a voice edit and an edit-latency record do. They reach the
-//! machine through ports: those of `remote-chat-agent-core`, and `environment` here. `rca-service` implements them.
+//! The service's use cases: a one-shot run and what is kept of it, a voice edit, an edit-latency record, the journal, the panes and the leases of
+//! the service group, and the problem reader. They reach the machine through ports (`ports`, and those of `remote-chat-agent-core`), which `rca-service` implements.
 
-pub mod agent_groups;
+pub mod activity;
 pub mod ask;
-pub mod attachments;
-pub mod dispatch_runs;
-pub mod edit_stats;
-pub mod environment;
-pub mod log;
-pub mod opencode_client;
+pub mod edits;
+pub mod notifications;
+pub mod panes;
 pub mod ports;
+pub mod problems;
 pub mod runs;
-pub mod settings;
-pub mod thread_turns;
-pub mod voice_planner;
+pub mod service_logs;

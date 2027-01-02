@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "lint": "oxlint -c ../.oxlintrc.json --deny-warnings",
     "test:unit": "node --test tests/*.test.ts"
   },
   "devDependencies": {

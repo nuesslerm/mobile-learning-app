@@ -1,6 +1,6 @@
 name: mla registry at this commit
 description: >-
-  Cargo reads the mla registry (libraries.json) from registry/ at the checked-out commit instead of the dev branch URL the lockfiles record.
+  Cargo reads the mla registry (libraries.json) from the last commit that changed registry/ in the checked-out history.
   The dev URL is CDN-cached for minutes, so a lockfile bump pushed right after its release failed to resolve (9 Dec); this commit's own
   registry/ already lists every version it locks.
 runs:
@@ -10,6 +10,13 @@ runs:
       shell: bash
       run: |
         dir="${CARGO_HOME:-$HOME/.cargo}"; mkdir -p "$dir"
-        grep -q '^\[source.mla-pinned\]' "$dir/config.toml" 2>/dev/null && exit 0
+        test "$(git rev-parse --is-shallow-repository)" = false
+        revision=$(git log -1 --format=%H -- registry/)
+        test -n "$revision"
+        echo "MLA_REGISTRY_REVISION=$revision" >> "$GITHUB_ENV"
         base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY"
-        printf '\n[source.mla-dev]\nregistry = "sparse+%s/dev/registry/index/"\nreplace-with = "mla-pinned"\n\n[source.mla-pinned]\nregistry = "sparse+%s/%s/registry/index/"\n' "$base" "$base" "$GITHUB_SHA" >> "$dir/config.toml"
+        if grep -q '^\[source.mla-pinned\]' "$dir/config.toml" 2>/dev/null; then
+          grep -Fxq "registry = \"sparse+$base/$revision/registry/index/\"" "$dir/config.toml"
+          exit
+        fi
+        printf '\n[source.mla-dev]\nregistry = "sparse+%s/dev/registry/index/"\nreplace-with = "mla-pinned"\n\n[source.mla-pinned]\nregistry = "sparse+%s/%s/registry/index/"\n' "$base" "$base" "$revision" >> "$dir/config.toml"

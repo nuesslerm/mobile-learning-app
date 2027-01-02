@@ -3,8 +3,8 @@ import { createFixtureDispatchRunsGateway } from './fixtureDispatchRuns';
 import { createFixtureGateway } from './fixtureGateway';
 import type { AppearancePreference, CodingAgentPorts } from '../domain/ports';
 
-/** Every coding-agent port as an in-memory double: the fixture gateway, the fixture runs and a token held in memory. */
-export function createFixturePorts(): CodingAgentPorts {
+/** The coding-agent ports as in-memory doubles, but for the paired desktop: the fixture gateway, the fixture runs and a token held in memory. */
+export function createFixturePorts(): Omit<CodingAgentPorts, 't3Mobile'> {
   let token: string | null = null;
   let chatText: ChatTextPreference | null = null;
   let appearance: AppearancePreference = 'dark';
@@ -17,10 +17,13 @@ export function createFixturePorts(): CodingAgentPorts {
       get: async () => ({ granted: false, canAskAgain: true }),
       request: async () => ({ granted: true, canAskAgain: true }),
     },
-    orchestration: { transport: 'fixture', open: async () => createFixtureGateway() },
-    dispatchRuns: {
-      gateway: createFixtureDispatchRunsGateway(),
+    terminalInputs: {
+      paste: async () => '',
+      pickImage: async () => null,
+      record: async () => ({ stop: async () => new ArrayBuffer(0), cancel: async () => undefined }),
     },
+    orchestration: { transport: 'fixture', open: async () => createFixtureGateway() },
+    dispatchRuns: createFixtureDispatchRunsGateway(),
     tokenStore: {
       read: async () => token,
       write: async (next) => {

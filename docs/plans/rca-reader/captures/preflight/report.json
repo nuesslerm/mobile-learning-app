@@ -1,0 +1,74 @@
+{
+  "stage": "B1 source preparation",
+  "engine": "Chromium, headless, desktop",
+  "screen": "1464x964",
+  "mode": null,
+  "reader": null,
+  "scored": false,
+  "runs": [
+    {
+      "case": "flight",
+      "runId": "run-7e3144d3f245d868",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:44.556Z",
+      "seconds": 1.5,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "The example output is revealed at the bottom. Most limits were already visible.",
+      "imageHashes": {
+        "initial": "442d00d935464677653538c1049c302695bdf5153936f60e63821e9ae975f02a",
+        "follow-up": "7363850cdb7da840896bccdf5b64418cb9c8cb5d821f4937d6b6e4c86cbb48c4"
+      }
+    },
+    {
+      "case": "workers",
+      "runId": "run-e4f2901f6025a2a6",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:52:46.519Z",
+      "seconds": 35.0,
+      "harnessPassed": false,
+      "review": "failed",
+      "note": "Waiting on a document canvas selector timed out.",
+      "imageHashes": {}
+    },
+    {
+      "case": "workers",
+      "runId": "run-10f9729ffba6968d",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:53:31.236Z",
+      "seconds": 3.0,
+      "harnessPassed": true,
+      "review": "partial",
+      "note": "Outline navigation exposed the options example. The full dictionary still requires more scrolling.",
+      "imageHashes": {
+        "initial": "6079e75421cf92a7ab533597bfe3f92c63ac77a317639ccfea4fc70355228887",
+        "follow-up": "251ff40fecdb1f39fc11c3a68695a4074791a97345206c3e9ad870bb54bc94aa"
+      }
+    },
+    {
+      "case": "workers",
+      "runId": "run-a0421a8eac948a1b",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:55:06.706Z",
+      "seconds": 3.3,
+      "harnessPassed": true,
+      "review": "verified",
+      "note": "Selecting the section and scrolling again exposed the classic default and the credentials across the page break.",
+      "imageHashes": {
+        "initial": "622225f10c5609a21f13228b430591056363fc078da4dc25afecf11aed7b0d31",
+        "follow-up": "c6287005fed962dd66072ebc6e2d671abccf6323a781c1de9e268f0ce5fbca26"
+      }
+    },
+    {
+      "case": "oranges",
+      "runId": "run-e3b536050e9911dc",
+      "baseRevision": "f26d57606bd930905d74cf41041089a6815047ca",
+      "started": "2026-12-31T03:53:22.019Z",
+      "seconds": 34.2,
+      "harnessPassed": false,
+      "review": "blocked",
+      "note": "The site showed verification instead of a problem in headless Chromium.",
+      "imageHashes": {}
+    }
+  ]
+}

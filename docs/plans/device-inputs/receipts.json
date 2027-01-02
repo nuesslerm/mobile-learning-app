@@ -1,0 +1,123 @@
+{
+  "generation": {
+    "speech": [
+      {
+        "ms": 1194,
+        "hash": "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53",
+        "cached": false
+      },
+      {
+        "ms": 53,
+        "hash": "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53",
+        "cached": true
+      },
+      {
+        "ms": 1072,
+        "hash": "efeea8b9c6ba2750f9e08b2e374acc10ad3cce6e15936a0cafc577ccedd20079",
+        "cached": false
+      }
+    ],
+    "image": [
+      {
+        "ms": 689,
+        "hash": "7be92ff9c2660a24b76a0573fe67ae96de86adfdd77b489e4a28ffb428dbd8b0",
+        "cached": false
+      }
+    ],
+    "video": [
+      {
+        "ms": 166,
+        "hash": "5e9a3d8dac1cc8d9998db9a2a98135901d57134d9bfb125b4284dd6181878854",
+        "cached": false
+      }
+    ]
+  },
+  "events": {
+    "pending": [
+      {
+        "id": "64da27c0bb584d70b70164813e3f9460",
+        "source": "clipboard",
+        "hashes": [
+          "febe1d741b49e5a9c31526728d8c5134a803adfc4c04c4f052673722ed85597e"
+        ],
+        "queuedAt": 1798670957924
+      }
+    ],
+    "history": [
+      {
+        "id": "fd05acda7a7344caa4f0c6d057e2ac92",
+        "source": "microphone",
+        "hashes": [
+          "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53"
+        ],
+        "queuedAt": 1798670957916,
+        "consumedAt": null,
+        "outcome": "replaced",
+        "endedAt": 1798670957918,
+        "error": null
+      },
+      {
+        "id": "7e327a393875493390fee122113ff938",
+        "source": "microphone",
+        "hashes": [
+          "efeea8b9c6ba2750f9e08b2e374acc10ad3cce6e15936a0cafc577ccedd20079"
+        ],
+        "queuedAt": 1798670957918,
+        "consumedAt": 1798670957978,
+        "outcome": "finished",
+        "endedAt": 1798670958235,
+        "error": null
+      },
+      {
+        "id": "3431bd36a8884318a4e3581456d91aa8",
+        "source": "microphone",
+        "hashes": [
+          "1bd0d7151e0e2b43cd6a1a0ad40f1d5af9a19f95071ca43f9ddcd8b5fb6bcb53"
+        ],
+        "queuedAt": 1798670957920,
+        "consumedAt": 1798670958316,
+        "outcome": "cancelled",
+        "endedAt": 1798670958319,
+        "error": null
+      },
+      {
+        "id": "16ef10a4d95b49de8208ff4729beb909",
+        "source": "clipboard",
+        "hashes": [
+          "b80e0af617d0f8ff54ab3142c34c76e83eafe75c6b2cbe87a44c56bb8505dd01"
+        ],
+        "queuedAt": 1798670957924,
+        "consumedAt": 1798670958434,
+        "outcome": "finished",
+        "endedAt": 1798670958435,
+        "error": null
+      },
+      {
+        "id": "5df12c7f666a423582f3b5fb1204b136",
+        "source": "photos",
+        "hashes": [
+          "a7d7cd3bbd775703f81bdf38fb342c40632812762d8c443aff9f8b3a19595022",
+          "7be92ff9c2660a24b76a0573fe67ae96de86adfdd77b489e4a28ffb428dbd8b0"
+        ],
+        "queuedAt": 1798670957922,
+        "consumedAt": 1798670958435,
+        "outcome": "finished",
+        "endedAt": 1798670958437,
+        "error": null
+      },
+      {
+        "id": "8f0bb6548f854c0aba3972feb94e8df2",
+        "source": "microphone",
+        "hashes": [
+          "efeea8b9c6ba2750f9e08b2e374acc10ad3cce6e15936a0cafc577ccedd20079"
+        ],
+        "queuedAt": 1798670957920,
+        "consumedAt": 1798670958437,
+        "outcome": "finished",
+        "endedAt": 1798670958438,
+        "error": null
+      }
+    ],
+    "ok": true
+  }
+}

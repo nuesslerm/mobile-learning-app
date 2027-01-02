@@ -1,7 +1,8 @@
 //! `wf secret login <tool>` by the tool's own link: the codex and claude commands are stubs on PATH (claude's under the real `script`
 //! pty, as the descriptor runs it), the vault is a `bws` stub, HOME and the private runtime directory are throwaway.
-use crate::support::{create_sh_stub, run_wf, spawn_wf, wait_until, RunOpts, RunResult};
+use crate::support::{create_sh_stub, last_json, run_wf, spawn_wf, wait_until, RunOpts, RunResult};
 use base64::Engine;
+use serde_json::json;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -108,6 +109,43 @@ fn running(pid: &str) -> bool {
 
 fn b64(text: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(text)
+}
+
+#[test]
+fn cf_and_az_login_use_local_device_sign_in_without_writing_the_vault() {
+    // Given both provider CLIs and an existing Cloudflare API-token override
+    let b = Bench::new();
+    b.stub("cf", r#"printf '%s\n' "$*" "${CLOUDFLARE_API_TOKEN-unset}" >> "$HOME/cf.log"; echo device-link"#);
+    b.stub("az", r#"printf '%s\n' "$*" >> "$HOME/az.log"; echo device-code"#);
+    // When each provider signs in by device or opens its browser
+    let cf = b.login(&["cf"], &[("CLOUDFLARE_API_TOKEN", "fake-token")]);
+    let az = b.login(&["az"], &[]);
+    let browser = b.login(&["az", "--browser"], &[]);
+    // Then the provider owns sign-in, progress goes to stderr, and the result is JSON
+    assert_eq!(last_json(&cf), json!({"ok": true, "tool": "cf", "mode": "local", "exitCode": 0}));
+    assert_eq!(last_json(&az), json!({"ok": true, "tool": "az", "mode": "local", "exitCode": 0}));
+    assert_eq!(browser.exit_code, 0, "{}{}", browser.stdout, browser.stderr);
+    assert!(cf.stderr.contains("device-link") && az.stderr.contains("device-code"));
+    assert_eq!(b.logged("cf.log"), ["auth login --device --no-browser", "unset"]);
+    assert_eq!(b.logged("az.log"), ["login --output none --use-device-code", "login --output none"]);
+    assert!(b.bws_log().is_empty() && b.leftovers().is_empty());
+}
+
+#[test]
+fn local_login_preserves_a_provider_failure_and_rejects_vault_flags() {
+    // Given a local CLI that cannot complete authorization
+    let b = Bench::new();
+    b.stub("cf", r#"echo "$*" >> "$HOME/cf.log"; echo "authorization expired" >&2; exit 7"#);
+    // When a person encounters the provider failure or tries a vault flag
+    let failed = b.login(&["cf", "--browser"], &[]);
+    let invalid = b.login(&["cf", "--copy"], &[]);
+    // Then wf passes through the provider exit code and never starts the invalid login
+    assert_eq!(failed.exit_code, 7);
+    assert_eq!(last_json(&failed), json!({"ok": false, "tool": "cf", "mode": "local", "exitCode": 7}));
+    assert!(failed.stderr.contains("authorization expired"));
+    assert_eq!(invalid.exit_code, 2, "{}{}", invalid.stdout, invalid.stderr);
+    assert_eq!(b.logged("cf.log"), ["auth login"]);
+    assert!(b.bws_log().is_empty());
 }
 
 /// A claude whose `setup-token` prints the authorization link as the real one does (a hyperlink escape, then the text), waits for the

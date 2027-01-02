@@ -192,7 +192,7 @@ function KindBody({ doc, filter, onFilter, window: pick, wide }: { doc: CiReport
   );
 }
 
-/** Flow, integration and e2e tests of the CI runs: a kind switch, the picked run's counts and where it ran, its failures on top, then every recorded test. */
+/** Flow, integration, e2e and unit tests of the CI runs: a kind switch, the picked run's counts and where it ran, its failures on top, then every recorded test. */
 export function TestsTab({ filter, onFilter, window: pick, onWindow, breakpoint }: { filter: TestFilter; onFilter: (f: TestFilter) => void; window: WindowPick; onWindow: (pick: WindowPick) => void; breakpoint: Breakpoint }) {
   const result = useCiReport();
   const compact = breakpoint === 'compact';

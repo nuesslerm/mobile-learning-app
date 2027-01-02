@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BrowserConnection, WorkspaceLayout, WorkspaceTab, WorkspaceTabsPort } from '../../domain/workspaceTabs/tabs';
 import { CodingAgentContainer, CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
 import { createFixturePorts } from '../../testing/fixturePorts';
-import { pageContext } from '../../state/pageContextStore';
+import { usePageContextStore } from '../../state/pageContextStore';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { BrowserTab } from './BrowserTab';
 
@@ -43,7 +43,7 @@ function Host() {
   const [fullscreen, setFullscreen] = useState(false);
   return (
     <CodingAgentContainer>
-      <BrowserTab api={api} pair={{ endpoint: 'http://x', token: 't' }} layout={layout} tab={tab} color="#000"
+      <BrowserTab pair={{ endpoint: 'http://x', token: 't' }} layout={layout} tab={tab} color="#000"
         fullscreen={fullscreen} toggleFullscreen={() => setFullscreen(value => !value)} />
     </CodingAgentContainer>
   );
@@ -56,7 +56,7 @@ const app = createFlowApp({
   wrapper: SkinHarness,
 });
 
-const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: createFixturePorts() } });
+const render = () => app.render('/coding-agent', { overrides: { [CODING_AGENT_OVERRIDES.name]: { ...createFixturePorts(), workspaceTabs: api } } });
 
 afterEach(() => {
   asked.length = 0;
@@ -66,7 +66,7 @@ afterEach(() => {
   reportNavigation = undefined;
   reportError = undefined;
   latestConnection = undefined;
-  act(() => pageContext.clear());
+  act(() => usePageContextStore.getState().clear());
 });
 
 const tapViewport = () => {
@@ -121,7 +121,7 @@ describe('The Browser tab picks an element for the message', () => {
 
   it('Given a chip, when it is tapped, then the context is dropped', async () => {
     await render();
-    act(() => pageContext.set({ route: '/', tag: 'div' }));
+    act(() => usePageContextStore.getState().selectElement({ route: '/', tag: 'div' }));
     await userEvent.click(await screen.findByTestId('PageContextChip'));
     await waitFor(() => expect(screen.queryByTestId('PageContextChip')).toBeNull());
   });

@@ -1,12 +1,12 @@
 //! `session_open` and `session_send` on real processes: a scripted `codex app-server` that answers each line it is sent, kept open between
 //! the lines, stopped by a cancel, and ended when it exits even if something it left behind still holds its output. The scripted CLIs are authored
 //! doubles; the recorded exchanges of both actions are replayed in `contracts.rs`.
+use super::executable;
 use exec_proto::{Code, ExecError, Stream};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::ToolExecutor;
 use exec_proc::{SessionOpen, SessionSend};
 use serde_json::Value;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
@@ -19,8 +19,7 @@ fn dir() -> (tempfile::TempDir, PathBuf) {
 
 fn codex(bin: &Path, body: &str) {
     let path = bin.join("codex");
-    std::fs::write(&path, format!("#!/bin/sh\n[ \"$1\" = app-server ] || exit 2\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\n[ \"$1\" = app-server ] || exit 2\n{body}\n"), 0o755);
 }
 
 fn executor(root: &Path, home: &Path, bin: &Path) -> Arc<LocalExecutor> {
@@ -127,8 +126,7 @@ fn given_a_claude_shell_task_when_it_completes_then_the_session_relays_only_its_
         lines.push(json!({"type":"system","subtype":"task_notification","session_id":session_id,"task_id":task,"run_id":"provider-run","status":"completed","summary":"Task finished","output_file":file}));
     }
     let frames = lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n");
-    std::fs::write(&cli, format!("#!/bin/sh\n/bin/cat <<'RCA_FRAMES'\n{frames}\nRCA_FRAMES\n")).unwrap();
-    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&cli, &format!("#!/bin/sh\n/bin/cat <<'RCA_FRAMES'\n{frames}\nRCA_FRAMES\n"), 0o755);
 
     // When the real executor streams the provider's task notifications
     let ex = executor(&root, &home, &bin);
@@ -231,8 +229,7 @@ fn given_a_claude_session_when_it_is_opened_with_a_conversation_then_the_cli_is_
     // Given an executor whose claude prints the arguments it was started with, then echoes each line it reads
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     let path = bin.join("claude");
-    std::fs::write(&path, "#!/bin/sh\nprintf 'argv:%s\\n' \"$*\"\nwhile IFS= read -r line; do printf 'echo:%s\\n' \"$line\"; done\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, "#!/bin/sh\nprintf 'argv:%s\\n' \"$*\"\nwhile IFS= read -r line; do printf 'echo:%s\\n' \"$line\"; done\n", 0o755);
     let ex = executor(&root, &home, &bin);
     let id = "6b0b2f0e-6d0e-4a0a-9a52-8d54b4b9a4de";
     let (tx, rx) = mpsc::channel();
@@ -271,8 +268,7 @@ fn given_a_claude_session_that_exits_leaving_a_process_that_holds_its_output_whe
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     let pidfile = root.join("child.pid");
     let path = bin.join("claude");
-    std::fs::write(&path, format!("#!/bin/sh\necho ready\nsleep 30 &\necho $! > {}\nexit 0\n", pidfile.display())).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\necho ready\nsleep 30 &\necho $! > {}\nexit 0\n", pidfile.display()), 0o755);
     let ex = executor(&root, &home, &bin);
     let started = Instant::now();
     // When the session is opened
@@ -308,6 +304,53 @@ fn lines_until(heard: &mpsc::Receiver<Heard>, text: &mut String, done: impl Fn(&
     }
 }
 
+fn two_windows(ex: &LocalExecutor, session: &str, path: &str) -> Result<Value, ExecError> {
+    use serde_json::json;
+    let image = json!({"type":"file","mime":"image/png","url":format!("data:image/png;base64,{}", "AQID".repeat(200_000))});
+    let line = json!({"id":2,"method":"POST","path":path,"body":{"parts":[{"type":"text","text":"go"},image,image]}});
+    let args = json!({"session":session,"line":line.to_string()});
+    rca_exec::domain::execute(ex, "submit", exec_proc::SESSION_SEND, &args, &mut |_, _| {}, &mut |_| {})
+}
+
+#[test]
+fn given_two_reader_images_when_the_executor_writes_the_prompt_then_only_claude_stdin_accepts_it() {
+    // Given identical large Claude requests and two different CLI sessions
+    let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
+    executable(&bin.join("claude"), "#!/bin/sh\nexec /usr/bin/awk '{ print length; exit }'\n", 0o755);
+    codex(&bin, "while IFS= read -r line; do printf 'ok\\n'; done");
+    let ex = executor(&root, &home, &bin);
+    let image = serde_json::json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"AQID".repeat(140_000)}});
+    let line = serde_json::json!({"type":"user","message":{"role":"user","content":[image,image]}}).to_string();
+    let claude = start_with(&ex, "a1", SessionOpen { program: "claude".into(), ..open("s-1") });
+    let other = start(&ex, "a2", "s-2");
+    assert!(matches!(next(&claude), Heard::Started));
+    assert!(matches!(next(&other), Heard::Started));
+    // When the same prompt travels through the wire parser and the writer
+    let submit = |session| rca_exec::domain::execute(&*ex, "submit", exec_proc::SESSION_SEND,
+        &serde_json::json!({"session":session,"line":line}), &mut |_, _| {}, &mut |_| {});
+    // Then only Claude receives every byte. OpenCode and plain text cannot borrow its allowance.
+    assert_eq!(submit("s-2").unwrap_err().code, Code::InvalidArgs);
+    assert_eq!(two_windows(&ex,"s-1","/session/one/prompt_async").unwrap_err().code, Code::InvalidArgs);
+    assert_eq!(send(&ex,"s-1",&"x".repeat(1 << 21)).unwrap_err().code, Code::InvalidArgs);
+    submit("s-1").unwrap();
+    assert!(matches!(next(&claude), Heard::Out(text) if text.trim() == line.len().to_string()));
+    assert!(ex.cancel("a2"));
+}
+
+#[test]
+fn given_a_stdin_session_when_sent_large_window_images_then_the_input_limit_still_applies() {
+    let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
+    codex(&bin, "while IFS= read -r line; do printf 'ok\\n'; done");
+    let ex = executor(&root, &home, &bin);
+    let heard = start(&ex, "a1", "s-1");
+    assert!(matches!(next(&heard), Heard::Started));
+    let refused = two_windows(&ex, "s-1", "/session/one/prompt_async").unwrap_err();
+    assert_eq!(refused.code, Code::InvalidArgs);
+    assert_eq!(send(&ex, "s-1", "still").unwrap(), 6);
+    assert!(matches!(next(&heard), Heard::Out(text) if text == "ok\n"));
+    assert!(ex.cancel("a1"));
+}
+
 fn request(ex: &LocalExecutor, id: u64, method: &str, path: &str, body: Value) {
     send(ex, "o-1", &serde_json::json!({"id": id, "method": method, "path": path, "body": body}).to_string()).unwrap();
 }
@@ -331,7 +374,7 @@ fn given_an_opencode_session_when_requests_are_sent_then_the_executor_makes_them
     let lines = lines_until(&heard, &mut text, |l| answer(l, 1).is_some());
     let created: Value = serde_json::from_str(answer(&lines, 1).unwrap()["body"].as_str().unwrap()).unwrap();
     let session = created["id"].as_str().unwrap().to_string();
-    request(&ex, 2, "POST", &format!("/session/{session}/prompt_async?directory={}", root.display()), serde_json::json!({"parts": [{"type": "text", "text": "go"}]}));
+    two_windows(&ex, "o-1", &format!("/session/{session}/prompt_async?directory={}", root.display())).unwrap();
     let lines = lines_until(&heard, &mut text, |lines| {
         answer(lines, 2).is_some() && lines.iter().any(|line| line["event"]["payload"]["type"] == "session.idle")
     });

@@ -1,0 +1,407 @@
+{
+  "title": "Flight discount · CMLA hybrid",
+  "spans": [
+    {
+      "name": "Press 1 · CMLA",
+      "kind": "capture",
+      "startMs": 5157,
+      "endMs": 5771,
+      "detail": "Debug sender · real recorded hybrid",
+      "failed": false
+    },
+    {
+      "name": "MiniMax-M3 · L1",
+      "kind": "model",
+      "startMs": 10350,
+      "endMs": 13085,
+      "detail": "Approach 1 · solution · initial · Provider did not finish",
+      "failed": false
+    },
+    {
+      "name": "MiniMax-M3.1-Flash · L1",
+      "kind": "model",
+      "startMs": 5500,
+      "endMs": 19169,
+      "detail": "Approach 1 · solution · initial · 5537 in • 1379 out · $0.00186717",
+      "failed": false
+    },
+    {
+      "name": "First token",
+      "kind": "token",
+      "startMs": 11425,
+      "endMs": 11425,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Answer",
+      "kind": "stream",
+      "startMs": 12984,
+      "endMs": 13272,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Code",
+      "kind": "stream",
+      "startMs": 13272,
+      "endMs": 16542,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Cost",
+      "kind": "stream",
+      "startMs": 19017,
+      "endMs": 19169,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Example",
+      "kind": "stream",
+      "startMs": 16542,
+      "endMs": 17626,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Question",
+      "kind": "stream",
+      "startMs": 11667,
+      "endMs": 12984,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Takeaway",
+      "kind": "stream",
+      "startMs": 17626,
+      "endMs": 17904,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Walkthrough",
+      "kind": "stream",
+      "startMs": 17904,
+      "endMs": 19017,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "MiniMax-M3.1-Flash · L2",
+      "kind": "model",
+      "startMs": 13085,
+      "endMs": 32622,
+      "detail": "Approach 2 · solution · initial · 4129 in • 1368 out · $0.00209727",
+      "failed": false
+    },
+    {
+      "name": "First token",
+      "kind": "token",
+      "startMs": 25878,
+      "endMs": 25878,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Answer",
+      "kind": "stream",
+      "startMs": 27253,
+      "endMs": 27457,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Code",
+      "kind": "stream",
+      "startMs": 27457,
+      "endMs": 30412,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Cost",
+      "kind": "stream",
+      "startMs": 32247,
+      "endMs": 32621,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Example",
+      "kind": "stream",
+      "startMs": 30412,
+      "endMs": 31223,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Question",
+      "kind": "stream",
+      "startMs": 25878,
+      "endMs": 27253,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Takeaway",
+      "kind": "stream",
+      "startMs": 31223,
+      "endMs": 31725,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Walkthrough",
+      "kind": "stream",
+      "startMs": 31725,
+      "endMs": 32247,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "MiniMax-M3.1-Flash · L3",
+      "kind": "model",
+      "startMs": 13086,
+      "endMs": 34771,
+      "detail": "Approach 3 · solution · initial · 4130 in • 912 out · $0.00200382",
+      "failed": false
+    },
+    {
+      "name": "First token",
+      "kind": "token",
+      "startMs": 29503,
+      "endMs": 29503,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Answer",
+      "kind": "stream",
+      "startMs": 29825,
+      "endMs": 30229,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Code",
+      "kind": "stream",
+      "startMs": 30229,
+      "endMs": 32556,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Cost",
+      "kind": "stream",
+      "startMs": 34426,
+      "endMs": 34771,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Example",
+      "kind": "stream",
+      "startMs": 32556,
+      "endMs": 33592,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Question",
+      "kind": "stream",
+      "startMs": 29503,
+      "endMs": 29825,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Takeaway",
+      "kind": "stream",
+      "startMs": 33592,
+      "endMs": 33911,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Walkthrough",
+      "kind": "stream",
+      "startMs": 33911,
+      "endMs": 34426,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "RCA deltas",
+      "kind": "delta",
+      "startMs": 11428,
+      "endMs": 19021,
+      "detail": "29 received",
+      "failed": false
+    },
+    {
+      "name": "Press 1 · settled",
+      "kind": "settle",
+      "startMs": 34927,
+      "endMs": 34927,
+      "detail": "complete",
+      "failed": false
+    },
+    {
+      "name": "Reader sampled",
+      "kind": "reader",
+      "startMs": 35200,
+      "endMs": 35200,
+      "detail": "Frame after settlement. First paint was not sampled.",
+      "failed": false
+    },
+    {
+      "name": "Press 2 · CMLA",
+      "kind": "capture",
+      "startMs": 35215,
+      "endMs": 40343,
+      "detail": "Debug sender · real recorded hybrid",
+      "failed": false
+    },
+    {
+      "name": "MiniMax-M3.1-Flash · L1",
+      "kind": "model",
+      "startMs": 35957,
+      "endMs": 39868,
+      "detail": "Approach 1 · route · initial · 6568 in • 5 out · $0.001055385",
+      "failed": false
+    },
+    {
+      "name": "First token",
+      "kind": "token",
+      "startMs": 39817,
+      "endMs": 39817,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Answer",
+      "kind": "stream",
+      "startMs": 39817,
+      "endMs": 39868,
+      "detail": "MiniMax-M3.1-Flash",
+      "failed": false
+    },
+    {
+      "name": "Press 2 · settled",
+      "kind": "settle",
+      "startMs": 40426,
+      "endMs": 40426,
+      "detail": "complete",
+      "failed": false
+    },
+    {
+      "name": "Reader sampled",
+      "kind": "reader",
+      "startMs": 40657,
+      "endMs": 40657,
+      "detail": "Frame after settlement. First paint was not sampled.",
+      "failed": false
+    },
+    {
+      "name": "Close history",
+      "kind": "device",
+      "startMs": 232,
+      "endMs": 2867,
+      "detail": "tap_on",
+      "failed": false
+    },
+    {
+      "name": "Wait for Reader",
+      "kind": "device",
+      "startMs": 2870,
+      "endMs": 5093,
+      "detail": "extended_wait_until:visible · LandscapeReader visible within 45 s",
+      "failed": false
+    },
+    {
+      "name": "Save initial frame",
+      "kind": "device",
+      "startMs": 5093,
+      "endMs": 5226,
+      "detail": "take_screenshot",
+      "failed": false
+    },
+    {
+      "name": "Wait for press 1",
+      "kind": "device",
+      "startMs": 5227,
+      "endMs": 35038,
+      "detail": "extended_wait_until:condition · All approaches settled. Driver writes settled1. Timeout 93 s.",
+      "failed": false
+    },
+    {
+      "name": "Save press 1 frame",
+      "kind": "device",
+      "startMs": 35040,
+      "endMs": 35276,
+      "detail": "take_screenshot",
+      "failed": false
+    },
+    {
+      "name": "Wait for press 2",
+      "kind": "device",
+      "startMs": 35282,
+      "endMs": 40557,
+      "detail": "extended_wait_until:condition · All approaches settled. Driver writes settled2. Timeout 93 s.",
+      "failed": false
+    },
+    {
+      "name": "Save press 2 frame",
+      "kind": "device",
+      "startMs": 40558,
+      "endMs": 40736,
+      "detail": "take_screenshot",
+      "failed": false
+    },
+    {
+      "name": "Open sources",
+      "kind": "device",
+      "startMs": 40736,
+      "endMs": 51076,
+      "detail": "tap_on",
+      "failed": false
+    },
+    {
+      "name": "Wait for source cards",
+      "kind": "device",
+      "startMs": 51077,
+      "endMs": 52145,
+      "detail": "extended_wait_until:visible · ReaderSourceList visible within 12 s",
+      "failed": false
+    },
+    {
+      "name": "Save sources frame",
+      "kind": "device",
+      "startMs": 52146,
+      "endMs": 52299,
+      "detail": "take_screenshot",
+      "failed": false
+    },
+    {
+      "name": "Wait for chat decision",
+      "kind": "device",
+      "startMs": 52300,
+      "endMs": 52300,
+      "detail": "extended_wait_until:condition · Driver writes outcome to decide whether to inspect chat. Timeout 5 s.",
+      "failed": false
+    },
+    {
+      "name": "Show full statement",
+      "kind": "device",
+      "startMs": 52301,
+      "endMs": 53000,
+      "detail": "tap_on",
+      "failed": false
+    }
+  ],
+  "originMs": 5157,
+  "masked": true
+}

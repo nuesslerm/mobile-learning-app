@@ -1,59 +1,18 @@
 name: Install test deps
 description: >-
-  The tools a test stage runs beside the workspace, each one only when asked and a no-op on a runner that has it: Chromium for Playwright,
-  ffmpeg, restic and sqlite3, opencode, bun, java, the Rust toolchain on PATH and the pinned reference trees. The caller has run
-  setup-job (pnpm install) first. The reference trees are deinitialized by the job's own last step.
+  The tools the targets of a job use beside the workspace, each a no-op on a runner that has it. The caller has run setup-job (pnpm install) first.
 inputs:
-  playwright:
-    description: Chromium for the browser harness
-    default: "false"
-  ffmpeg:
-    description: ffmpeg, for the tests that record video
-    default: "false"
-  restic-sqlite:
-    description: restic and sqlite3, for the deploy flow tests
-    default: "false"
-  opencode:
-    description: The opencode binary the rca compare e2e runs
-    default: "false"
-  bun:
-    description: bun
-    default: "false"
-  java:
-    description: Java 21, for the Android selector flow test
-    default: "false"
-  rust:
-    description: The Rust toolchain on PATH (a Rust package's test target runs cargo)
-    default: "false"
-  references:
-    description: The pinned reference trees (references/orca, references/t3code), shallow
-    default: "false"
-  browser-harness:
-    description: The built device-frame page (tooling/browser-harness/dist), which the browser tests open and a fresh checkout does not have
-    default: "false"
+  tools:
+    description: >-
+      A JSON list of their names, as a target's `tools` declares them: browser (Chromium, which the caller may have started with the chromium action), ffmpeg, backup (restic and sqlite3), opencode, java, rust (the toolchain
+      on PATH) and references (references/orca and references/t3code, shallow)
+    required: true
 runs:
   using: composite
   steps:
-    # bun is a GitHub release download that answered 504 in bursts: two more tries after a failed one; an exact bun-version skips the tag listing of api.github.com, which a rate limit answered 403
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      with:
-        bun-version: 1.4.5
-      if: ${{ inputs.bun == 'true' }}
-      id: bun
-      continue-on-error: true
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      with:
-        bun-version: 1.4.5
-      if: ${{ inputs.bun == 'true' && steps.bun.outcome == 'failure' }}
-      id: bun-retry
-      continue-on-error: true
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      with:
-        bun-version: 1.4.5
-      if: ${{ inputs.bun == 'true' && steps.bun.outcome == 'failure' && steps.bun-retry.outcome == 'failure' }}
     # a hosted runner's apt mirror stalled one shard for 17 minutes (run 42737343615): a stalled connection retries instead of waiting
     - name: apt retries and timeouts
-      if: ${{ inputs.playwright == 'true' || inputs.ffmpeg == 'true' || inputs.restic-sqlite == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'browser') || contains(fromJSON(inputs.tools), 'ffmpeg') || contains(fromJSON(inputs.tools), 'backup') }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
@@ -61,19 +20,19 @@ runs:
     # the two shallow clones take 56 s in every job that reads references/ (bench, run 43558013495): their git objects are cached by the pinned commits
     - name: Key of the reference trees' git objects
       id: refs-key
-      if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'references') && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       shell: bash
-      run: echo "key=refs-$(git ls-tree HEAD references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      run: echo "key=refs-sparse-$(git ls-tree HEAD .gitmodules references/orca references/t3code | sha1sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
     - name: Restore the reference trees' git objects
       id: refs-cache
-      if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'references') && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       continue-on-error: true
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
     - uses: ./.github/actions/cache-summary
-      if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
+      if: ${{ contains(fromJSON(inputs.tools), 'references') && contains(env.CACHE_BACKENDS || 'gha', 'gha') }}
       with:
         layer: references
         outcome: ${{ steps.refs-cache.outcome }}
@@ -82,44 +41,50 @@ runs:
         matched-key: ${{ steps.refs-cache.outputs.cache-matched-key }}
         paths: .git/modules/references
     - name: Reference trees
-      if: ${{ inputs.references == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'references') }}
       shell: bash
+      env:
+        REFERENCE_CACHE_HIT: ${{ steps.refs-cache.outputs.cache-hit }}
       run: |
-        # an automatic gc rewrites a pack while the cache save archives it (the bench save failed on that)
+        references=(references/orca references/t3code)
         git config --global gc.auto 0
         git config --global maintenance.auto false
-        git submodule update --init --recommend-shallow --depth 1 --filter=blob:none references/orca references/t3code
-        pnpm run submodule:trim
+        if [[ "$REFERENCE_CACHE_HIT" == true ]]; then
+          GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git submodule update --init --no-fetch -- "${references[@]}"
+          exit 0
+        fi
+        git submodule init -- "${references[@]}"
+        for reference in "${references[@]}"; do
+          store=$(git rev-parse --path-format=absolute --git-path "modules/$reference")
+          url=$(git config --get "submodule.$reference.url")
+          pin=$(git rev-parse --verify "HEAD:$reference")
+          sparse=$(git config -f .gitmodules --get "submodule.$reference.sparse")
+          read -r -a paths <<< "$sparse"
+          mkdir -p "$(dirname "$store")"
+          git init --quiet --separate-git-dir "$store" "$reference"
+          git -C "$reference" config remote.origin.url "$url"
+          git -C "$reference" config remote.origin.promisor true
+          git -C "$reference" config remote.origin.partialclonefilter blob:none
+          git -C "$reference" sparse-checkout set --cone -- "${paths[@]}"
+          git -C "$reference" fetch --no-tags --depth 1 --filter=blob:none origin "$pin"
+          git -C "$reference" checkout --quiet --detach "$pin"
+        done
     - name: Save the reference trees' git objects
-      if: ${{ inputs.references == 'true' && contains(env.CACHE_BACKENDS || 'gha', 'gha') && steps.refs-cache.outputs.cache-hit != 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'references') && contains(env.CACHE_BACKENDS || 'gha', 'gha') && steps.refs-cache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .git/modules/references
         key: ${{ steps.refs-key.outputs.key }}
-    # The Chromium build and the system packages' .deb files, cached by the Playwright version and the runner image (playwright-cache), so a run installs
-    # them from disk and the apt mirror's stalls stop being a cost; a miss takes the mirror path of the script and saves what it fetched.
-    - uses: ./.github/actions/playwright-cache
-      if: ${{ inputs.playwright == 'true' }}
+    - uses: ./.github/actions/chromium
+      if: ${{ contains(fromJSON(inputs.tools), 'browser') }}
       with:
-        mode: restore
-    - name: Chromium for Playwright
-      if: ${{ inputs.playwright == 'true' }}
-      shell: bash
-      run: bash .github/actions/playwright-cache/install.sh
-    - uses: ./.github/actions/playwright-cache
-      if: ${{ inputs.playwright == 'true' && success() }}
-      with:
-        mode: save
-    - name: Device-frame page
-      if: ${{ inputs.browser-harness == 'true' }}
-      shell: bash
-      run: pnpm --filter @tooling/browser-harness run build
+        mode: join
     # The pinned static build (see install-ffmpeg); apt stays the fallback when it is unavailable.
     - uses: ./.github/actions/install-ffmpeg
-      if: ${{ inputs.ffmpeg == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'ffmpeg') }}
       id: ffmpeg
     - name: ffmpeg from apt
-      if: ${{ inputs.ffmpeg == 'true' && steps.ffmpeg.outputs.installed != 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'ffmpeg') && steps.ffmpeg.outputs.installed != 'true' }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
@@ -127,7 +92,7 @@ runs:
         $sudo dpkg --configure -a; timeout 240 $sudo apt-get update -qq || echo "::warning::apt update reported errors; installing from the lists that did update"
         timeout 300 $sudo apt-get install -y -qq ffmpeg
     - name: restic and sqlite3
-      if: ${{ inputs.restic-sqlite == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'backup') }}
       shell: bash
       run: |
         sudo=$([ "$(id -u)" = 0 ] || echo sudo)
@@ -137,30 +102,31 @@ runs:
         $sudo apt-get update -qq || echo "::warning::apt update reported errors; installing from the lists that did update"
         $sudo apt-get install -y -qq restic sqlite3
     - name: opencode
-      if: ${{ inputs.opencode == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'opencode') }}
       shell: bash
       run: |
         # the pin lives in the fixture the e2e test holds opencode to
         v=$(jq -r .opencodeVersion clis/rca/tests/flow/fixtures/opencode-run-options.json)
         [ "$(opencode --version 2>/dev/null)" = "$v" ] || npm install -g "opencode-ai@$v"
     - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-      if: ${{ inputs.java == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'java') }}
       with:
         distribution: temurin
         java-version: 21
     - name: Rust toolchain on PATH
-      if: ${{ inputs.rust == 'true' }}
+      if: ${{ contains(fromJSON(inputs.tools), 'rust') }}
       shell: bash
       run: |
         [ -x "$HOME/.cargo/bin/cargo" ] || curl --max-time 300 --connect-timeout 15 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-        # rust-toolchain.toml pins rustc (Nx hashes it); rustup 1.28+ installs the channel only on request, and a half-made install counts as existing
+        # rust-toolchain.toml pins rustc (the build engine hashes it); rustup 1.28+ installs the channel only on request, and a half-made install counts as existing
         export PATH="$HOME/.cargo/bin:$PATH"
         pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
         cargo --version >/dev/null 2>&1 || { rustup toolchain uninstall "$pin" || true; rustup toolchain install --profile minimal; }
         # shellcheck disable=SC2012
         ls "$HOME/.rustup/toolchains/"*"/bin" | tr '\n' ' '; echo; cargo --version
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-    # the build-cache shim serves compiles from the bucket through its own WebDAV endpoint, so sccache needs no key here; a failed download leaves compiles uncached
-    - uses: ./.github/actions/install-sccache
-      if: ${{ inputs.rust == 'true' }}
-      continue-on-error: true
+    - uses: ./.github/actions/package-cache
+      if: ${{ contains(fromJSON(inputs.tools), 'rust') }}
+      with:
+        manager: cargo
+        mode: restore

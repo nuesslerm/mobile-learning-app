@@ -1,14 +1,14 @@
-import { type HomeAgentSectionProps } from '@lib/skin';
+import type { HomeAgentSectionProps } from '@lib/skin';
 import { HomeAgentSection, HomeEmptyState } from '@lib/skin/ui';
 import { Logger } from '@lib/logging';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { Pairing } from '../../domain/mobile';
-import type { T3MobilePort } from '../../domain/t3Mobile';
 import { chatRoute } from '../../domain/workspaceCatalog';
 import { useDesktopAgents } from '../../state/sessionQueries';
 import { useRouteFocus } from '../../state/useRouteFocus';
 import { useAgentNav } from '../../state/agentNav';
+import { useCodingAgent } from '../../state/useCases';
 
 const statusRank = {
   waiting: 0,
@@ -36,8 +36,43 @@ function age(time: number, now: number) {
   return Math.floor(minutes / 1440) + 'd';
 }
 
+type AgentCatalog = NonNullable<ReturnType<typeof useDesktopAgents>['data']>;
+type Rows = HomeAgentSectionProps['rows'];
+type Agent = AgentCatalog['agents'][number];
+type Shown = { computer?: string | null; query: string; unreadOnly: boolean; groupBy: string };
+
+function groupOf(agent: Agent, place: string, { repo }: AgentCatalog, { groupBy, computer }: Shown): string {
+  switch (groupBy) {
+    case 'Status':
+      return statusGroup[agent.status];
+    case 'Workspace':
+      return place;
+    case 'Project':
+      return repo;
+    case 'Desktop':
+      return computer || repo;
+  }
+  return 'Other';
+}
+
+const byUrgency = (a: Agent, b: Agent) => statusRank[a.status] - statusRank[b.status] || b.updatedAt - a.updatedAt;
+
+/** The agents the filters leave, under the heading each belongs to. */
+function agentSections(catalog: AgentCatalog, shown: Shown, now: number): Map<string, Rows> {
+  const sections = new Map<string, Rows>();
+  const needle = shown.query.toLowerCase();
+  const matches = (texts: string[]) => !needle || texts.some((text) => text.toLowerCase().includes(needle));
+  for (const agent of shown.groupBy === 'Status' ? [...catalog.agents].sort(byUrgency) : catalog.agents) {
+    const place = catalog.checkouts[agent.workspace]?.name;
+    if (!place || (shown.unreadOnly && !agent.unread) || !matches([agent.title, place, catalog.repo, shown.computer ?? ''])) continue;
+    const group = groupOf(agent, place, catalog, shown);
+    const row = { id: agent.threadId, title: agent.title, place, unread: agent.unread, status: agent.status, age: age(agent.updatedAt, now) };
+    sections.set(group, [...(sections.get(group) ?? []), row]);
+  }
+  return sections;
+}
+
 export function PairedAgents({
-  api,
   pair,
   computer,
   active,
@@ -45,7 +80,6 @@ export function PairedAgents({
   unreadOnly,
   groupBy,
 }: {
-  api: T3MobilePort;
   pair: Pairing;
   computer?: string | null;
   active: boolean;
@@ -54,13 +88,14 @@ export function PairedAgents({
   groupBy: string;
 }) {
   const nav = useAgentNav();
+  const { run } = useCodingAgent();
   const focused = useRouteFocus();
-  const result = useDesktopAgents(api, pair, focused && active);
+  const result = useDesktopAgents(pair, focused && active);
   const catalog = result.data;
   const [actionError, setError] = useState('');
   const error = actionError || (result.isError && !result.isFetching ? 'Could not load agents from this desktop.' : '');
   const selection = useRef<AbortController | undefined>(undefined);
-  useFocusEffect(useCallback(() => () => selection.current?.abort(), [active, api, pair]));
+  useFocusEffect(useCallback(() => () => selection.current?.abort(), [active, pair]));
 
   const open = async (id: string) => {
     const row = catalog?.agents.find((agent) => agent.threadId === id);
@@ -71,11 +106,7 @@ export function PairedAgents({
     selection.current = controller;
     setError('');
     try {
-      const sessions = await api.checkoutSessions(
-        pair,
-        place.id,
-        controller.signal
-      );
+      const sessions = await run({ kind: 'ListSessions', pair, checkoutId: place.id, signal: controller.signal });
       if (controller.signal.aborted) return;
       const target =
         sessions.sessions.find((session) => session.id === id)?.id ??
@@ -92,49 +123,7 @@ export function PairedAgents({
 
   if (!catalog)
     return <HomeEmptyState icon="agents" title={error || 'Loading agents…'} />;
-  const now = Date.now();
-  const sections = new Map<string, HomeAgentSectionProps['rows']>();
-  const needle = query.toLowerCase();
-  const rows =
-    groupBy === 'Status'
-      ? [...catalog.agents].sort(
-          (a, b) =>
-            statusRank[a.status] - statusRank[b.status] ||
-            b.updatedAt - a.updatedAt
-        )
-      : catalog.agents;
-  for (const row of rows) {
-    const name = catalog.checkouts[row.workspace]?.name;
-    if (
-      !name ||
-      (unreadOnly && !row.unread) ||
-      (needle &&
-        ![row.title, name, catalog.repo, computer ?? ''].some((s) =>
-          s.toLowerCase().includes(needle)
-        ))
-    )
-      continue;
-    const group =
-      groupBy === 'Status'
-        ? statusGroup[row.status]
-        : groupBy === 'Workspace'
-          ? name
-          : groupBy === 'Project'
-            ? catalog.repo
-            : groupBy === 'Desktop'
-              ? computer || catalog.repo
-              : 'Other';
-    const groupRows = sections.get(group) ?? [];
-    groupRows.push({
-      id: row.threadId,
-      title: row.title,
-      place: name,
-      unread: row.unread,
-      status: row.status,
-      age: age(row.updatedAt, now),
-    });
-    sections.set(group, groupRows);
-  }
+  const sections = agentSections(catalog, { computer, query, unreadOnly, groupBy }, Date.now());
   return (
     <>
       {error && <HomeEmptyState icon="agents" title={error} />}

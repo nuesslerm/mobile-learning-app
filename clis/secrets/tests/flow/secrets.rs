@@ -403,15 +403,19 @@ fn the_doctor_reports_drift_between_the_registry_and_the_vault_and_registry_sync
     let stray = v.read(&["doctor"], &[]);
     v.holds(READ, json!([{ "id": "8", "key": "GROQ_SOURCE_TOKEN", "value": "x" }]));
     let similar = v.read(&["doctor"], &[]);
+    v.holds(READ, json!([groq(), { "id": "7", "key": "OPENCODE_SERVER_PASSWORD", "value": "x" }]));
+    let retired = v.read(&["doctor"], &[]);
     let rejected = v.read(&["doctor", "--if-available"], &[("BWS_ADMIN_ACCESS_TOKEN", "bad")]);
-    // Then it skips without a credential, lists the unregistered and the scopes it could not list, flags the likely rename, and fails
-    // when no credential can list anything
+    // Then it skips without a credential, lists the unregistered and the scopes it could not list, flags the likely rename, passes on a
+    // secret that is kept but retired, and fails when no credential can list anything
     assert_eq!((skipped.exit_code, skipped.stdout.as_str()), (0, "secrets doctor SKIPPED: no Bitwarden scope credential in this environment, so registry/vault drift was not checked.\n"));
     assert_eq!(stray.exit_code, 1);
     assert_eq!(stray.stdout.lines().next().unwrap(), format!("registry: {entries} entr(ies)   vault: 2 secret(s)"));
     assert!(stray.stdout.contains("UNREGISTERED — in the vault, reachable by nothing (1):\n  STRAY_SECRET_NAME\n") && stray.stdout.contains("PARTIAL INVENTORY — no credential could list 1 scope(s): gh-ci"), "{}", stray.stdout);
     assert_eq!(similar.exit_code, 1);
     assert!(similar.stdout.contains("NAME MISMATCH (likely)") && similar.stdout.contains("GROQ_API_KEY: wants \"GROQ_API_KEY\", vault has \"GROQ_SOURCE_TOKEN\""), "{}", similar.stdout);
+    assert_eq!(retired.exit_code, 0, "{}", retired.stdout);
+    assert!(retired.stdout.contains("RETIRED (does not fail) — kept in the vault, read by nothing (1):\n  OPENCODE_SERVER_PASSWORD: "), "{}", retired.stdout);
     assert_eq!(rejected.exit_code, 1);
     assert!(rejected.stderr.contains("No Bitwarden credential could list any scope"), "{}", rejected.stderr);
 
@@ -439,7 +443,7 @@ fn the_doctor_reports_drift_between_the_registry_and_the_vault_and_registry_sync
     let (failed, failed_calls) = sync(&[("CARGO_EXIT", "101")]);
     let (drift, drift_calls) = sync(&[("DRIFT_EXIT", "1")]);
     // Then wf is rebuilt and the drift check runs with the rebuilt binary; a failed build stops there with its exit code
-    assert_eq!((ok, ok_calls), (0, vec![format!("cargo build --release -p wf --manifest-path {top}/clis/Cargo.toml"), "wf secret doctor --backend bitwarden --if-available".to_string()]));
+    assert_eq!((ok, ok_calls), (0, vec![format!("cargo build --locked --manifest-path {top}/clis/Cargo.toml --release -p wf"), "wf secret doctor --backend vault --if-available".to_string()]));
     assert_eq!((failed, failed_calls.len()), (101, 1));
     assert_eq!((drift, drift_calls.len()), (1, 2));
 }
@@ -635,19 +639,19 @@ fn the_writers_preview_by_default_and_apply_through_the_edit_token_keeping_the_o
     // Then Bitwarden explains where to remove it
     assert_eq!(delete.exit_code, 1);
     assert!(format!("{}{}", delete.stdout, delete.stderr).contains("The bitwarden backend is read-only — remove the secret in Bitwarden Secrets Manager, not via this CLI."));
-    // When a write or read names any backend but bitwarden (the removed keychain one, a typo, an env/file source), by variable or flag
+    // When a write or read names any backend but the vault (the removed keychain one, a typo, an env/file source), by variable or flag
     for named in ["macos", "env", "file", "bitwarden "] {
         let by_env = [("SECRETS_BACKEND", named)];
         let (set, del) = (write(&["set", GROQ, "v"], &by_env, None), write(&["delete", GROQ], &by_env, None));
         // Then each is refused naming the only backend, and the vault is never called
         for refused in [&set, &del] {
             assert_eq!(refused.exit_code, 1, "{named}");
-            assert!(refused.stderr.contains("the only backend is \"bitwarden\""), "{named}: {}", refused.stderr);
+            assert!(refused.stderr.contains("the only backend is \"vault\""), "{named}: {}", refused.stderr);
         }
         assert!(v.calls().is_empty(), "{named}");
     }
     let by_flag = write(&["get", GROQ, "--backend", "macos"], &[], None);
-    assert!(by_flag.exit_code == 1 && by_flag.stderr.contains("the only backend is \"bitwarden\""), "{}", by_flag.stderr);
+    assert!(by_flag.exit_code == 1 && by_flag.stderr.contains("the only backend is \"vault\""), "{}", by_flag.stderr);
 }
 
 const VALUE_REVEALING_SUBCOMMANDS: [&str; 2] = ["env", "get"];
@@ -929,7 +933,8 @@ fn the_vault_holds_no_github_token_key_and_no_compose_file_hands_one_to_a_contai
 
 fn b64(text: &str) -> String {
     let out = std::process::Command::new("sh").arg("-c").arg(format!("printf %s '{text}' | base64 -w0")).output().unwrap();
-    String::from_utf8(out.stdout).unwrap()
+    // macOS base64 ends its output with a newline even with -w0; GNU's does not
+    String::from_utf8(out.stdout).unwrap().trim_end().to_string()
 }
 
 #[test]

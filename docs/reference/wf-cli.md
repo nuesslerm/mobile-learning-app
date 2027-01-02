@@ -25,6 +25,7 @@ browser                      The browser harness: Chromium framed as a phone, dr
   debug-resume               Releases the paused page, or cancels a pending pause. Browser only, as set-break
   debug-step                 One step from the pause (default over). Browser only, as set-breakpoint. Result:
   hierarchy                  The screen's elements as JSON (Maestro's `maestro hierarchy`), so an agent can w
+  layers                     One element as a tree of drawn layers, so a design tool can redraw it
   list-devices               What a verb can drive, without starting anything: the daemon, its open sessions 
   test                       Runs one Lua script against the browser harness (Chromium framed as the phone pr
   set-breakpoint             Arms a pausing breakpoint on an original source line, resolved through the page'
@@ -35,23 +36,25 @@ browser                      The browser harness: Chromium framed as a phone, dr
   stop-device                Closes the session (--device, else the only open one), or every session with --a
   tailnet-forward            Forwards one tailnet host:port to a local port through the daemon's tailnet acce
   tunnel                     Publishes the deployed VM services (vm-ops-api, remote-chat-agent, leetcode-back
-cache                        The build cache: one OCI Object Storage bucket for every cache layer
-  nx                         Run a command with Nx served from the bucket
-  sccache                    Run a command with Rust compiles served from the bucket
+design                       The design library, drawn on a canvas (Figma today) from the showcase: code is the source
+  script                     Packs captured layer trees into the scripts that draw them as component sets
+cache                        The build cache: results of targets and compiler output in one shared store
+  compiler                   Run a command with Rust compiles served from the shared store
+  status                     Bytes stored against the cap; exits 1 above it
   gc                         Delete cache objects: --evict-to <bytes>, --prefix <p>, or --status
   purge                      Start a new empty generation (every kind starts over; the old entries expire by lifecycle)
-  restore                    Fill an empty local pnpm store (pnpm) or app build directory (metro) from the bucket
-  save                       Upload the pnpm store after a green install, or the app build directory after a build
-  status                     Bytes stored and requests this month against the caps; exits 1 above either
+  event                      Record one restore or save of a CI cache layer
+run                          Build, check or test a package, or what a change reaches; what already passed is replayed
 check                        Verify a change or the repository
 ci                           What a CI run says about itself: `ci comment` posts what failed on the pushed commit
   comment                    Comment on the pushed commit what failed in this CI run, so whoever watches the commit
 exec                         The executor of an rca workspace: attaches a directory to the rca service and performs a model's actions there (the separate binary rca-exec)
   serve                      Attach to rca and serve a workspace until the channel closes
+fixtures                     Prepare device inputs and manage test sessions
 flow                         The flow harness: vitest over the app's *.flow.test.tsx (harness doubles, jsdom)
   goldens                    The flow harness's golden pass, with no device (`wf flow run` calls it after vite
   run                        Runs the flow tests of frontend/<app> (vitest, vitest.flow.config.ts, --configLo
-fuzzer                       Observe and exercise a fixture using its platform harness
+ui chart|crawl|fuzz          The app's screens: read them from the source, walk them on a device, feed them input
   probe                      Read the hierarchy before and after an optional tap
 log                          Emit structured log lines to BetterStack (`wf log emit`, also shipped as the sta
   emit                       Emit one structured log line to BetterStack; prints {"sent":...} and always exit
@@ -74,7 +77,6 @@ rca                          Work on the cheap-model ladder: ask, stats, plan, w
   stats                      The run-log summary of the cheap-model ladder
   ladder                     The cheap-model ladder's administration
     clear-cooldown           Drop a pool from the cooldown list so the ladder tries it again
-    sync-pricing             Refresh model-pricing.json from the OpenRouter model list
   api                        A script is plain Lua 5.4 with these globals
 secret                       Manage secrets (macOS Keychain locally; Bitwarden in production — pick with --ba
   cache                      Remove the local copy of the vault
@@ -84,11 +86,12 @@ secret                       Manage secrets (macOS Keychain locally; Bitwarden i
   env                        Print KEY=value lines for all available secrets (eval-safe)
   get                        Print raw value (exits 1 if missing)
   list                       Show all registered secrets and their sources
-  login                      Capture interactive tool logins (claude, codex, ...): `wf secret login <tool>` r
+  login                      Every sign-in a person does from their phone: a tool's, or a web page in any browser here
+    show                     Hand a browser that runs on this machine to a person, by a link for their phone
     capture                  Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec: o
     done                     Signal that an interactive login is finished
     launch-url               Navigate the shared VNC desktop's browser to <url> (e.g. a magic-link URL copied
-    list                     List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+    list                     List login tools, their mode (link, vnc or local) and any vault key.
     listener                 Run the auth-session listener (inside the shared desktop container): mints the t
   move                       Move a vault secret to another project in place, keeping its key, value, note an
   push-notes                 Sync each secret's registry description into its Bitwarden note (one-way: regist
@@ -133,9 +136,9 @@ vm                           The VM's neighbours: BetterStack logs and the tailn
 | the `repo` group's `sync [--check]`, and the top-level `mcp-guard` | wf agent-config sync [--check], wf agent-config mcp-guard |
 | the `repo` group's `ladder` verbs | wf rca ladder ... |
 | the `repo` group's `bundle [--check]` | pnpm --filter mla-tamagui run build:editor-bundle (check:editor-bundle) |
-| `wf run <script>` | wf android test <lua> / wf browser test <lua> |
+| `wf run <script.lua>` | wf android test <lua> / wf browser test <lua>; `wf run <package>` now builds, checks and tests a package |
 | android run, browser run (renamed; each an unknown verb since H8) | wf android test <lua>, wf browser test <lua> (`--env`, `--test-output-dir`, `--logpoint` on the browser only; `--goldens` is gone) |
-| browser tap, type, press, navigate, trace, screenshot, snapshot, audio-inject, video-check, open, close, list, debug-set (renamed; each an unknown verb since H8) | wf browser tap-on, input-text, press-key, open-link, draw-strokes-on, take-screenshot (or assert-screenshot), hierarchy, set-microphone-input, check-taps, start-device, stop-device, list-devices, set-breakpoint |
+| browser tap, type, press, navigate, trace, screenshot, snapshot, audio-inject, video-check, open, close, list, debug-set (renamed; each an unknown verb since H8) | wf browser tap-on, input-text, press-key, open-link, draw-strokes-on, take-screenshot (or assert-screenshot), hierarchy, wf fixtures upload microphone, check-taps, start-device, stop-device, list-devices, set-breakpoint |
 | browser goldens (renamed; an unknown verb since H8) | wf flow goldens |
 | android tap, type, press, open, trace, screenshot, keyboard, edit-text, warnings, record start/stop, adb shell, up, down, features (renamed; each an unknown verb since H8, and adb shell is raw adb again) | wf android tap-on, input-text, press-key (or back), open-link, draw-strokes-on, take-screenshot, get-device-state keyboard, get-element --id CodeEditorInput, get-logs (and clear-logs), start-recording/stop-recording, run-shell, start-device, stop-device, list-devices |
 | android text, find, wait, stroke, launch, install, help, start, stop, status (dropped; each exits 2 saying why) | input-text, get-element and hierarchy, extended-wait-until, draw-strokes-on, open-link, adb install -r, --help, start-device, stop-device, list-devices |
@@ -459,6 +462,7 @@ Devices:
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
+  layers --id T [--page] | --member M | --screen [--out F]    one element, or the screen, as a tree of drawn layers
 
 Tests:
   test <script.lua>      runs one Lua test (`wf browser test --help`); `test --api` prints the script API
@@ -535,9 +539,9 @@ Exit: 0 pass, 1 the script failed or the harness errored (the report says which)
 
 ### `wf browser start-device`
 
-Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
+Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro; `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START). --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. Record with start-recording and stop-recording.
 
-Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless]`
+Usage: `wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers] [--keep-drawings]`
 
 Examples:
 
@@ -549,14 +553,15 @@ wf browser start-device --device primary --color-scheme dark
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless]
+Usage: wf browser start-device --device N [--screen-size P] [--frame screen|bezel|document|none] [--color-scheme light|dark|system] [--tailnet] [--plain] [--headless] [--no-markers] [--keep-drawings]
 
 Opens browser session N, framed as the phone preset P (default WF_BROWSER_SCREEN_SIZE, else iphone-15-pro;
 `wf browser list-devices` lists the presets), and starts the daemon when none runs (not under WF_BROWSER_NO_START).
 --frame screen (default, or WF_BROWSER_FRAME) overlays the status bar and home indicator as iOS does; bezel draws the
 phone; document gives the chrome its own rows, for a page that is not the app. --tailnet (or WF_BROWSER_TAILNET) routes
-the page through the tailnet; --plain opens a plain page with no device frame. A preset given to --device exits 2 and
-names --screen-size. Record with start-recording and stop-recording.
+the page through the tailnet; --plain opens a plain page with no device frame, a little larger than the phone; --frame none
+one of exactly the phone's size. A preset given to --device exits 2 and names --screen-size. --no-markers leaves the dots and arrows of taps and swipes off the page, for screenshots of the
+app alone. --keep-drawings lets `wf browser layers` read what a WebGL canvas shows. Record with start-recording and stop-recording.
 
 Result: the session's summary {name, engine, renderMode, devicePreset, orientation, keyboardMode, colorScheme, ...}
 ```
@@ -652,6 +657,83 @@ Result: {platform, scope, baseline, added, removed, changed: [{before, after}]}.
 Use --markup for a bounded HTML fragment on each visible DOM element. The
 fragment contains the opening tag and selector attributes. The visible DOM
 view with markup omits form field values.
+```
+
+</details>
+
+### `wf browser layers`
+
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is in (an open sheet or dialog: each child of the body that does not hold the element). --screen takes everything the page draws, with the screen as its box, and leaves out what is scrolled out of it. Boxes are CSS px relative to the element's own top left corner. An element that paints nothing and holds nothing is left out; at most 2000 layers.
+
+Usage: `wf browser layers --id <test id> [--page] | --member <name> | --screen [--out <file>] [--device N]`
+
+Examples:
+
+```sh
+wf browser layers --id ShowcaseSpecimen
+wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/compact-icon-button.default.json --device showcase
+wf browser layers --member ChatSurface --out .context/tmp/pilot2/real-tamagui-dark.json --device chat
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf browser layers --id <test id> [--page] | --member <name> | --screen [--out <file>] [--device N]
+
+One element as a tree of drawn layers, so a design tool can redraw it: the element with this test id and everything
+visible inside it, read from the page's computed styles. --member takes instead the first drawn root of a design
+system member (its data-ds-root mark), for a screen with no test id of its own, e.g. --member ChatSurface. --page
+gives the element the screen as its box and adds, after its own layers, what the page draws outside the tree it is
+in (an open sheet or dialog: each child of the body that does not hold the element).
+--screen takes everything the page draws, with the screen as its box, and leaves out what is scrolled out of it. Its
+images, canvases, videos and picture backgrounds bring their own pixels, and a wrapped text its line breaks as shown. A
+page inside the page (an iframe) brings its own layers, or, where it gives no access, a picture of its place (not in a device frame).
+Boxes are CSS px relative to the element's own top left corner.
+An element that paints nothing and holds nothing is left out; at most 2000 layers. An inline element with a fill or
+a border that a line break cuts is one frame a line, each holding what lies on its line.
+An SVG shown whole from a data URI, as an image or a background, is an svg layer named `picture`.
+
+Result: {screen: {width, height, dpr}, origin: {x, y}, backdrop, layers, root}: origin is where the element's top left
+corner stood on the screen, in CSS px; backdrop is the opaque colour {hex, alpha} behind the element's top left corner
+(the last opaque box there in document order, else the page's own colour), or null. A layer is {type, name, x, y,
+width, height} and, where they apply:
+  type      frame | text | svg | image | canvas | video | iframe
+  id, role  the element's own test id and ARIA role
+  label     its accessible label (aria-label), where that is not already its name
+  fill      {hex, alpha}: the background colour, or a text's colour
+  border    {top, right, bottom, left}: each {width, color} or null
+  radius    [top left, top right, bottom right, bottom left]
+  opacity, shadow (CSS box-shadow, an outline at the edge as one), backdropFilter (CSS), backgroundImage (CSS), clip (it hides what overflows)
+  layout    a flex container's {direction, gap, padding: [top, right, bottom, left], justify, align, wrap}
+  absolute, grow, alignSelf   how the element sits in its parent
+  held                        the edges an absolute element's style names, top first: "rbl"
+  characters, lines, font: {family, size, weight, italic, lineHeight, letterSpacing, tabular}, align, decoration, truncated,
+            placeholder, field   a text layer (one per text node, or a field's value or placeholder; `field` marks
+            either of those, whose box is the field's own and not the drawn text's, and whose `lines` is the
+            lines a text area's box holds, 1 for a one-line field); `tabular` is there, true, on a font set in
+            tabular numerals. A field that shows no text (a checkbox, a radio button, a slider) gives none, and a
+            password gives a dot for each of its characters. A run that starts part-way along a line and
+            wraps is one text layer a line, each with the words and the box of its line. Text keeps its spaces
+            and line breaks where the page does (`white-space: pre` and its kin); elsewhere a run of them is
+            one space. The spaces that end a text are no part of it or its box, nor are those that start one
+            unless the page keeps them. A `truncated` text gives all of its words in the width the page leaves
+            them, where an ellipsis ends it
+  svg       an svg's markup with its computed paints written as attributes, and a place given as a share of
+            the drawing (x1="50%") as the length it comes to. One stretched unevenly to its box,
+            or with strokes that keep their width whatever its scale (non-scaling-stroke), is written in the
+            box's own px: each shape as the path of where its corners fall, dashes as the lines that show
+            An svg with words set upright at their own size is a frame of its drawing and a text layer for each
+            of them; turned or scaled words stay in the markup
+  src       an image's address
+  pixels    with --screen: an image, a canvas, a video or a picture background on its own, without what stands on it, as a PNG in
+            base 64 at the screen's pixels; `unread` says instead why the page could not draw it
+  brokenAsShown  with --screen: true on a wrapped text whose `characters` break where the page broke its lines
+  components  the design system components this layer is the root of, outermost first: each marks its root with a
+            `display: contents` wrapper carrying data-ds-root; such a wrapper has no box and is never a layer itself
+  children  the layers inside, in document order
+
+--out writes the result to the file as JSON and answers {path, screen, backdrop, layers}. The page script is
+TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
 ```
 
 </details>
@@ -956,6 +1038,976 @@ Stops the daemon and every session in it, or exits 1 when none runs. Frozen as s
 
 ## cache
 
+### `wf design`
+
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and `unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
+
+Usage: `wf design <command>`
+
+Examples:
+
+```sh
+wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design <command>
+
+The design library, drawn on a canvas (Figma today) from the showcase: code is the source. Only `publish` and
+`unpublished` reach the canvas; every other command writes a script for an agent to run there, or reads a file.
+
+Commands:
+  capture --export <dir> --skin <id> --out <dir>
+                         captures every declared showcase state of one skin: its layers and a screen shot
+  script --layers <dir> [--light <dir> [--bind]] --skin <id> --out <dir>
+                         packs captured layer trees into the scripts that draw them as component sets, their
+                         paints bound to Light and Dark colours when both appearances were captured
+  structure --layers <dir> --out <file> [--check]
+                         writes the script that lays the library file out as pages of strict grids, a named section
+                         a component, and reads it back
+  stale --export <dir> [--write]
+                         which showcase states were drawn in Figma from something the app no longer renders
+  coverage               which members of the skin contract are not shown in the showcase or not drawn in Figma
+  undeclared --export <dir> --skin <id>
+                         which states the fuzzer brings a showcase item into that its catalog entry does not declare
+  sheet --layers <dir> --skin <id> --out <file>
+                         writes the script that lays one skin's drawn states out for a single screenshot
+  fidelity --layers <dir> --sheet <png> --boxes <file>
+                         how many pixels each drawn state differs from its web render, against the threshold
+  screen --name <text> --out <file>
+                         writes the script that reads a screen drawn from library instances, one frame per skin
+  layout --screens <file> --skin <id> --layers <dir> --real <file>
+                         judges one skin's frame of that screen: layout defects, each box against the real screen,
+                         and what its author set by hand
+  tokens --out <file> [--page <name>]
+                         writes the script that makes the app's spacing, radii and font sizes Figma variables and
+                         binds a page's equal values to them
+  app --screens <list> --visits <dir> --out <dir>
+                         draws the app's screens, as visits captured them, as pages of a design file
+  twins --screens <list> --visits <dir> --out <file>
+                         compares each screen on the iPhone with the same one in the browser, element by element
+  judge --screens <list> --visits <dir> --out <file>
+                         puts each such pair to three vision models at once and records what they name
+  pack <script>... --out <dir>
+                         packs written scripts into one file to upload and a short script a script that runs it
+                         from the canvas, so an agent uploads a file where it would write every script out
+  publish                publishes the library file from a container's browser, the commit and the changed names in
+                         the description
+  refresh --out <file> [--check]
+                         writes the script that swaps a file's instances to the published version of their components,
+                         or only reports the ones on an older version
+  unpublished            what the library file holds that its published library does not
+```
+
+</details>
+
+### `wf design app`
+
+Draws the app's screens as pages of a design file, from what `wf ui crawl --targets` captured: two pages an area, one for the iPhone and one for the browser, with the same grid of states and skins. An iPhone's cell is the screenshot with a named layer an element; a browser's is rebuilt from its layers.
+
+Usage: `wf design app --screens <list> --visits <dir> --out <dir> [--skins <id>,...] [--only <text>] [--verdicts <file>]`
+
+Examples:
+
+```sh
+wf design app --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/app
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design app --screens <list> --visits <dir> --out <dir> [--skins <id>,...] [--only <text>] [--verdicts <file>]
+
+Draws the app's screens as pages of a design file, from what visits of them captured. Each area of the app has two
+pages, `<Area> · iOS` and `<Area> · Web`, with the same grid: a section a route, the route's states as columns, the
+skins as rows. A section links to the same one on the other page. A cell is named `<route> · <state> · <skin> ·
+<platform>`.
+
+An iPhone's cell shows the screenshot, with a layer without ink over each element the phone listed, named by its test
+id and label. A browser's cell is rebuilt from the layers the page was drawn from, by the generator that draws the
+library; what only a picture can show (an image, a canvas) is the picture the visit kept. A state a visit did not
+capture is an outline that says why; neither platform stands in for the other.
+
+Each area also has `<Area> · Journeys · iOS` and `<Area> · Journeys · Web`: the first skin's cells in the order one is
+reached from another, as the list's `links` say. An arrow an action, named and labelled by it and dashed where a
+scenario or an address brings the screen up; the other ways on and the ways back are noted under their frame. The same
+ways are links of the prototype, on the layer of the control.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, which holds `<platform>-<skin>/` for each
+             visit made with `--build <skin>`; a visit that is not there leaves its row out
+  --skins    the rows, in their order (default: tamagui,orca,rn,shadcn)
+  --only     draw only the cells whose name holds this text; the pages are laid out whole
+  --verdicts the record of `wf design judge`: its counts stand under each judged cell, and the cell carries the whole
+             verdict as shared plugin data (`wf_design`, `verdict`). They come with the pages package alone
+  --out      the directory the scripts and uploads go to
+
+Result: {open, pages: {package, bytes, pictures, run}, packages: [the same each], journeys: {the same}, close, drawn, empty: [{cell, why}],
+skipped}. An agent runs open.js through the Figma connector's use_figma, then takes the pages package and each other one
+in turn: upload package.svg to the page open.js answered (upload_assets), then run run.js. Each package is under the
+connector's 10 MB, and its run draws all it holds in one call. The journeys package comes last, as it copies what the
+cells hold; its answer's `unlinked` names the ways no layer could carry. The pages can be laid out again at any time: what is
+drawn stays, and the answer's `undrawn` lists the cells that hold nothing yet. `skipped` names what a browser showed
+that the canvas cannot draw.
+```
+
+</details>
+
+### `wf design capture`
+
+Captures every showcase state the catalog declares, in one skin, from the showcase of a web export it serves itself, in an open browser session: the layer tree and a screen shot of each. It fails on the first state that never shows or never settles.
+
+Usage: `wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark] [--device <name>] [--catalog <file>] [--timeout <ms>]`
+
+Examples:
+
+```sh
+wf design capture --export frontend/mla-tamagui/dist --skin orca --out .context/tmp/shots/orca-dark
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design capture (--export <dir> | --url <showcase url>) --skin <id> --out <dir> [--scheme light|dark]
+                        [--device <name>] [--catalog <file>] [--timeout <ms>]
+
+Captures every showcase state the catalog declares, in one skin, from the showcase open in a browser session: for each
+state the page <url>?item=<item>&skin=<skin>&state=<state> is opened, its specimen (test id ShowcaseSpecimen) awaited,
+and its layers read until two reads in a row agree, since a page keeps changing for a moment after the specimen shows.
+The first state that never shows, or never settles within 10 seconds, ends the run with its name.
+
+  --export   a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`): the run serves it on
+             a free loopback port, as `wf test run` does, and captures its showcase route
+  --url      the showcase route of an app someone else serves, instead of --export. A server that drops a script
+             under parallel requests leaves the page as it was rendered ahead of time, with no specimen on it.
+  --skin     the skin to show the states in
+  --out      the directory the captures go to: <item>.<state>.json (as `wf browser layers --out` writes it) and
+             <item>.<state>.png, the screen shot of the same page; for a state taller than the screen the screen is
+             grown to the state's last row for the shot, since an app page cuts off what its screen does not show
+  --scheme   light or dark: the appearance the states are shown in (the link gains &scheme=<it>, and the run's own
+             session shows it). Without it a state shows in the appearance the app prefers, which is dark.
+  --device   a browser session someone else opened, used as it is. Without it the run opens a headless session of the
+             page alone, in the asked appearance, and closes it: the safe way. A session of your own must show the
+             page alone (wf browser start-device --plain), or the run ends at the first state: in a phone frame the
+             screen shot is of the frame. Open it in the asked appearance too (--color-scheme), since a browser
+             follows its own colour scheme wherever a page asks the system for it.
+  --catalog  the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in the
+             repository); an item's states are read from its `states: [...]`
+  --timeout  how long a state may take to show its specimen, in ms (default 20000)
+
+Result: {skin, out, states, captured, layers}: `captured` lists <item>.<state> in the catalog's order, `layers` is
+their layers added up. The directory is what --layers takes in `wf design stale`, `script`, `sheet`, `fidelity` and
+`layout`.
+```
+
+</details>
+
+### `wf design coverage`
+
+Which members of the skin contract no showcase item shows, and which are shown and not drawn in the Figma library. It reads files only and never fails on a finding.
+
+Usage: `wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]`
+
+Examples:
+
+```sh
+wf design coverage
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design coverage [--contract <file>] [--showcase <dir>] [--catalog <file>] [--fingerprints <file>]
+
+How far the skin contract has come into the Figma library: which members no showcase item shows, and which are shown
+and not drawn. A component enters the library only through a showcase item, so a missing member cannot be used in a
+Figma screen yet. A member counts as shown when an item's source names it as `skin.<Member>`. It counts as drawn when
+the catalog holds an item titled with its name that declares states, and the record holds every one of them as drawn,
+for each recorded skin in the dark and the light appearance. It reads files only and never fails on a finding.
+
+  --contract      the file declaring `export interface Skin` (default: frontend/libraries/skin/src/ports/Skin.ts)
+  --showcase      the directory of showcase item sources (default: frontend/libraries/skin/src/core/showcase/items)
+  --catalog       the file that declares SHOWCASE_CATALOG (default: the showcase's own)
+  --fingerprints  the record of what was drawn (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {members, shown, drawn, missing, undrawn}: the three counts, the names of the members without an item, and the
+names of the members shown and not drawn, both in contract order.
+```
+
+</details>
+
+### `wf design fidelity`
+
+How far each state of the Figma library is from the web render, in changed pixels, against the recorded threshold. It exits 1 when a state is over it or missing.
+
+Usage: `wf design fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]`
+
+Examples:
+
+```sh
+wf design fidelity --layers .context/tmp/shots/tamagui-dark --sheet .context/tmp/figma/sheet/tamagui.png --boxes .context/tmp/figma/sheet/tamagui.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design fidelity --layers <dir> --sheet <png> --boxes <file> [--fingerprints <file>] [--out <dir>]
+
+How far each state of the Figma library is from the web render, in changed pixels. A state's web picture is its
+element cut from the screen shot taken beside its capture; its Figma picture is its tile cut from the sheet's
+screenshot. A pixel counts as changed the way the visual gate counts it (pixelmatch, 0.1 colour tolerance). A state
+fails above the recorded threshold; the check passes when none fails and none is missing, and exits 1 when it does not.
+
+Text is judged by its box, not its glyphs, as a golden test with a block font judges it: two renderers never draw the
+same glyphs alike. Before the count, every text is painted over as a block of its own colour on both pictures: the
+capture's text layers on the web one, the sheet answer's `texts` on the Figma one. Figma keeps a one-line text's box on
+whole points, so the web's box grows to whole points the same way: away from the edge its alignment keeps, so on both
+sides of a centred text; a wrapped text is drawn in the page's own box, so the web's stays as it is. Half a device pixel is nothing a block can show: a web text whose corner is within that of its Figma
+text's stands on the same pixel. So a text that moved, changed size or colour, or wrapped differently counts, and how
+its letters were drawn does not.
+
+  --layers        a directory of <item>.<state>.json with <item>.<state>.png beside each: the capture (`wf browser
+                  layers --id ShowcaseSpecimen --out`) and the screen shot of the same page (`wf browser
+                  take-screenshot`)
+  --sheet         the screenshot of the sheet `wf design sheet` laid out, at its full size
+  --boxes         what the sheet script answered, saved as it is
+  --fingerprints  the record that holds `threshold` (default: frontend/libraries/skin/figma/fingerprints.json in the
+                  repository; 0.01 when there is none)
+  --out           a directory for each state's crops: <item>.<state>.web.png and <item>.<state>.figma.png as they were
+                  compared, text as blocks, and .web.drawn.png and .figma.drawn.png with the glyphs as drawn
+
+Result: {threshold, states: [{state, width, height, texts, changed, share, glyphs}], failed, missing, pass}: `share` is
+the changed share with text as blocks, which the threshold judges; `glyphs` is the share with the glyphs as drawn, for
+the record only: a font with optical sizes (SF Pro) draws the sheet's enlarged text in its display cut, so it reads
+higher than the library looks at its own size. `texts` counts the capture's texts. failed and missing list
+<item>.<state>; a state is missing when it has no screen shot or no tile on the sheet.
+```
+
+</details>
+
+### `wf design film`
+
+Records the canvas of the published Figma library showing each node in turn, in the publishing browser, with no window on the screen. Crop it before it goes anywhere public: the picture holds the account.
+
+Usage: `wf design film --nodes <id>,<id> --record <file.mp4> [--file <key>] [--profile <name>]`
+
+Examples:
+
+```sh
+wf design film --nodes 23:1030,34:944 --record .context/tmp/film.mp4
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design film --nodes <id>,<id> --record <file.mp4> [--file <key>] [--profile <name>]
+
+Records the canvas showing each node in turn, in the container's browser that `wf design publish` uses, with no window
+on the screen. The picture holds the editor's panels and the account, so crop it before it goes anywhere public.
+
+  --nodes         node ids to show, in order, for example 23:1030,34:944
+  --record        where the video is written (needs ffmpeg)
+  --file          the file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the library file
+
+Result: {filmed, recording, pass}.
+```
+
+</details>
+
+### `wf design judge`
+
+Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once and records the differences they name. Advice only: nothing fails on it, and a pair is judged again only when a picture changed.
+
+Usage: `wf design judge --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>] [--jobs <n>]`
+
+Examples:
+
+```sh
+wf design judge --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/verdicts.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design judge --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>] [--jobs <n>]
+
+Puts each of the app's screens on the iPhone beside the same screen in the browser to three vision models at once, and
+records the differences they name, each as `platform style` or `likely defect`. It is advice: nothing fails on it.
+
+The models are the first three automatic ones of different subscriptions in `wf rca models --job judge:vision`, cheapest
+first. One that gives no answer within three minutes is replaced by the next that fits, and after two in a row it is not
+asked again. Two have to answer before a pair counts as judged.
+
+A place is an element two answers name by the same id, or by ids whose boxes mostly cover each other. It is `agreed` when
+at least two models name it, and a likely defect when two call it one.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to judge (default: tamagui,orca,rn,shadcn)
+  --only     judge only the screens whose name holds this text
+  --jobs     how many pairs at once (default 3, which are nine questions; the service stops answering at about ten)
+  --out      the record: {schema: "design-verdicts/1", pairs: [{screen, id, skin, of, models, places: [{element, agreed,
+             kind, said: [{model, kind, difference}]}]}]}. It is read first and written after each pair, so a run that was
+             stopped goes on where it was, and a pair is judged again only when a picture or the question changed
+
+Result: {verdicts, judged, kept, unjudged, likelyDefects, platformStyle, byOneOnly, gaveUpOn, noAnswers, unpaired}.
+`wf design app --verdicts <file>` writes the verdicts under the frames.
+```
+
+</details>
+
+### `wf design layout`
+
+Judges one skin's frame of a screen drawn in Figma from library instances: layout defects read from its geometry, and each instance's box and the layers inside it against the same component of the real screen. It exits 1 when the screen does not pass.
+
+Usage: `wf design layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>] [--tokens <file>] [--figma-shot <png> --real-shot <png>]`
+
+Examples:
+
+```sh
+wf design layout --screens .context/tmp/figma/screen/answer.json --skin orca --layers .context/tmp/shots/orca-dark --real .context/tmp/screens/problem-list.orca.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design layout --screens <file> --skin <id> --layers <dir> --real <file> [--base <skin> --base-layers <dir>]
+                       [--tokens <file>]
+                       [--figma-shot <png> --real-shot <png>]
+
+Judges one skin's frame of a screen drawn in Figma from library instances, from its geometry alone: nobody looks at
+it. It exits 1 when the screen does not pass.
+
+  --screens     what the script of `wf design screen` answered, saved as it is
+  --skin        the skin to judge: the frame whose instances all resolve to it
+  --layers      that skin's captures: a directory of <item>.<state>.json, each written by `wf browser layers --id
+                ShowcaseSpecimen --out`. They say what each instance was drawn from: which layer is the component,
+                which are tap targets, and which neighbours stood apart
+  --real        the layers of the real screen in that skin (`wf browser layers --id <the screen's test id> --out`)
+  --base        the skin the others are compared with (default: tamagui, the skin the app ships in); the base's own
+                frame is judged without that comparison
+  --base-layers the base's captures, wanted for any other skin: they say what the base's tap targets are
+  --tokens      the token source that names the token of a value set by hand (default: the app's, as in `wf design
+                tokens`)
+  --figma-shot, --real-shot
+                the frame's screenshot and the real screen's, the second at that size or a whole multiple of it (a
+                device's shot at 3 pixels a point: each block of them is averaged into its point). How many pixels
+                differ is reported as a number and judges nothing
+
+Result: {screen, skin, base, skins, instances, layers, overflow, overlap, clippedText, textPastParent, smallTargets,
+targetsUnderLimit, order, shape, boxes, worst, inside, missing, unmatched, unbound, foreign, pixels,
+limits: {box, tap}, pass}. A defect is a row in one of these:
+  overflow      {layer, by: [across, down]}: it stands past the screen's edges, other than the way an ancestor scrolls
+  overlap       {a, b, by} between neighbours the author placed in one flow, or {in, a, b, by} inside an instance
+                between neighbours that stood apart in its capture
+  clippedText   {in, text, by}: a text past its parent's sides by more than a point that is not so in the base
+                (textPastParent lists every such text of this frame, the base's too, and judges nothing)
+  smallTargets  {in, target, size, base}: a button, tab, link, checkbox, switch or menu item under `limits.tap`
+                points that the base draws larger (`base` is its size there, null when the base has no such
+                target). The check sees the drawn box and no hit slop, so a target the app itself draws under the
+                limit is no defect of the skin (targetsUnderLimit lists every one of this frame, the base's own
+                frame too, and judges nothing)
+                A target is the same one in two skins by its accessible label, else its test id, else its name
+  order         {at, here, base}: the first place where the instances' order differs from the base's
+  shape         an instance whose layers no longer match its capture, or whose state has none: redraw the library
+  inside        {in, layer, figma, app, off}: a layer of an instance more than `limits.box` points from the same layer
+                of the app's component, each read from its component's corner; the outermost of a branch only. A
+                text is left out, and a layer that is a component of its own is compared and not entered: a slot
+                may hold another component in the app than in the showcase state
+  missing       an instance whose component the real screen does not have at that place
+  unbound       {layer, what, value, follows, token}: a fill, stroke, gap, padding or radius of a frame the author
+                placed that follows no variable generated from the code (Space, Radius, Font size, Scheme, Skin), or
+                `layout` `none` for a frame that holds layers without auto-layout. `follows` is the other variable
+                it follows, if any; `token` the variable that holds the value, null when no token does. The screen
+                frame's own padding is the device's safe area and is left out
+  foreign       {layer, type}: a placed layer that is neither frame nor instance, so no library component
+boxes holds {component, figma, app, off} for each instance: the box of its component layer, the box of the same
+component on the real screen (the nth of its name with the nth), and the most one of the four numbers is off; `worst`
+is the largest `off`. `unmatched` counts, by component, what the real screen has beyond the frame (rows further down a
+list). pass: no defect row, one skin in the frame, and worst within `limits.box` points.
+```
+
+</details>
+
+### `wf design pack`
+
+Packs scripts already written into one file an agent uploads, with a short script per script that runs it from the canvas: the agent writes about 1,500 characters a script into a call where it would otherwise write the script itself, up to 45,000.
+
+Usage: `wf design pack <script>... --out <dir>`
+
+Examples:
+
+```sh
+wf design pack .context/tmp/figma/scripts/tamagui-01.js .context/tmp/figma/scripts/tamagui-02.js .context/tmp/figma/structure.js --out .context/tmp/figma/packed
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design pack <script>... --out <dir>
+
+Packs scripts already written (wf design script, structure, sheet, tokens) into one file that is uploaded, so an agent
+uploads a file where it would otherwise have to write every script out in a call of its own. Figma imports the upload
+as text layers on a page of its own, `.transport`, and a short script a script runs each from there.
+
+  <script>  the scripts, in the order they are to run
+  --out     the directory the package and its scripts go to
+
+In the directory:
+
+  open.js        makes the page `.transport`, or empties it, and answers {page}: its id
+  package.svg    the upload: ask the connector's upload_assets for one address with that page as currentPageId, and POST
+                 the file there as image/svg+xml
+  NN-<name>.js   runs the script of that name from the page and answers what the script answers; it fails when the
+                 page holds no such script, or another one than was packed
+  all.js         runs every one of them in one call, for as many as the canvas draws before a call is cut off
+  close.js       removes the page
+
+Result: {package, type, bytes, open, runs: [{script, of, chars}], all, close}: `runs` are the short scripts in their order,
+each with the script it runs.
+```
+
+</details>
+
+### `wf design publish`
+
+Publishes the library file from a browser inside a Linux container, so that no window can show on the screen, with the commit and the changed names in the description. Figma has no call for publishing; the version-history entry is the version.
+
+Usage: `wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]`
+
+Examples:
+
+```sh
+wf design publish
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]
+
+Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
+the changes the dialog lists, writes the commit and the changed names into the description and presses Publish. It then
+waits for the entry in the file's version history that opens with that description. No window can show on the screen:
+the browser is windowed on a screen of the container's own (Figma refuses a headless browser), and the run ends by
+quitting it, which removes the container. Figma has no call for publishing and gives no version number: the history
+entry is the version, and rolling back is restoring an older entry and publishing again. With nothing unpublished it
+presses nothing.
+
+It needs a container runtime (OrbStack or Docker) and runs the stock image mcr.microsoft.com/playwright as it is; no
+image is built. The Figma sign-in is saved in the browser's profile, a volume of the runtime named wf-design-<profile>,
+outside the repository. A signed-out browser ends the run with "sign in once".
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+  --record        record the browser's page during the publish to this file. It shows the signed-in account's name: look
+                  before it goes anywhere public. Needs ffmpeg
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
+                  viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
+                  link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
+                  Figma is signed in there, then quit the browser; the link says "Signed in" from then on. It holds its own
+                  token: give it to the owner, never to an issue, a commit or a log
+
+Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
+{group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
+nothing to publish `published` is 0 and `description` and `history` are null. With --record also
+`recording`, the file or null. With --sign-in: {signed_in}, the profile.
+```
+
+</details>
+
+### `wf design refresh`
+
+Writes the Figma script that brings a file that uses the library to its published version: it imports every used component again and swaps the instances on an older version, or with `--check` only reports them.
+
+Usage: `wf design refresh --out <file> [--check]`
+
+Examples:
+
+```sh
+wf design refresh --out .context/tmp/figma/refresh.js
+wf design refresh --out .context/tmp/figma/behind.js --check
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design refresh --out <file> [--check]
+
+Writes the script that brings a file that uses the library to the library's published version. Figma leaves an instance
+on the version of its component it was placed from, also after a publish, until someone takes the update. The script
+looks up every instance on every page whose component comes from a library, imports each of those components again by
+its key, and swaps each instance on an older version to the new one. An instance keeps its place, its name and what was
+set on it by hand. It also reads each one back. One script serves every file, and a second run finds nothing to swap.
+
+Run it in each file that uses the library after `wf design publish`, never in the library itself.
+
+  --out    the file the script goes to
+  --check  the script swaps nothing and only reports
+
+Result: {script, chars, check}. An agent runs the script through the Figma connector's use_figma with the key of the
+file to refresh. It answers {check, instances, components, swapped, old, unavailable}: how many instances come from a
+library and of how many components, `swapped` the instances brought up to date by component, `old` each instance still
+on an older version as {page, id, name, component}, and `unavailable` each one whose component Figma cannot import, with
+its reason as `why`. `old` is empty after a run without --check. Figma goes on importing a component its library removed
+where a file already holds it, so such an instance counts as current.
+```
+
+</details>
+
+### `wf design screen`
+
+Writes the Figma script that reads a screen drawn from library instances, one frame per skin, for `wf design layout` to judge. The script changes nothing.
+
+Usage: `wf design screen --name <text> --out <file> [--page <name>]`
+
+Examples:
+
+```sh
+wf design screen --name "Problem list" --out .context/tmp/figma/screen/read.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design screen --name <text> --out <file> [--page <name>]
+
+Writes the Figma Plugin API script that reads a screen drawn from library instances: every frame of the page whose name
+starts with <text>, one per skin. The script reads and changes nothing.
+
+  --name  how the screen's frames start, e.g. "Problem list" for "Problem list / orca"
+  --out   the file the script goes to
+  --page  the Figma page the screens are on (default: Exploration)
+
+Result: {script, chars, page, name}. An agent runs the script through the Figma connector's use_figma and saves the
+answer as it is: {page, screens: [{name, id, skins, size: [width, height], layers, uses, foreign}]}. `skins` lists the
+Skin its instances resolve to, one when the frame is drawn in one skin. `layers` holds the visible frames, instances
+and texts in reading order, each [parent's place in the list or -1, kind, name, x, y, width, height, more], boxes
+from the frame's corner. Kind `i` is an instance the screen's author placed, with more = [component set, State, Skin,
+flags]; `f` is a frame, with more = flags when it has any; `t` is a text, with more = its first 24 characters. Flags:
+`c` it hides what overflows, `v` and `h` it scrolls that way, `a` it is placed out of its parent's flow. A frame the
+author placed is followed by its uses when it has any, and `uses` holds the screen frame's own: each [fill | stroke |
+gap | padding | radius | layout, the value, the variable it follows as <collection>/<name> or ""], `layout` with
+`none` for a frame that holds layers without auto-layout. `foreign` lists [name, type] of each placed layer that is
+neither frame nor instance. `wf design layout` judges that answer. The script is TypeScript: Node 22.13 or later
+(WF_NODE, else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf design script`
+
+Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase state. An agent runs each script, in order, through the Figma connector's use_figma; a set or variant already on the page is redrawn in place.
+
+Usage: `wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir> [--page <name>] [--font <family>] [--max-chars <n>]`
+
+Examples:
+
+```sh
+wf browser layers --id ShowcaseSpecimen --out .context/tmp/layers/tamagui-dark/search-pill.empty.json
+wf design script --layers .context/tmp/layers/tamagui-dark --skin tamagui --out .context/tmp/figma/scripts
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design script --layers <dir> [--light <dir> [--bind] | --arrange] --skin <id> --out <dir>
+                       [--page <name>] [--font <family>] [--max-chars <n>] [--fingerprints <file>]
+
+Packs captured layer trees into Figma Plugin API scripts that draw them as component sets, one variant per showcase
+state. An agent runs each script, in order, through the Figma connector's use_figma. A set or variant that is already on
+the page is redrawn in place, so its instances keep pointing at it.
+
+  --layers     a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --light      the same states captured in the light appearance (`wf design capture --scheme light`), --layers then
+               being the dark ones: each paint becomes a pair of colours and is bound to a variable (below)
+  --bind       with --light: a state Figma already holds as captured (its fingerprint is the recorded one) is not
+               redrawn, only its paints are bound, layer for layer; the other states are drawn
+  --arrange    a state Figma already holds as captured is not redrawn: only its auto-layout is switched on (below);
+               the other states are drawn. Not with --bind: binding paints is a run of its own
+  --skin       the skin the captures show; every variant is named `Skin=<id>, State=<state>`
+  --out        where the scripts go: <skin>-01.js, <skin>-02.js, ...
+  --page       the Figma page the sets go on (default: Components)
+  --font       the font family every text is set in; the file must be able to load it (default: the family the
+               captures were set in, the system font as SF Pro, or Inter when they hold no text)
+  --max-chars  the longest script, in characters (default 45000: the connector takes 50000)
+  --fingerprints  the record --bind and --arrange read (default: the repository's, which `wf design stale --write` keeps)
+
+An item's states stay in one script. Its set's fill is bound to the colour variable `backdrop` of the variable
+collection `Skin`, which the run creates if the file lacks it: a mode per skin, holding the skin's name (`skin`) and the
+backdrop its states were captured on. A set so shows the backdrop of the skin whose mode it stands in, whichever skin
+was drawn last. After every run
+the sets on the page are stacked top to bottom, so a set that gained variants pushes the ones below it down. Boxes are
+snapped to device pixels the way the browser paints them and placed, each holding on to its parent's edges (both when
+it fills the parent inside its padding and border or grows along a flex row or column, the middle when centred, else
+the nearer one; text and icons keep their size).
+
+A box the page laid out as a flex row or column without wrapping then becomes an auto-layout frame, innermost first:
+its direction, gap, padding (a border included), alignment, the boxes that fill it or stand out of its flow, and
+hugging where its content sizes it. The canvas lays the frame out itself, and the auto-layout is kept only where every
+box in it stays on the device pixels it was drawn on; a frame that hugs is tried at its drawn size before it is given
+up. A frame that fails stays placed with its pins and is named: the page held something the capture does not (a
+margin, a spacer, a box centred on half a device pixel). So the picture of a variant is the same with and without its
+auto-layouts, and an instance that is resized or whose text changes reflows where the frames are auto-layouts.
+
+Each box that holds only one text, however deep, then takes that text's size: a centred label and a single line beside other
+content widen their boxes, other text keeps their width and grows them down (a single line widens them where that
+moves something). A
+variant where either would move what was drawn stays as it was and is named in `stiff`. Every text of a set is a text property of it, named after what it showed and shared by the variants
+that show the same, so an instance keeps what was typed into it when it is swapped to another skin or state.
+
+SF Pro text gets the letter spacing the system font gives its size, which Figma's SF Pro leaves out, and on top of
+it the letter spacing the page set. A shape of an icon fainter than its colour is faded as a layer, since a bound paint is drawn at its variable's alpha; a shape whose fill and stroke are faint by different amounts stays unbound and is listed in uneven. Text the page
+set in a named family keeps it; a fixed-width family the canvas cannot load (Menlo, SF Mono) is set in Roboto Mono and
+spaced out to the page's width, and the script's answer names it in `standIns`.
+A field's text keeps the box of its field and widens with it, a text area's on the line height its box gives each line
+it holds, as text on more than one line keeps its own width. Text in tabular numerals, which the Plugin API cannot
+switch on, is spaced out to the width the page gave it. Figma keeps a one-line text's box on whole points: where it
+sets a text in its own font one point off the point the page's width reaches, the text is spaced to that point; a
+wider gap is left as it is, to show as a difference. A border takes one stroke colour, its first side's; a side in
+another colour is drawn as an inner shadow as deep as the side is wide, which shows on a filled box only. A box's
+shadows are drawn as its effects, under it or inside it, each in the pair of colours its two appearances give it; one
+that neither appearance colours is left out. A paint the script cannot carry yet (backdrop filter, background image, a
+shadow under a box with no fill or on an icon, a border in two colours on a box with no fill, and a canvas, image,
+video or iframe) is named in `skipped`.
+
+With --light the run keeps a variable collection `Scheme` with the modes `Dark` and `Light`, and in it one colour
+variable `<skin>/<name>` per pair of a dark and a light colour, alpha included. A pair takes the name of the swatch
+of the showcase item `colors` that shows it (`Color-colors.bgBase` gives `colors/bgBase`), else
+`unnamed/<dark hex>_<light hex>` with `-<alpha %>` after a hex that is not opaque. Every fill, border, text and icon
+line is bound to its pair's variable, and the skin's `backdrop` becomes an alias of its pair, so a frame set to the
+Light mode shows the light appearance. Both captures must hold the same states drawn with the same layers; the first
+that differs ends the run with its name. Fingerprints are of the dark capture alone.
+
+Result: {scripts: [{path, chars, sets}], states, skin, page, font, skipped}, with --light {colours, bound}: the names
+of the pairs, and the states that are only bound; with --arrange {arranged}: the states that are only arranged. A
+script returns {page, sets: [{name, id, created, variants: [{name, id, created, width, height}]}], texts: [{variant,
+text, web, figma}], standIns, unbound, uneven, stiff, arranged: {frames, placed, unlike, off}}: the ids to keep, each text's width in
+the web render beside its width in Figma, the families stood in for, the variants --bind could not bind because Figma holds other layers than the capture
+(draw those without --bind), the icons that hold an uneven shape as `<set>/<variant>/<layer>`, and the auto-layouts: how many frames have one now, the frames that stay placed as
+`<set>/<variant>/<layer path> <points a box moved>`, the variants --arrange found with other layers than the capture
+(draw those), and the farthest a box of a kept auto-layout moved, in points. The builder is TypeScript: Node 22.13
+or later (WF_NODE, else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf design sheet`
+
+Writes the script that lays one skin's drawn states out in Figma for a single screenshot, at the scale the captures were taken at.
+
+Usage: `wf design sheet --layers <dir> --skin <id> --out <file> [--page <name>]`
+
+Examples:
+
+```sh
+wf design sheet --layers .context/tmp/shots/tamagui-dark --skin tamagui --out .context/tmp/figma/sheet/tamagui.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design sheet --layers <dir> --skin <id> --out <file> [--page <name>] [--scheme light|dark]
+
+Writes the Figma Plugin API script that lays one skin's drawn states out for a single screenshot: a detached copy of
+each variant at the scale the captures were taken at, clipped to whole pixels on the backdrop its web render stood on.
+A copy and not an instance, since Figma moves the layers of a rescaled instance by up to a pixel. The sheet goes on the
+page `Fidelity sheet (generated)`, which every run replaces.
+
+The tiles stand in rows 4,096 pixels wide, or 8,192, 16,384 or 32,768 wide when the sheet would otherwise be taller
+than the 32,768 pixels a side Figma renders in one picture (a larger one comes back scaled down); the script fails
+when no width fits.
+
+  --layers  a directory of <item>.<state>.json, each written by `wf browser layers --id ShowcaseSpecimen --out`
+  --skin    the skin the captures show
+  --out     the file the script goes to
+  --page    the Figma page the library is on (default: Components)
+  --scheme  the mode of the collection `Scheme` the sheet stands in, so paints bound by `wf design script --light`
+            show that appearance; --layers is then the capture of the same appearance. Without it the sheet is
+            set to no mode, and a bound paint shows the mode its page gives it.
+
+Result: {script, chars, states, skin, page, sheet, scale, scheme}. An agent runs the script through the Figma
+connector's use_figma and saves the answer as it is: {page, sheet, scale, width, height, boxes: {<item>.<state>:
+[x, y, width, height]}, texts: {<item>.<state>: [[x, y, width, height, colour]]}, missing}. `sheet` is the node to
+screenshot at `width` by `height`; `texts` gives each visible text's box from its tile's corner and its colour,
+which `wf design fidelity` judges text by: the box the text has in the library, times the scale, since Figma lays a
+scaled text out again and narrower; `missing` lists the states Figma does not hold. The script is TypeScript: Node
+22.13 or later (WF_NODE, else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf design stale`
+
+Which showcase states the Figma library is behind on: a fingerprint per captured state, compared with the recorded one. With `--export` it captures every recorded skin from the web export itself, in one call. It reports and never fails on a finding.
+
+Usage: `wf design stale --export <dir> [--skin <id>] [--out <dir>] [--fingerprints <file>] [--write]`, `wf design stale --layers <dir> --skin <id> [--fingerprints <file>] [--write]`, `wf design stale --sources`
+
+Examples:
+
+```sh
+wf design stale --export frontend/mla-tamagui/dist
+wf design stale --sources
+wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui
+wf design stale --layers .context/tmp/layers/tamagui-dark --skin tamagui --write
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design stale --export <dir> [--skin <id>] [--scheme light|dark] [--out <dir>] [--fingerprints <file>] [--write]
+       wf design stale --layers <dir> --skin <id> [--scheme light|dark] [--fingerprints <file>] [--write]
+       wf design stale --sources [--fingerprints <file>]
+
+Which showcase states the Figma library is behind on. Each captured state gets a fingerprint of everything it would
+draw, one in the dark appearance and one in the light; a state is stale when its fingerprint differs from the recorded
+one, new when none is recorded, gone when it is recorded but no longer captured. It reports and never fails on a
+finding.
+
+With --export the check is one call and needs no browser session: it serves the web export and, for the dark
+appearance and then the light, opens a headless session of its own that shows it, captures every declared state in
+each recorded skin as `wf design capture --scheme` does, compares, and closes the session. With --layers it compares
+captures already on disk, one skin in one appearance a call.
+
+With --sources nothing is captured: it says whether the files the showcase is rendered from changed since the library
+was recorded, by one hash over the record's `sources.roots` (tests and build output aside). That answer is the same on
+every machine, which a capture is not: the showcase sets its text in the system font, so only a machine with the fonts
+Figma is drawn with (a Mac) can name the stale states. CI runs this one and reports it.
+
+  --export        a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`). Nothing else may
+                  replace the directory during the run: an EAS Update exports into the same one.
+  --skin          the skin the captures show; with --export, the one skin to capture instead of every recorded one
+  --scheme        light or dark: the appearance the captures show (default: dark); with --export, the one appearance
+                  to capture instead of both
+  --out           with --export, a directory that keeps the captures, as <out>/<scheme>/<skin> (default: a temporary
+                  one)
+  --layers        a directory of <item>.<state>.json, as `wf design capture` or `wf browser layers --out` writes them
+  --fingerprints  the record (default: frontend/libraries/skin/figma/fingerprints.json in the repository); it also
+                  holds `threshold`, the share of pixels a Figma component may differ from the web render
+  --write         record the captures as drawn, after their states were redrawn in Figma; with --export and neither
+                  --skin nor --scheme it records the source hash too
+  --catalog, --timeout   with --export, as in `wf design capture`
+
+Result with --export: {behind, skins: [{skin, scheme, states, stale, new, gone}], sources, fingerprints, written}: one
+entry a skin in each appearance, dark first, and `behind` counts the stale, new and gone states of all of them. With
+--layers: {skin, scheme, states, stale, new, gone, sources, fingerprints, written}. stale, new and gone list
+<item>.<state>. The record holds the dark fingerprints under `skins` and the light ones under `light`. `sources` is {changed, hash, recorded, files}, there
+when the record names roots, and all that --sources returns besides fingerprints and written.
+```
+
+</details>
+
+### `wf design structure`
+
+Writes the script that lays the library file out and reads it back: a named section per component holding a strict grid, its showcase states the rows, the page deciding the columns (skins on the sets page and the two Compare pages, Dark beside Light on a skin's page).
+
+Usage: `wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>] [--check]`
+
+Examples:
+
+```sh
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/structure.js
+wf design structure --layers .context/tmp/layers/tamagui-dark --out .context/tmp/figma/check.js --check
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design structure --layers <dir> --out <file> [--skins <id,id,...>] [--page <name>]
+                           [--on <page,page,...>] [--check]
+
+Writes the script that lays the library file out and reads it back. Every component becomes a named section holding a
+strict grid: its showcase states are the rows, and the page decides the columns.
+
+  the sets page       the component set itself, a column a skin (App, Orca, RN, shadcn), each column on its skin's
+                      backdrop; the variants keep their names, `Skin=<id>, State=<state>`
+  a page a skin       instances of that skin's variants, Dark beside Light
+  Compare · Dark,     instances of every skin's variants in that appearance, a column a skin
+  Compare · Light
+
+A section's heading links to the same component on every other page. An instance stands in a frame set to its skin's
+mode of the collection `Skin` and its appearance's mode of `Scheme`, so the page needs the sets drawn from both
+appearances first (wf design script --light). Run it after every `wf design script` run: a redrawn set is laid out as a
+strip again, and a new one stands outside a section.
+
+  --layers  one skin's captured states (wf design capture): they name the components and their states, in order
+  --out     where the script goes
+  --skins   the skins, in the order of their columns (default: tamagui,orca,rn,shadcn)
+  --page    the page that holds the component sets (default: Components)
+  --on      the script lays out and reads only these pages: a large file takes one script a page, or Figma ends the run
+  --check   the script lays nothing out and only reads the file back
+
+Result: {script, chars, pages, components, cells, check}: the pages in their order, and how many components and grid
+cells the plan holds. The script answers {drawn, pages: [{name, sections, cells}], findings: [{page, section, what}]}:
+what it found on each page, and everything that is not as planned, such as a missing page, section, cell, label or
+link, a cell that shows another variant or stands in another mode, a column or row that is not one line or runs into
+the next, a set outside a section, and a section that is no component of the plan. It reports and never fails on a
+finding.
+```
+
+</details>
+
+### `wf design tokens`
+
+Writes the Figma script that makes the app's spacing, radii and font sizes Figma variables, gives the Skin collection each theme colour as one that follows the skin, and binds a page's equal values to the tokens.
+
+Usage: `wf design tokens --out <file> [--page <name>] [--tokens <file>]`
+
+Examples:
+
+```sh
+wf design tokens --out .context/tmp/figma/tokens/library.js
+wf design tokens --page Exploration --out .context/tmp/figma/tokens/exploration.js
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design tokens --out <file> [--page <name>] [--tokens <file>]
+
+Writes the Figma Plugin API script that makes the app's numeric tokens Figma variables: the collections Space, Radius
+and Font size hold the token source's `space`, `radius` and `size`, one variable a token, and nothing else. A variable
+the source no longer has is removed, one whose value changed is set, a new one is added after the ones already there.
+A token key's full stop is written as an underscore (`space/0_5`): Figma takes none in a name.
+
+It also gives the Skin collection one colour for each colour every skin's theme names (`compact/background`): in a
+skin's mode it follows that skin's own colour of the Scheme collection (`orca/compact/background`), so a screen frame
+bound to it changes with its skin. A colour some skin lacks is not made and is named as partial.
+
+The script then binds one page's values to those variables: each gap and padding of an auto-layout frame, each corner
+radius and each font size that equals a token follows that token's variable, the first the source declares when two
+hold the value. An instance is left as its component draws it. A value no token holds stays as it is and is counted.
+
+  --out     the file the script goes to
+  --page    the Figma page whose values are bound (default: Components)
+  --tokens  the token source (default: frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts in the
+            repo): a file that declares the three groups as `<key>: <number>` literals
+
+Result: {script, chars, page, tokens, collections: [{collection, variables}]}. An agent runs the script through the
+Figma connector's use_figma, once a page. It answers {collections: [{collection, variables, created, changed,
+removed}], skin: {variables, created, partial}, page, bound, newly, offToken, resized}: `bound` counts the values that
+follow a variable, `newly` those of them this run bound, `offToken` counts by group (space, radius, size) and value
+what no token holds, and `resized` names each layer whose box changed when it was bound (none is expected). The script
+is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.
+```
+
+</details>
+
+### `wf design twins`
+
+Compares each of the app's screens on the iPhone with the same screen in the browser, element by element on test ids: what is missing, hidden, or has another size or place.
+
+Usage: `wf design twins --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>]`
+
+Examples:
+
+```sh
+wf design twins --screens .context/tmp/screens.json --visits .context/tmp/store/targets --out .context/tmp/twins.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design twins --screens <list> --visits <dir> --out <file> [--skins <id>,...] [--only <text>]
+
+Compares each of the app's screens on the iPhone with the same screen in the browser, element by element, from what
+visits captured. Elements are matched on their test id. A finding is an element that is `missing on the iPhone`, `missing
+on the web` or `hidden on the iPhone`, or one with another `size` or `place`: more than 4 points and 2 percent off. What
+moved with its holder, or with what stands above it, is no finding, so a button that is taller is one and the rows it
+pushes down are none. Parts of a control, what another layer covers and the keyboard are left out.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, with `ios-<skin>/` and `browser-<skin>/`
+  --skins    the skins to compare (default: tamagui,orca,rn,shadcn)
+  --only     compare only the screens whose name holds this text
+  --out      the report: {schema: "design-twins/1", elements, screens, unpaired}. `elements` holds each finding once with
+             how many screens have it, most first: one on many screens has one cause. `screens` holds them screen by screen
+
+Result: {report, compared, alike, matched, different, most: the ten findings on most screens, unpaired: [{screen, why}]}.
+Nothing fails on a finding.
+```
+
+</details>
+
+### `wf design undeclared`
+
+Which states the fuzzer brings a showcase item into that its catalog entry does not declare. It crawls every declared state from its own page in a web export and reports each screen it reaches that no declared state of the same item starts on. A report: nothing fails on it.
+
+Usage: `wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>] [--catalog <file>]`
+
+Examples:
+
+```sh
+wf design undeclared --export frontend/mla-tamagui/dist --skin tamagui
+wf design undeclared --export frontend/mla-tamagui/dist --skin tamagui --item menu-panel --out .context/tmp/undeclared
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design undeclared --export <dir> --skin <id> [--item <id>] [--max-actions <n>] [--out <dir>]
+                           [--catalog <file>]
+
+Names the states a showcase item can be brought into that the catalog does not declare. The fuzzer (`wf ui crawl`)
+crawls every declared state from its own page, <export>/showcase?item=<item>&skin=<skin>&state=<state>, trying each
+named control it sees, in a headless session this run opens and closes. A screen it reaches is declared when some
+declared state of the same item starts on that screen: an opened menu is fine once the item declares its open state.
+Screens are told apart as the fuzzer tells them apart, by the elements on the page and the controls offered, so a
+state that differs in colour alone is not seen. Nothing fails on the list: it is a report.
+
+  --export       a web export on disk (frontend/mla-tamagui/dist, built by `wf test prepare --web`), served by the run
+  --skin         the skin to show the states in
+  --item         crawl the states of this showcase item only
+  --max-actions  how many controls one state's crawl may try (default 12)
+  --out          keep the fuzzer's catalog and store (graphs, observations) in this directory
+  --catalog      the file declaring SHOWCASE_CATALOG (default: frontend/libraries/skin/src/core/showcase/catalog.ts in
+                 the repository)
+
+Result: {skin, states, screens, undeclared, left, untried, out}. `states` counts the declared states crawled and
+`screens` the different screens their controls led to. `undeclared` and `left` list {item, from, via, screen}: the
+declared state the crawl started from, the controls it used in order, and the fuzzer's name for the screen. `left`
+are the controls that led off the showcase page. `untried` counts the controls a crawl did not get to try: covered
+by an open menu, or beyond --max-actions.
+```
+
+</details>
+
+### `wf design unpublished`
+
+What the library file holds that its published library does not, read from the file's publish dialog. It reports and never fails on a finding.
+
+Usage: `wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]`
+
+Examples:
+
+```sh
+wf design unpublished
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf design unpublished [--file <key>] [--profile <name>] [--fingerprints <file>]
+
+What the library file holds that its published library does not: opens the file's publish dialog in the container's
+browser, as `wf design publish` does and with no window on the screen, reads the changes it lists and cancels.
+It reports and never fails on a finding.
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+
+Result: {unpublished, changes}: the count, and each change as {group, name, change}, for example
+{"group": "Variable collections", "name": "Space", "change": "Added"}.
+```
+
+</details>
+
 ### `wf bucket`
 
 A blob store of your own: any always-on host can serve the objects the build cache and the verification artifacts keep
@@ -1126,7 +2178,7 @@ Options:
 
 ### `wf cache`
 
-The build cache: one OCI Object Storage bucket holds every cache layer, and the sandbox and CI share it
+Shared storage for the results of targets and for compiler output
 
 Usage: `wf cache [options] [command]`
 
@@ -1135,30 +2187,23 @@ Usage: `wf cache [options] [command]`
 ```text
 Usage: wf cache [options] [command]
 
-The build cache: one blob store (or several, chosen in config; see Stores below)
-holds every cache layer, and the sandbox and CI share it. Nothing is cached on the VM, so a recreated VM finds it
-all. A store that is unreachable, over budget or refused makes a run cold, never
-red.
+Target results and compiler output come from the shared store or stay on this
+machine. Hosted jobs use the first; ~/.config/wf/cache.json holds the choice, each
+layer `local` or `blob`:
+  {"targets":"blob","compiler":"blob"}
 
-Layers (one prefix, one expiry and one verb each; `docs/solutions/ci/cache-layers.md`):
-  nx        Nx task results and declared outputs   nx/        14 days   wf cache nx
-  sccache   Rust compile output                    sccache/   14 days   wf cache sccache
-  pnpm      the downloaded npm packages            pnpm/      60 days   wf cache restore|save pnpm
-  metro     Metro's transform cache and tsc's      metro/     14 days   wf cache restore|save metro
-            build info, one restore-latest object
+Layers (one prefix and one expiry each; `docs/solutions/ci/cache-layers.md`):
+  targets    results and declared outputs of targets   14 days
+  compiler   Rust compile output                       7 days
 
-`wf test run --stage` and `wf check --staged` start a loopback shim that gives
-Nx the bucket (NX_SELF_HOSTED_REMOTE_CACHE_SERVER, a token per run, and
-127.0.0.1,localhost added to NO_PROXY) and stop it when Nx exits. It needs
-the stores below (the environment, then the vault); when they do not resolve, or
-every entry is disabled, nothing starts and Nx uses its local
-cache alone, as it does under `wf test run --fresh`. The same shim also serves Rust
-compiles when `sccache` is on PATH: it adds RUSTC_WRAPPER=sccache, CARGO_INCREMENTAL=0
-(sccache refuses incremental compiles), a WebDAV endpoint on the loopback and its
-own server port to the Nx child, and prints `wf: compile cache {...}` and
-`wf: sccache {hits, misses}` when it stops. A compile's key includes the target
-directory path, so keep CARGO_TARGET_DIR the same between runs. WF_BLOB_CACHE=off, or
-"enabled": false in clis/blob-cache/data/budget.json, turns the cache off.
+`wf ci run`, `wf run` and `wf check --staged` start loopback servers
+that give the build engine and the compiler the shared store, each with a token of
+this run, and stop them when the command exits (127.0.0.1 and localhost are added to
+NO_PROXY, CARGO_INCREMENTAL is 0). Both use the store profile below. A required blob cache refuses
+to start the command if its store cannot be used and fails the run if writes
+are lost. The final cache.session.finished event carries compiler counts and
+its requests separately from backing store activity. Keep CARGO_TARGET_DIR
+stable between builds for compiler reuse.
 
 Stores: the backend is a choice made in config, not in code. BUILD_CACHE_READ_STORES
 and BUILD_CACHE_WRITE_STORES (the environment, then the vault) each hold a comma
@@ -1179,18 +2224,26 @@ list, and one entry names one store by its URL scheme:
 A credential is never part of a URL (one that is gets the entry refused) and never
 printed. region defaults to auto; path_style=1 puts the bucket in the path instead
 of the host name; plain http is accepted only for a loopback host.
-With several entries every one is a real member: a read tries them in order and
-returns the first hit, a write goes to every one. The write list names the same
-stores in the same order as the read list, and it resolves only where a write is
-allowed (a push to dev). A store that fails is passed over: a read comes from the
-stores that answer, a write counts when any store took it, and a store that fails
-five calls in a row is left out for the rest of the run (one stderr line says so).
+With several entries each key has its own order of the stores, the same on every
+machine: weighted rendezvous hashing of the key over the stores, each weighted by
+what a GB of cache costs a month on its provider (clis/blob-cache/data/store-prices.json:
+list prices with the free tier used first; R2, B2 and Azure are priced, any other
+store gets the mean weight). A write goes to the first store of the key's order
+(placement.writeCopies in that file, or WF_CACHE_WRITE_COPIES, for more copies), a
+read asks the stores in the key's order and returns the first hit, and the
+generation pointer is written to every store. WF_CACHE_USAGE, a file holding a
+`wf ci cost` line, weighs the stores with each provider's use this month; every job
+of a run must see the same file, or none. The write list names the same stores in
+the same order as the read list, and it resolves only where a write is allowed (a
+push to dev). A store that fails is passed over: the key's next store takes the
+write, a read comes from the stores that answer, and a store that fails five calls
+in a row is left out for the rest of the run (one stderr line says so).
 Only when no store answers is it an error, and that error names the store. A list
 of one store therefore fails as before. `wf ci preflight` probes each store and
 fails only when none answers; with some down it warns and names them.
 An entry written with a leading - (`-s3://b/p?endpoint=https://host`) is disabled,
 which is the same as not declared: nothing contacts it. A list whose entries are
-all disabled declares no store, which is what WF_BLOB_CACHE=off means. With
+all disabled declares no store and fails commands that require blob caching. With
 neither list set, BUILD_CACHE_READ_PAR_URL and BUILD_CACHE_WRITE_PAR_URL are read
 as a one-entry par+https list, so nothing existing changes.
 
@@ -1200,110 +2253,62 @@ and node and pnpm are the versions mise.toml pins. Otherwise one stderr line
 gives the reason (`dirty`, `not-on-dev`, `tools-unpinned`) and the run reads
 only. The caps are in clis/blob-cache/data/budget.json.
 
-Every run ends with one stderr line, `wf: build cache <json>`:
+Each cache layer ends with one `cache.session.finished` JSON record on stderr.
+The record contains run/job context and the session outcome and duration. Its
+`store` field contains:
   {"hits": n, "misses": n, "puts": n, "skipped": n, "quotaExceeded": n, "droppedPuts": n,
    "lastFailure": null | {"class": "unreachable" | "credential" | "rejected" | "quota-exceeded", "status": n | null},
    "requests": n, "bytes": n,
    "degraded": null | "unreachable" | "credential" | "budget",
-   "latencyMs": {"get": T, "put": T, "exists": T}}   T = {"n", "sumMs", "maxMs"}
+   "latencyMs": {"get": T, "put": T, "exists": T},   T = {"n", "sumMs", "maxMs"}
+   "stores": {"<name>": {"share", "calls", "hits", "puts", "failures", "bytesRead", "bytesWritten"}}}
 hits and misses count reads, puts the entries written, skipped the calls that
 sent nothing (cold, read-only, too large, or an entry already there), quotaExceeded
 the writes the tenancy's full Object Storage refused (HTTP 400 StorageQuotaExceeded;
-one extra stderr line `wf: build cache storage quota exceeded` flags it; `wf cache
-guard` makes room), requests
+one extra stderr line `wf: build cache storage quota exceeded` flags it), requests
 and bytes what the run spent against its cap, degraded why the run went cold.
 latencyMs is how long the store took to answer the calls that went out: n of
 them, their total and the slowest, in milliseconds (a put is the whole call,
 with its existence check). droppedPuts counts the writes that were wanted and did
 not land (a read-only run is not one: its refusal has its own event), lastFailure the
 class and HTTP status of the last store call that failed, never the store's words.
+stores is there only for a list of several: each store by a short name (provider and
+bucket, never an endpoint), the share of keys it comes first for, and what this run
+sent it.
 
 Each operation also leaves one structured event on stderr (logfmt, source `ci-cache`):
-`cache.restore` / `cache.save` (pnpm, metro, with `error_class` and `error_status` when
-the store failed), `cache.run` (one per shim layer, with seeded_checked and seeded_present: how many of its writes the store holds when asked again), `cache.write.refused` (warn: why the
+`cache.write.refused` (warn: why the
 run reads only, and for a dirty tree the paths), `cache.put.dropped` (warn),
 `cache.shim.disabled` (warn: why the shared cache is off, also printed as a line),
-`gate.seeding`, `nx.stage.summary`, `drift.report`. The same steps send gauges to the
+`targets.summary` and `cache.event` (`wf cache event`: every restore and
+save of a GitHub Actions cache layer, with its outcome and reason). The same steps send gauges to the
 Better Stack source named by BETTERSTACK_METRICS_HOST and BETTERSTACK_METRICS_TOKEN
 (labels as scope, name): ci.cache.requests{kind,result}, ci.cache.step_seconds{kind,verb},
-ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present}, ci.nx.tasks{stage,outcome}, ci.nx.replay_ratio{stage},
-ci.gate.seeded{stage}, ci.drift.tasks_drifted. Best effort: at most 2 seconds, never
+ci.cache.degraded{kind,reason}, ci.cache.seeded{kind,checked|present},
+ci.cache.store_requests{store,kind-call|hit|put|failure}, ci.cache.store_bytes{store,kind-read|written}, ci.targets.count{stage,outcome}, ci.targets.replay_ratio{stage},
+ci.cache.events{layer,phase-outcome}, ci.cache.problems{layer,reason}
+(`wf cache event`). Best effort: at most 6 seconds, never
 a failed run; WF_CI_METRICS=off turns them off.
 
 The verbs print one JSON object on stdout, documented under each verb; none
-prints a PAR link. `status`, `gc`, `guard` and `purge` are the operator's (`guard`
-also runs in CI). `restore` and `save` keep the pnpm store in the bucket: the CI jobs run `restore` before and
-`save` after `pnpm install --frozen-lockfile`, and neither fails a job.
+prints a PAR link. `status`, `gc` and `purge` are the operator's.
 
 Options:
   -h, --help                  display help for command
 
 Commands:
-  nx <command...>             Run a command with Nx served from the bucket
-  sccache <command...>        Run a command with Rust compiles served from the
-                              bucket (needs sccache on PATH)
+  compiler <command...>       Run a command with Rust compiles served from the
+                              shared store
   status [options]            Bytes stored and requests this month against the
                               caps; exits 1 above either
   gc [options]                Delete cache objects: --evict-to <bytes>,
                               --prefix <p>, or --status
-  guard [options]             Keep the tenancy's Object Storage under its cap:
-                              evict above 85 percent down to 70, never fails
   purge <kind>                Start a new empty generation (every kind starts
                               over; the old entries expire by lifecycle)
-  restore <kind>              Fill an empty local pnpm store (pnpm) or app build
-                              directory (metro) from the bucket
-  save <kind>                 Upload the pnpm store after a green install, or
-                              the app build directory after a build
+  event <layer> <phase>       Record one restore or save of a CI cache layer in
+                              CI_CACHE_EVENT; loud (an ::error annotation) when
+                              it failed, never a failed job
   help [command]              display help for command
-```
-
-</details>
-
-#### `wf cache nx`
-
-Run a command with Nx served from the bucket
-
-Usage: `wf cache nx [options] <command...>`
-
-Examples:
-
-```sh
-wf cache nx -- pnpm exec nx run mla-tamagui:typecheck
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache nx [options] <command...>
-
-Run a command with the Nx task cache served from the bucket: a loopback server
-starts, NX_SELF_HOSTED_REMOTE_CACHE_SERVER and a per-run token go into the
-command's environment (and 127.0.0.1,localhost into NO_PROXY), and the server
-stops when the command exits. The command's exit code is this verb's. Needs
-the build cache stores (BUILD_CACHE_READ_STORES and BUILD_CACHE_WRITE_STORES, or the
-legacy BUILD_CACHE_*_PAR_URL; the environment, then the vault); without them the command runs on Nx's local cache alone. A run writes only
-from a clean tree on origin/dev with pinned tools (see `wf cache --help`).
-
-With --why (first, before the command), every task Nx ran in the command is
-explained against the history of that task kept in WF_NX_WHY_DIR (default ~/.cache/wf-nx-why; CI carries it with the Actions cache):
-the nearest earlier run and the inputs that differ (a file, an env var by name and
-never by value, a runtime tool), `expired` (an earlier run stored this very hash),
-or `never-stored` (no earlier run, or the run that computed the hash failed and
-stored nothing); this run's own inputs are recorded for the next miss. A task that
-failed says it stored nothing.
-
-Output: the command's own, then one stderr line `wf: build cache {...}` and, with
---why, one `wf: nx why {schema, ok, run, source, misses: [{task, hash, verdict,
-because, against: {run, sha, ts, source, hash, outcome, passed}, changed: [{input,
-kind, change, name|files|was|now}], changedCount, stored, thisRun?}], recorded,
-problems}`.
-
-Arguments:
-  command     the command to run, after an optional --
-
-Options:
-  --why       explain each task the command ran against its earlier runs
-  -h, --help  display help for command
 ```
 
 </details>
@@ -1317,7 +2322,7 @@ Usage: `wf cache event [options] <layer> <phase>`
 Examples:
 
 ```sh
-wf cache event nx restore --outcome error --key "$KEY" --reason "actions/cache/restore failed"
+wf cache event pnpm restore --outcome error --key "$KEY" --reason "actions/cache/restore failed"
 ```
 
 <details><summary>Full help</summary>
@@ -1337,39 +2342,22 @@ RUNNER_TEMP) it records nothing.
 Loud, not red: for outcome error or timeout it prints a workflow annotation on
 stdout, before its JSON, and a red line in the job's step summary:
 
-  ::error title=cache restore failed::layer=nx key=<key> reason=<text>
+  ::error title=cache restore failed::layer=<layer> key=<key> reason=<text>
   ::error title=cache save failed::layer=<layer> key=<key> reason=<text>
 
-A restore of the nx layer that matched a key and left 0 entries in ~/.nx/*/cache is an
-error too ("matched <key> and restored 0 entries"). A save of the nx layer that was
-skipped while the job ran and passed tasks is an error, because those results are
-lost to the next run (`wf cache gate nx` decides saves and never skips one while a task ran,
-so it only happens over the size limit):
-
-  ::error title=cache save skipped::layer=nx key=<key> reason=<why>; <n> task(s) ran and passed, and their results are not saved
-
-Layers: nx, sccache, pnpm, metro, playwright, references; a name with a stage after
-the layer (`sccache-flow-tests`) is that layer with that stage, any other name is the
+Layers: targets, compiler, packages, bundler, browsers, references; a name with a stage after
+the layer (`packages-flow-tests`) is that layer with that stage, any other name is the
 layer `other`. The lineage columns come from the job (GITHUB_WORKFLOW, GITHUB_JOB,
 GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT) and --stage: a stage ending in `-<n>of<m>` is the
 stage and its shard (`core-tests-1of3`).
 
-For the nx layer a restore also takes a snapshot of Nx's local cache (the entries of
-~/.nx/*/cache, the hashes in the cache_outputs table of ~/.nx/*/databases/*.db, the
-size of the -wal file) into $RUNNER_TEMP/nx-cache.restore.json and exports
-WF_CACHE_RESTORE_FILE, WF_CACHE_STAGE and WF_CACHE_RESTORED_KEY to the job. A task
-that ran later is recorded (CI_TASK) with whether its hash was in the restored
-directory and in the table, which is what tells "the entry was there and Nx ran the
-task anyway" from "the entry was never there".
-
 Output: one JSON object {ok, recorded, layer, phase, outcome, reason, problem,
 annotation, event: {run, attempt, workflow, job, stage, shard, layer, phase,
-keyRequested, keyMatched, matchKind, sizeBytes, durationMs, outcome, reason, entries,
-dbRows, walBytes}}. problem is null, or restore-error, restore-timeout, restore-empty,
-save-error, save-timeout or save-skipped-tasks-ran.
+keyRequested, keyMatched, matchKind, sizeBytes, durationMs, outcome, reason}}.
+problem is null, or restore-error, restore-timeout, save-error or save-timeout.
 
 Arguments:
-  layer       the cache layer, or layer-stage (nx, sccache-flow-tests, pnpm, ...)
+  layer       the cache layer, or layer-stage (packages, packages-flow-tests, ...)
   phase       restore or save
 
 Options:
@@ -1386,113 +2374,44 @@ Options:
   --duration-ms <n>    how long the step took
   --started-ms <n>     when the step started (epoch ms): the duration is measured from it
   --reason <text>      what a failure, a timeout or a skipped save says for itself
-  --entries <n>        entries in the cache directory (default for nx: counted)
-  --entries-before <n> entries when the restore ended, for the save's decision
-  --snapshot-file <p>  where the nx snapshot goes (default $RUNNER_TEMP/nx-cache.restore.json)
   --path <p>...        the directories the layer moves, to measure their size
   -h, --help           display help for command
 ```
 
 </details>
 
-#### `wf cache gate`
+#### `wf cache compiler`
 
-Decide whether a CI job's Nx cache is saved: a task ran, or Nx's table or entries changed
+Run a command with Rust compiles served from the shared store
 
-Usage: `wf cache gate [options] <layer>`
+Usage: `wf cache compiler [options] <command...>`
 
 Examples:
 
 ```sh
-wf cache gate nx --max-mb "$MAX_MB" --key "$KEY" --stage "$STAGE"
+wf cache compiler -- cargo build -p wf-kit
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf cache gate [options] <layer>
+Usage: wf cache compiler [options] <command...>
 
-Decide whether a CI job's Nx cache (layer nx, the only one) is saved after its test
-stage. The nx-cache action calls it in save mode and saves when the step output it
-writes says save=true. It always exits 0 (1 only for a command line it cannot read).
-
-Why not count entries: a task that re-runs over an entry the restore already held
-rewrites the same directory, so the count stays equal, and the row Nx wrote to the
-cache_outputs table (Nx serves a hit from that table, in
-~/.nx/<id>/databases/*.db, WAL mode) was never uploaded; the next run restored the
-same state and ran the same task again.
-
-The verb flushes the WAL first (PRAGMA wal_checkpoint(TRUNCATE) on every
-~/.nx/*/databases/*.db, so the archive's database file holds the rows), then saves
-when any of these holds, against the snapshot the restore left
-($WF_CACHE_RESTORE_FILE, else $RUNNER_TEMP/nx-cache.restore.json, else an empty
-restore):
-  - a task of this job's ledger ran (was not a hit) and passed
-  - the row count of cache_outputs changed
-  - the newest created_at of cache_outputs moved
-  - the listing of ~/.nx/*/cache changed
-It does not save when ~/.nx/*/cache and ~/.nx/*/databases together exceed --max-mb
-(a warning; and an error annotation when tasks ran, see `wf cache event`), or when
-nothing changed.
-
-Every skip is recorded as a row of CI_CACHE_EVENT (phase save, outcome skipped,
-the reason); a save carries its reason through the action's `Record the save` step
-(the step output `why`). A skip while tasks ran and passed prints
-`::error title=cache save skipped::` (problem save-skipped-tasks-ran).
-
-Writes to $GITHUB_OUTPUT: save=true|false and why=<reason>; one line to
-$GITHUB_STEP_SUMMARY.
-
-Output: one JSON object {ok, save, reason, mb, maxMb, tasksRan, restoreSnapshot,
-entries: {before, now, added, removed}, dbRows: {before, now}, dbCreated: {before,
-now}, checkpoint: [{db, frames, error}], event}. event is the recorded skip (see
-`wf cache event`) or null.
-
-Arguments:
-  layer       nx
-
-Options:
-  --max-mb <n>           the size above which nothing is saved (default 3072)
-  --key <key>            the key the save would use, for the recorded skip
-  --stage <name>         the stage and shard (default $WF_CACHE_STAGE)
-  --snapshot-file <p>    the restore's snapshot (default as above)
-  -h, --help             display help for command
-```
-
-</details>
-
-#### `wf cache sccache`
-
-Run a command with Rust compiles served from the bucket
-
-Usage: `wf cache sccache [options] <command...>`
-
-Examples:
-
-```sh
-wf cache sccache -- cargo test -p wf-kit
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache sccache [options] <command...>
-
-Run a command with Rust compiles served from the bucket. A loopback WebDAV server
-starts (sccache's backend uses one endpoint, the bucket has a read link and a
-write link, so the server routes between them), and RUSTC_WRAPPER=sccache,
-CARGO_INCREMENTAL=0, SCCACHE_WEBDAV_ENDPOINT, SCCACHE_WEBDAV_TOKEN and a free
-SCCACHE_SERVER_PORT go into the command's environment. When the command exits the
-run's own sccache server is stopped and its hit and miss counts printed. The
-command's exit code is this verb's. Needs sccache on PATH and the two links; without
-either the command runs with uncompiled-cache semantics and one line says why.
+Run a command with Rust compiles served from the shared store. A loopback server
+starts in front of the store, the compiler cache starts behind a free port of this
+run, and the command gets the environment that sends its compiles there. When the
+command exits both stop. The command's exit code is this verb's. A store that cannot
+be used, or a compiler cache that is not installed, fails the verb before the
+command starts.
 
 A hit costs one request, a miss one read and one write; the run is capped by
-`sccache.requestsPerRun` and `bytesPerRun` in clis/blob-cache/data/budget.json.
-Keep CARGO_TARGET_DIR the same between runs: a compile's key includes it.
+`requestsPerRun` and `bytesPerRun` of the `compiler` row in
+clis/blob-cache/data/budget.json. Keep CARGO_TARGET_DIR the same between runs: a
+compile's key includes it.
 
-Output: the command's own, then stderr lines `wf: compile cache {gets, puts, store}`
-and `wf: sccache {hits, misses, writeErrors}`.
+Output: the command's own, then one stderr JSON event `cache.session.finished` of
+kind `compiler`. `compiler` has hits, misses and writeErrors. `webdav` has gets, puts
+and failures. `store` has provider counters, latency and write verification.
 
 Arguments:
   command     the command to run, after an optional --
@@ -1520,21 +2439,17 @@ wf cache status --json
 ```text
 Usage: wf cache status [options]
 
-What the build cache holds and has used against its caps: the bytes stored in the
-bucket and the requests this month, against clis/blob-cache/data/budget.json.
-Exits 1 above either cap. Needs the operator's `oci` and ~/.oci, so it runs in
-the sandbox; nothing unattended depends on it.
-
-The bytes are the bucket's approximate size (`oci os bucket get`); the requests
-are OCI Monitoring's AllRequests for the dedicated bucket, summed from the first
-of this month (UTC), which lags by about a day.
+What the build cache holds against its caps: the bytes stored in the Azure
+container `clis/blob-cache/data/store-prices.json` names, against
+clis/blob-cache/data/budget.json. Exits 1 above the cap. Needs the `az` CLI and
+`az login`; nothing unattended depends on it.
 
 Output: one JSON object on stdout, with or without --json: {ok, storedBytes,
 storedBytesCap, objects, requestsThisMonth (null when the store reports none),
 requestsPerMonthCap, layers, over: ["storedBytes" | "requestsPerMonth"]}. ok is false
-when over is not empty. layers is one row per cache layer (nx, pnpm, probe, sccache,
-metro) with {bytes, objects, ttlDays} from one object listing, or null when the
-listing is unavailable. A failure (no oci, no key, a call refused) prints
+when over is not empty. layers is one row per layer (targets, compiler, probe)
+with {bytes, objects, ttlDays} from one object listing, or null when the listing
+is unavailable. A failure (no az, no login, a call refused) prints
 {ok: false, error} and exits 1.
 
 Options:
@@ -1561,7 +2476,7 @@ wf cache gc --evict-to 1500000000
 Usage: wf cache gc [options]
 
 Delete cache objects. The bucket's lifecycle rules expire entries by age on
-their own; this is for an overrun. Needs the operator's `oci` and ~/.oci. Give
+their own; this is for an overrun. Needs the operator's `az` login. Give
 exactly one option. The generation pointer (meta/generation) is never deleted by
 --evict-to, nor by a --prefix that does not start with meta/: losing it would
 send every reader back to generation 0.
@@ -1569,7 +2484,7 @@ send every reader back to generation 0.
 Output: one JSON object on stdout {ok, deleted, freedBytes, storedBytes}, the
 bytes counted from the object listing; ok is false, with exit 1, when --evict-to
 could not reach its target. With --status {ok, storedBytes, objects}, counted the
-same way, and nothing is deleted. A failure (no oci, no key, a call refused)
+same way, and nothing is deleted. A failure (no login, a call refused)
 prints {ok: false, error} and exits 1; a malformed line exits 2.
 
 Options:
@@ -1591,7 +2506,7 @@ Usage: `wf cache purge [options] <kind>`
 Examples:
 
 ```sh
-wf cache purge nx
+wf cache purge targets
 ```
 
 <details><summary>Full help</summary>
@@ -1602,7 +2517,7 @@ Usage: wf cache purge [options] <kind>
 Start a new, empty generation: every reader and writer moves to it at once, with
 no list and no delete, and the old entries expire by the bucket's lifecycle. Use
 it for a cached wrong result. The generation is one number in meta/generation, so
-a purge starts every kind over; <kind> (nx, sccache, pnpm or metro) names what it is for and is
+a purge starts every kind over; <kind> (targets or compiler) names what it is for and is
 checked. Needs both planes of the build cache stores (BUILD_CACHE_READ_STORES to read the number and
 BUILD_CACHE_WRITE_STORES to write the next one to every store, or the legacy
 BUILD_CACHE_*_PAR_URL; the environment, then the vault). Unlike a run it does not ask for a clean tree on origin/dev: it writes no
@@ -1612,106 +2527,7 @@ Output: one JSON object on stdout {ok, kind, generation}. A failure prints
 {ok: false, error} and exits 1; an unknown kind exits 2. No verb prints a link.
 
 Arguments:
-  kind        nx | sccache | pnpm | metro
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf cache restore`
-
-Fill an empty local pnpm store (pnpm) or app build directory (metro) from the bucket
-
-Usage: `wf cache restore [options] <kind>`
-
-Examples:
-
-```sh
-wf cache restore pnpm
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache restore [options] <kind>
-
-Fill an empty local pnpm store from the bucket before `pnpm install`, or (kind metro) the app's build directory
-(frontend/mla-tamagui/node_modules/.cache/app-build: Metro's transform cache and tsc's build info) before an export or a typecheck, so a
-recreated VM or a fresh checkout fetches nothing it already has. It does nothing
-when the local store (metro: the app-build directory) is not empty, as it is on a runner whose checkout persists, and then asks the bucket nothing. Needs only
-the read stores (BUILD_CACHE_READ_STORES or BUILD_CACHE_READ_PAR_URL: the environment, then the vault). The
-store is the path `pnpm store path` prints, so npm_config_store_dir applies. The
-object is unpacked beside the store and moved into place whole, so a download or
-archive that breaks leaves the store as it was.
-
-Any problem with the bucket (no link, unreachable, no object, over budget) is a
-cold run: exit 0. Only a step on this machine that failed (pnpm missing, tar
-failed, no room) exits 1.
-
-Output: one JSON object on stdout {ok, kind, restored, bytes, reason, ms} where
-reason says why nothing was restored (local store not empty, no object, store
-not used: no link, unreachable, credential, budget or disabled, or the failed
-step) and null when the store was filled.
-
-Arguments:
-  kind        pnpm | metro
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf cache save`
-
-Upload the pnpm store after a green install, or the app build directory after a build
-
-Usage: `wf cache save [options] <kind>`
-
-Examples:
-
-```sh
-wf cache save pnpm
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf cache save [options] <kind>
-
-Upload the pnpm store as its one object (store-<layout>.tar.gz, overwritten in
-place, at most 1 GiB) and then the sidecar beside it that records the lockfile.
-Run it right after `pnpm install --frozen-lockfile`. It saves only when all of
-these hold, and asks the bucket nothing until the first three do:
-  the write guard allows it (clean tree, HEAD on origin/dev, pinned node and
-    pnpm; see `wf cache --help`)
-  node_modules/.pnpm/lock.yaml, which pnpm writes when an install completes, is
-    the same file as pnpm-lock.yaml (so the install was a green one of this
-    lockfile)
-  the local store has content
-  the lockfile's sha256 differs from the one in the sidecar, or the object is
-    missing (it expired by lifecycle)
-Needs both planes of the build cache stores (BUILD_CACHE_READ_STORES and
-BUILD_CACHE_WRITE_STORES, or the legacy BUILD_CACHE_*_PAR_URL); the object goes to every store.
-
-Any problem with the bucket is a cold run: exit 0. Only a step on this machine
-that failed (pnpm missing, tar failed) exits 1.
-
-Output: one JSON object on stdout {ok, kind, saved, bytes, lockfileSha256,
-reason, ms} where bytes is the archive's size and reason says why nothing was
-saved (guard refused, no green install of this lockfile, local store empty,
-lockfile unchanged since the saved object, over the size cap, store not used: no
-link, unreachable, credential, budget or disabled, or the failed step) and null
-when the store was saved.
-
-Kind metro: uploads frontend/mla-tamagui/node_modules/.cache/app-build as app-build.tar.gz (at most 256 MiB,
-overwritten in place) when the write guard allows it, the directory has content and its fingerprint (file names
-and sizes) differs from the saved one.
-
-Arguments:
-  kind        pnpm | metro
+  kind        targets | compiler
 
 Options:
   -h, --help  display help for command
@@ -1731,7 +2547,6 @@ Usage: `wf check [options]`
 |---|---|
 | `--staged` | the lefthook pre-commit gate: lint, simplicity budget, wf bundle freshness, affected typecheck and tests, cassette sets, secrets |
 | `--budget` | the simplicity budget only |
-| `--cargo-inputs` | JSON list of the packages whose test:flow or test:integration only runs cargo; fails on one whose Nx inputs lack `{ "externalDependencies": [] }` (the npm layout differs by CPU, so the gate's hash never matches CI's) |
 | `--visual` | visual gate over changed routes: screenshots vs baselines, console errors, vision judges |
 | `--drift` | fail when the generated agent config or the editor bundle is stale |
 
@@ -1752,44 +2567,25 @@ that mode.
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
-                     references, wf bundle freshness, affected typecheck and
-                     tests, cassette sets, secrets. A staged file of a cassette
+                     references, cassette sets, secrets, and the targets a commit
+                     waits for: lint and unit tests of the packages the staged
+                     files are in, and the type check of whatever reads them. A staged file of a cassette
                      set, of `clis/mimic`, `tooling/mimic-drivers` or the Orca
                      pin runs `wf mimic verify --all` (`--live` too when the
                      reference's code or pin changed and its toolchain is
                      installed), and a staged file under a fixture tree (a
                      directory with a `fixture-provenance.json`) runs `wf
-                     mimic verify --fixtures <dir>`. Lint, typecheck, unit and flow tests run
-                     as `nx run-many`, so a task whose inputs hash like an
-                     earlier pass (this checkout's, or one the shared build
-                     cache holds: `wf cache --help`) replays, and the line
-                     `verify: nx <targets> over <n> projects: <h> of <t> tasks
-                     replayed from the cache` says how many. The run writes to
+                     mimic verify --fixtures <dir>`. A target
+                     with an earlier pass of the same inputs (this checkout's,
+                     or one the shared build cache holds: `wf cache --help`)
+                     replays, and the line `verify: <n> targets, <r> replayed`
+                     says how many. The rest runs in CI, or by hand with
+                     `wf run --changed`. The run writes to
                      the shared cache only when the tools match mise.toml, HEAD
                      is on origin/dev and nothing unstaged or untracked is in
                      the tree; otherwise it says why on stderr and reads only,
                      so a stale sandbox never seeds it
-  --pushed           the lefthook pre-push gate: what CI would run for the
-                     commits being pushed, in the stages the sandbox can run
-                     (typecheck-lint-unit-tests, flow-tests, integration-tests,
-                     browser-e2e-tests), through the same Nx cache, so CI
-                     replays their passes. It also runs the crates' live-model
-                     e2e (cli-e2e-tests) so CI replays it; a vault without the
-                     model key fails the push before any stage, and only
-                     WF_PUSH_CLI_E2E=0 leaves it out. A browser test that would run needs
-                     the export CI builds, so the gate joins the tailnet
-                     (`wf vm net up`), waits for the services the tests call,
-                     bakes their addresses and the vault's gateway token into
-                     `wf test prepare --web`, and stops the push naming what is
-                     missing; an all-replay browser stage needs none of it. Plans
-                     `--changed --base origin/dev` (`--base <ref>` changes it),
-                     runs each stage with `wf test run --stage`, and exits 1
-                     when one fails, which stops the push. A push to dev (read
-                     from the ref lines git gives the hook) writes its passes
-                     to the shared cache from a clean tree; any other push
-                     only reads. The deploys, the services' e2e and the browser
-                     and Android tests still run in CI
-  --budget           the simplicity budget only
+  --budget           the simplicity budget only; it also lints the workflows (actionlint)
   --workspace-crossings  JSON list of the path dependencies that cross a Cargo
                      workspace boundary; fails on one not in
                      clis/pipeline/data/workspace-crossings.json or an entry
@@ -1812,28 +2608,55 @@ Options:
                      (one file per binding, bigint is z.number(), a stale,
                      missing or orphaned one fails); --write regenerates them;
                      --bindings also re-exports the bindings from the Rust types
-                     (cargo test) and fails when bindings/ differs
+                     (cargo test) and fails when bindings/ differs.
+                     SQL that names a table of such a package fails anywhere
+                     else but in a test
   --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
                      stale release build) instead of ${CARGO_TARGET_DIR:-clis/
                      target}/debug/wf-lazy: a bare `wf` command or `command -v
                      wf` in a lefthook.yml job or an .lefthook script. Fails on
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
+  --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
+                     a target run without its cache: the repo-root
+                     .cargo/config.toml must name the compiler cache as wrapper; a
+                     tracked file must not override or remove the wrapper, skip
+                     the results of targets, turn a target's cache off, carry a
+                     compile-cache switch or an `off` cache driver; a CI job
+                     that checks out installs it (setup-job does); a
+                     Dockerfile stage runs cargo through the wrapper; a
+                     workflow, an action or a git hook builds, tests and
+                     checks only through wf run; a workflow or an action
+                     sets up the Node, and package.json the package manager,
+                     that mise.toml pins. Each
+                     finding names file:line and the fix. Fails on one not in
+                     clis/pipeline/data/build-cache-known.json (each entry has a
+                     reason; the list only shrinks; --write-known rewrites it).
+                     Docs, references/ and tests/ are not read
+  --tool-names       JSON report of the build, test and CI tools that code names
+  --complexity       JSON report of the Rust functions with more than 30 ways through them
+                     outside their adapters. clis/pipeline/data/tools.json lists
+                     each role, its tools' names and the files that may use
+                     them; everything else says the role. Fails on any: there is
+                     no exception list. Comments, docs, tests, .github/, .agents/
+                     and infra/ are not read
+  --waits            JSON report of arbitrary waits (a sleep, a timer promise or
+                     a literal test timeout) outside the helpers in libraries/waits
+                     (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
+                     Fails on any: there is no allowance list
+  --unbounded        JSON report of calls with no deadline (a reqwest client, a
+                     cli_http request, a child process waited on, a fetch, a curl)
+                     in Rust, TS and shell. Fails on one not in clis/pipeline/
+                     data/unbounded-known.json (the list only shrinks;
+                     --write-known rewrites it)
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
-                     generated-region drift, as JSON; --strict exits 1 on a
-                     finding not in layout-known.json; --write regenerates the
-                     generated regions. A pass proves shape and edges only:
-                     that each package is listed, sits the way its type says
-                     and imports only what its type allows. It says nothing
-                     about behaviour, naming inside a ring or test coverage.
-  --task-config      Check the resolved Nx graph for lint coverage and valid
-                     cache configuration. Runs no package tasks or remote cache calls.
-                     The staged gate runs it when task configuration changes.
-  --cargo-inputs     JSON list of the packages whose test:flow or test:integration
-                     only runs cargo; fails on one whose Nx inputs lack
-                     { "externalDependencies": [] } (the npm layout differs by
-                     CPU, so the gate's hash would never match CI's)
+                     generated-region drift, as JSON; --strict exits 1 on
+                     any finding; --write regenerates the generated regions.
+                     A pass proves shape and edges only: that each package is
+                     listed, sits the way its type says and imports only what
+                     its type allows. It says nothing about behaviour, naming
+                     inside a ring or test coverage.
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle
@@ -1852,11 +2675,15 @@ Options:
 
 </details>
 
+### `wf check --build-cache`
+
+Checks that Cargo uses the compiler cache, targets keep caching enabled, CI jobs install the compiler cache, and Docker build stages use it. Prints stable JSON with findings, file/line locations, and fixes; exits nonzero for an unrecorded violation. The explicit exceptions in `clis/pipeline/data/build-cache-known.json` may only shrink. Also runs in the local budget gate and CI root typecheck.
+
 ## ci
 
 ### `wf ci`
 
-What a workflow tells people about its own run: `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev (never a gate), `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the sealed CI database.
+What a workflow decides and tells people about its own run: `wf ci plan` plans its jobs, `wf ci run` runs one of them, `wf ci comment` posts what failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that everything the run needs is live, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db` keeps the CI database.
 
 Usage: `wf ci [options] [command]`
 
@@ -1871,35 +2698,50 @@ wf ci
 ```text
 Usage: wf ci [options] [command]
 
-What a workflow decides and tells people about its own run: `wf ci plan` plans the tests, deploy legs and capture jobs of a push, `wf ci comment` posts what
+What a workflow decides and tells people about its own run: `wf ci plan` plans the jobs, deploy legs and capture jobs of a push, `wf ci run` runs one of those jobs, `wf ci comment` posts what
 failed in a red CI run on the pushed commit, `wf ci live` keeps the run's one pull
-request comment up to date, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
-everything the run needs is live, `wf ci audit` is the nightly audit of CI on dev
-(never a gate), `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
-keeps the sealed CI database (test runs, usage of the commands, health reports, the ledger).
+request comment up to date, `wf ci prune` removes the comments of older heads, `wf ci tidy` frees the runner's disk, `wf ci preflight` checks first that
+everything the run needs is live, `wf ci timings` and `wf ci progress` read what a run's jobs took, `wf ci resources` what their runners did meanwhile, `wf ci concurrency` how many runner slots are taken, `wf ci failed` names the step of the running job that went red, `wf ci cache-health` fails a run whose cache layers broke and `wf ci db`
+keeps the CI database (test runs, usage of the commands, health reports, the ledger).
 
 Options:
   -h, --help           display help for command
 
 Commands:
-  plan <what> [options] Plan a push: tags, tests, legs, mimic.
+  plan <what> [options] Plan a push: jobs, report, tests, legs, mimic.
+  run [options]        Run the targets one job of the plan has.
+  review <plan|ask|post>
+                       What a model finds in the code a push added, as an
+                       advisory review on the pull request.
   live [start]         Update the run's one comment on the pull request.
+  prune [options]      Delete the CI comments of older heads from the pull
+                       request.
   tidy [options]       Free the runner's disk when it is filling.
   preflight [options]  Check at the start that the cache, secrets, services and
                        runner are live and valid.
-  audit [options]      Nightly audit of CI on dev: one JSON verdict with the
-                       findings and their next steps; never fails a push.
   timings [options]    What a run's jobs and steps took; --send makes them gauges.
   progress [options]   A running run: the jobs not done, their step and time.
-  cost         What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line
+  resources [options]  What each job's runner did (CPU, memory, I/O, pressure) and
+                       what each target saw of it.
+  concurrency [options]
+                       Busy and queued runner slots of the account against the
+                       cap of 20.
+  graph [options] [workflow...]
+                       The job graph of workflow files, reusable workflows
+                       expanded and stage-gated jobs dropped.
+  cost                 Blob billing, usage and explicit estimates,
+                       with a separate conservative cache-placement snapshot.
   cache-health [options]
                        Fail the run when a cache layer degraded, lost or
                        refused a write.
+  compile-timings <cargo-timing.html> --started-ms <ms>
+                       The crates a cargo build compiled, one CI unit each, so
+                       the report breaks the build step down.
   compiler-output <export-dir|bundle.js>
                        What Tamagui's compiler left in an iOS bundle: a report
                        for the run comment and the CI database.
   db <merge|record|query>
-                       The sealed CI database on the state ref.
+                       The CI database; its shared copy is a sealed SQLite file on the state ref.
   comment [options]    Comment on the pushed commit what failed in this CI run,
                        with the cause from each failed job's log.
   help [command]       display help for command
@@ -1909,84 +2751,46 @@ Commands:
 
 ### `wf ci plan`
 
-Everything the pipeline decides before its jobs run, in one place: the commit tags, the tests by stage, the deploy legs and the capture jobs of a marker.
+Plan the jobs, deploy legs and capture jobs of a push, and compare a run with its plan.
 
-Usage: `wf ci plan <tags|tests|legs|mimic> [options]`
+Usage: `wf ci plan <jobs|report|tests|mimic> [options]`
 
 Examples:
 
 ```sh
-wf ci plan tags --sha "$GITHUB_SHA" --github-output
-wf ci plan tests --changed --base last-green --github-output
-wf ci plan legs --github-output
-wf ci plan mimic --file - --github-output < message.txt
+wf ci plan jobs --sha "$GITHUB_SHA" --plan-file plan.json --step-outputs
+wf ci plan report --plan plan.json --send
+wf ci plan tests --changed
+wf ci plan mimic --file - --step-outputs < message.txt
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci plan <tags|tests|shard-keys|needs|shard-weights|legs|mimic> [options]
+Usage: wf ci plan <jobs|report|tests|mimic> [options]
 
-Everything the pipeline decides before its jobs run, in one place; the plan job of
-pipeline.yml and the mimic-record and track-contracts workflows call it. Each
+Everything the pipeline decides before its jobs run, in one place; the setup job of
+ci-compiled-graph.yml calls it. Each
 subcommand prints one JSON object (exit 0) or {schema: "ci-plan/1", ok: false, error,
-next} (exit 2 for a refusal); with --github-output it also appends the step outputs
+next} (exit 2 for a refusal); with --step-outputs it also appends the step outputs
 its jobs read to $GITHUB_OUTPUT.
 
-                         --area mobile|cli|backend keeps one area's tests (the app and the workspace root, clis/, the rest) for a core workflow of its own.
-  shard-weights [--write] [--sealed-file <path>] [--out <path>]
-                         the flow, typecheck, integration, cli-e2e, browser and Android units' costs as the CI database measured them (the shard runner's own
-                         spans, `CI_UNIT`; a unit with none falls back to its Nx tasks, `CI_TASK`; the median over runs, in seconds), merged into
-                         data/shard-weights.json; without --write it only prints them.
-  shard-weights --report [--run <id>] [--send] [--sealed-file <path>]
-                         the split of one run (default the newest in CI_UNIT) set against what it measured: per stage and re-dealt shard (spans do not
-                         record their shard) the seconds the committed weights predicted and the seconds the units took, as JSON and a markdown `table`; --send also gives them as the gauges
-                         ci.shard.predicted_s and ci.shard.actual_s. The run's comment carries the same table.
-  shard-keys --stage <s> --count <n> --plan <file> [--units]
-                         one key per shard (a JSON array) from the crates it runs, the same in every commit that plans the same crates: the
-                         integration shards' concurrency group: the crates plus a fingerprint of their inputs, so a later commit with the same crates and inputs queues
-                         behind the earlier one and a changed crate starts at once. [--repo <dir>] for the repository. --units prints each shard's unit names instead
-                         (a JSON array of arrays), so the shards' union can be set against the plan's whole list.
-  needs --stage core --shard <i> --count <n> --plan <file> [--github-output]
-                         the tools the core-tests machine of shard i installs, {playwright, ffmpeg, restic-sqlite, bun, java, rust, references, opencode,
-                         browser-harness} as booleans: the union over the units of flow shard i and typecheck-lint-unit-tests shard count+1-i (data/test-needs.json);
-                         a unit the data does not list needs every tool. --github-output appends the same keys to $GITHUB_OUTPUT.
-  tests [options]        every test a change needs, by CI stage; runs nothing. Scope: --all, --changed [--base <ref>] (default
-                         HEAD~1; `last-green`: the newest commit on dev whose CI passed, via gh), or e2e test names; [--sha S]. Package tests (flow test:flow, integration
-                         test:integration, typecheck, lint, unit test:unit, deployment-verification test:verify:deployed) follow pnpm's
-                         dependency graph from the changed files; flow and integration run in the flow-tests stage. The
-                         workspace root gets a typecheck when a file outside every package changed. Every focused e2e test is
-                         planned, whatever changed (`platform: android, browser` makes it a test on each harness);
-                         --platform android|browser keeps one harness's. --force all|<a,b>: also plans every test (all), or
-                         the tests of the named packages, crates and e2e tests, whatever changed (why: forced). --json
-                         prints {sha, base, stages: {<stage>: [{kind: flow|integration|typecheck|lint|unit|deployment-verification,
-                         package, dir, script, command, why[]} | {kind: flow, crate, dir, manifest, command, why[]} | {kind: e2e,
-                         platform, name, script, against, units[], why[]}]}, tests[]}; `why` says what picked it ("focused",
-                         "changed", "depends on lib (pnpm)"). --github-output also appends
-                         plan=<json> and <stage_with_underscores>=<count> to $GITHUB_OUTPUT
-  legs [--force] [--also <a,b>] [--since <sha>] [--github-output]
-                         print which services a push must deploy, each with why, and
-                         whether it publishes an EAS Update: {"legs":[{"app","why":[...]}],
-                         "easUpdate":{"publish","why":[...]}}. A service is planned when the hash of its
-                         images and compose project differs between the commit it runs and HEAD
-                         (or that commit is unknown or not in the checkout). The update is published when the
-                         app's package graph (and the lockfile entries it reaches) changed since
-                         the commit of the branch's latest-dev.json pointer (eas/ in refs/wf/state), when a tailnet name
-                         that update baked in has moved, or when that commit cannot be read or
-                         the changed packages cannot be listed; a rotated backend token is not
-                         seen, publish it with --force (--force: all legs and the update; --also <a,b>: those services too, changed or not;
-                         --since <sha>: compare with that commit instead of what
-                         the pointer names, asking the state ref nothing, so no tailnet name is checked either; --github-output:
-                         append legs= and eas_update= to $GITHUB_OUTPUT)
-  tags [--sha <commit>] [--services <a,b>] [--fresh] [--github-output]
-                         the tags of the commit message (default HEAD): [ci:flow,unit,service,browser,android]
-                         limits the test jobs, [services:changed] (default) plans what the push changed,
-                         [services:all] every test and service, [services:a,b] also the tests and legs of those
-                         names (--services adds names), [cache:no] or --fresh runs everything without the caches.
-                         Prints {ci, run: {flow, unit, service, browser, android}, services, force_tests,
-                         force_ship, fresh, warnings}; --github-output appends run_<job>=, force_tests=,
-                         force_ship= and fresh=
-  mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--github-output]
+  jobs [--sha S] [--plan-file <file>] [--db-file <path>] [--step-outputs]
+                         the jobs of one run: every target CI runs that has no earlier pass with the same inputs, priced by what it
+                         took in earlier runs and packed into jobs of about five minutes. The plan names each target's hash, why it
+                         runs and whether its time was measured; the targets that passed before are under `saved`. A cache store that
+                         cannot answer is an error; one its spending stop switched off means everything runs. A commit with the
+                         trailer `E2E-Fresh: browser|android|all` runs those tests although they passed. --step-outputs appends
+                         <group>=true|false and <group>_matrix= for the groups tests, browser and android.
+  report --plan <file> [--run <id>] [--db-file <path>] [--send]
+                         the plan of a run against what its jobs did: each job's expected and actual seconds, and under
+                         `hashedDifferently` the targets that read something in their job the plan did not see, so that their pass is
+                         never found. --send emits the ci.shard.predicted_s and ci.shard.actual_s gauges.
+  tests [<name>...] [--all | --changed [--base <ref>]] [--sha S] [--platform android|browser|ios] [--json]
+                         the browser and device tests (e2e/*.lua), each with whether it is selected: by name, all, or those a change
+                         since <ref> (default HEAD~1) reaches. Prints {sha, tests: [{name, script, platform, against, focus,
+                         selected}]}.
+  mimic [--message <text> | --file <path|-> | --sha <commit>] [--root <dir>] [--step-outputs]
                          the capture jobs of the marker in a commit message (default: HEAD), one per set; the
                          grammar and the checks are those of mimic-plan-core. A message without a marker plans
                          nothing ({go: false}).
@@ -2005,10 +2809,106 @@ its jobs read to $GITHUB_OUTPUT.
                          cassette and a [candidate] fails with the rule it breaks (exit 2).
                          Prints {go, action: record|replay|null, chunk?, fresh?, rows?, sets: [names],
                          matrix: {include: [{name, dir, provision, drivers, node, python, go, rust, checkpoint,
-                         candidates}]}, warnings, next}; --github-output appends go=, action=, chunk=, rows=,
+                         candidates}]}, warnings, next}; --step-outputs appends go=, action=, chunk=, rows=,
                          fresh= and matrix=
 
 Options:
+  -h, --help           display help for command
+```
+
+</details>
+
+### `wf ci review`
+
+What a model finds in the code a push added, as an advisory review on the pull request.
+
+Usage: `wf ci review plan|ask|post [options]`
+
+Examples:
+
+```sh
+wf ci review plan --base origin/main
+wf test backends up --only rca-service,rca-exec > .agents/tmp/backends.json
+wf ci review ask --base origin/main --backends .agents/tmp/backends.json --out .agents/tmp/findings.json
+wf ci review post --findings .agents/tmp/findings.json --dry-run
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci review plan|ask|post [options]
+
+A model reads the code a push added and judges it against the repo's qualitative
+rules; what it finds becomes one advisory review on the branch's open pull
+request, each finding on its line. Three steps, so that the model runs in a step
+of the job that holds no credential:
+
+  plan  names the commits: from the last finished run of the workflow (pushes a
+        waiting run replaced are read too) to this one, and how many questions
+        their code makes. Documents, lock files, fixtures and generated code are
+        left out. Asks no model.
+  ask   hands each question to the rca service `wf test backends up` started and
+        writes the findings to --out. At most 6 questions of 40 KB, 3 at once; a
+        larger push says how many were left out.
+  post  posts the findings no earlier review holds, as one review. It never
+        edits or deletes, and without a new finding it posts nothing.
+
+Each prints one JSON line; exit 1 when it is not `ok`:
+  plan  {ok, base, head, files, parts, partsDropped}
+  ask   {ok, base, head, files, parts, partsDropped, errors, findings: [{path,
+        line, rule, message, added, fingerprint}]}
+  post  {ok, findings, posted, change, review}
+
+Options:
+  --base <commit>      plan, ask: review from here (plan's default: the last
+                       finished run's commit, else the parent of the head)
+  --head <commit>      plan, ask: review up to here (default: the job's commit,
+                       else HEAD)
+  --step-outputs       plan: set the step's outputs base and parts
+  --backends <file>    ask: what `wf test backends up` printed
+  --out <file>         ask: where the findings go
+  --deadline <time>    ask: how long one question may take (default 8m)
+  --findings <file>    post: the file `ask` wrote
+  --dry-run            post: say what is new and post nothing
+  -h, --help           display help for command
+```
+
+</details>
+
+### `wf ci run`
+
+Run the targets one job of the plan has.
+
+Usage: `wf ci run --job <name> --plan <file> [--out <dir>]`
+
+Examples:
+
+```sh
+wf ci plan jobs --plan-file .agents/tmp/plan.json
+wf ci run --job "tests 3/12" --plan .agents/tmp/plan.json
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf ci run --job <name> --plan <file> [--out <dir>]
+
+Runs the targets one job of the plan has (`wf ci plan jobs --plan-file`). A target another
+job passed meanwhile is replayed. What the targets print goes to stderr; the job's rows (each
+target and each test that failed or was slow) go to its own part of the CI database, which the
+report job merges. A test that failed and then passed in the same job fails the job: it is
+flaky.
+
+For a browser or device job, every recording lands under --out (default .agents/tmp/ci-run)
+and summary.json there lists them.
+
+Prints {ok, job, ran, replayed, failed: [targets], flaky: [tests], seconds, expectedSeconds};
+exit 0 only when every target passed.
+
+Options:
+  --job <name>         the job's name in the plan, e.g. "tests 3/12"
+  --plan <file>        the plan
+  --out <dir>          where the recordings of a browser or device job go
   -h, --help           display help for command
 ```
 
@@ -2149,9 +3049,8 @@ this run's is edited in place and made when the run has none. Every job of the C
 calls it when it starts, the wf-build job first (`start` is the same, spelled for
 that job), and the report job ends the run with `wf ci comment`.
 
-With WF_CI_DASHBOARD_URL set the comment is the dashboard link with the
-counts of the commit's runs, which change only when a run starts or ends: then
-only `start` posts, and `wf ci live` without it makes no API call.
+With WF_CI_DASHBOARD_URL set the comment is a link to the CI dashboard, which
+changes only when a run of a new commit starts or ends: then only `start` posts, and `wf ci live` without it makes no API call.
 
 Nothing is posted when the branch has no open pull request. A failure to comment
 is reported on stderr and never fails the step: exit 0 either way.
@@ -2196,7 +3095,7 @@ to finish is not live and valid. Checks run in parallel:
   workspace       no file differs from the commit (the build cache refuses
                   writes from a dirty tree)
   toolchain       the node, pnpm and Rust versions mise.toml pins are the ones
-                  installed (Nx hashes them)
+                  installed (target hashes include them)
   env             GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SHA
   secrets         every secret of the `ci` group (groups.json) is present and
                   usable (`wf secret verify --for ci`)
@@ -2204,12 +3103,10 @@ to finish is not live and valid. Checks run in parallel:
                   all of them and read back from each; an unreachable store
                   fails and names itself, no store declared passes
   ledger          the database answers and the ledger's tables exist (a
-                  warning only: the audit skips its task checks without it)
+                  warning only: the budget skips its task checks without it)
   remote-chat-agent
                   /health answers (a warning only)
-  runner-disk     10 GB free on the checkout's volume
-  runner-memory   1 GB available
-  github          the token is valid and 200 API calls are left
+  ci-host         the token is valid and 200 API calls are left
 
 Prints one JSON line {ok, failed: [names], checks: [{check, ok, required,
 detail, next}]} and a table in the job summary; exit 1 when a required check
@@ -2222,7 +3119,7 @@ WF_BLOB_CACHE=off.
 
 Options:
   --skip <names>  comma separated checks to leave out (workspace, toolchain,
-                  env, secrets, build-cache, ledger, services, runner, github)
+                  env, secrets, build-cache, ledger, services, ci-host)
   -h, --help      display help for command
 ```
 
@@ -2261,22 +3158,22 @@ Options:
 
 </details>
 
-### `wf ci cargo-timings`
+### `wf ci compile-timings`
 
 The crates a cargo --timings build compiled, as one CI unit each
 
-Usage: `wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]`
+Usage: `wf ci compile-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]`
 
 Examples:
 
 ```sh
-"$dir/wf" ci cargo-timings "$page" --started-ms "$started_ms"
+"$dir/wf" ci compile-timings "$page" --started-ms "$started_ms"
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci cargo-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
+Usage: wf ci compile-timings <cargo-timing.html> --started-ms <ms> [--stage wf-build] [--min-s 1]
 
 The crates a `cargo build --timings` compiled, as one CI_UNIT span each in the
 job-local database, so the report breaks a long build step down by crate.
@@ -2292,7 +3189,7 @@ Output: one JSON line {ok, stage, job, crates, recorded, slowest: [{crate, s}]};
 exit 1 with {ok:false, error, next} when the page cannot be read.
 
 Example:
-  wf ci cargo-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
+  wf ci compile-timings "$CARGO_TARGET_DIR/cargo-timings/cargo-timing.html" --started-ms "$start"
 ```
 
 </details>
@@ -2329,7 +3226,7 @@ Options:
 
 ### `wf ci resources`
 
-What each job's runner did and what each Nx task saw of it
+What each job's runner did and what each target saw of it
 
 Usage: `wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]`
 
@@ -2347,16 +3244,17 @@ Usage: wf ci resources [--stats <dir>] [--ledgers <dir>] [--run <id>] [--send]
 What each job's runner did while it ran, from the sampler's stats-<job>.jsonl files (the report job downloads them to
 WF_CI_RUNNER_STATS_DIR): one row per job in CI_JOB, in its sampler columns (cores, CPU average / p95 / max, I/O wait, memory and swap
 peaks, load, PSI cpu / memory / io peaks, disk read and write MB, duration, idle_s with the CPU under 25%, saturated_s with
-the CPU over 90% or CPU pressure over 20). The tasks Nx ran in a job (the CI_TASK rows in the job's own database,
+the CPU over 90% or CPU pressure over 20). The targets that ran in a job (the CI_TASK rows in the job's own database,
 <--ledgers>/ci-db-<job>/rows.sqlite, default $RUNNER_TEMP/ci-db) are joined with the samples over their interval:
-the same rows get, per task, seconds, its share of the stage's CPU seconds (Nx reports CPU per run, so it is split by
+the same rows get, per task, seconds, its share of the stage's CPU seconds (CPU is reported per run, so it is split by
 milliseconds), cores_used, how many tasks ran at once, and the CPU average and memory peak the job showed meanwhile. The
 steps `wf ci timings` kept in the job-local database (CI_STEP of the run) are laid over the same samples (a sample covers
 the seconds before its timestamp): CI_STEP holds, per step, duration_s, idle_s (CPU under 25%), saturated_s and
-iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none. The job's samples are the
-file named after the job (`core-tests (1/3)` is stats-core-tests-1.jsonl). The job is the artifact's name, taken from the
-data. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
-Prints one JSON line {ok, run, sent, jobs, tasks, steps}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
+iowait_avg; a step no sample covers has no row, and a database with no CI_STEP yet gives none, so it runs after
+`wf ci timings` has finished. A file's job is the API's (CI_JOB) name the file's first reading carries (WF_CI_JOB_NAME),
+else the job that ran on the runner it names, else only the file's name; `joined` says which. Every reading is also a
+CI_SAMPLE row. The rows go to the job-local database (`wf ci db merge` carries them on, each once).
+Prints one JSON line {ok, run, sent, jobs, joined, tasks, steps, samples}. With --send the same numbers go as gauges (ci.job.cpu_avg, cpu_p95,
 cpu_max, iowait_avg, mem_peak_mb, swap_peak_mb, psi_cpu_max, psi_mem_max, psi_io_max, idle_s, saturated_s; scope = job,
 name = workflow; and ci.step.idle_s for each step over 30 s; scope = job, name = step), best effort.
 
@@ -2403,144 +3301,6 @@ Options:
 
 </details>
 
-### `wf ci generate`
-
-One GitHub workflow from a job spec, the YAML the CI graph compiler commits
-
-Usage: `wf ci generate --spec <file> [--name <workflow>] [--out <path>]`
-
-Examples:
-
-```sh
-wf ci generate --spec jobs.json --out .github/workflows/ci.yml
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci generate --spec <file> [--name <workflow>] [--out <path>]
-
-One GitHub workflow from a job spec: the YAML the CI graph compiler commits. The spec file is a JSON array of jobs
-{id, runs_on, steps, shards?, produces?, consumes?, when?, outputs?}; one of them is `plan`, the root every other job needs.
-`needs:` of a job are `plan` and the producer of every artifact it consumes; the download and upload steps of those artifacts
-are added around its steps; a job with `shards: n` gets a matrix `shard: [1..n]`; `when` is ANDed into the skip-safe guard
-`!cancelled() && !contains(needs.*.result, 'failure')`, so a job runs when its dependencies succeeded or were skipped; `ci-gate`
-needs every job and is the one required check. The output is deterministic: the same spec gives the same bytes.
-
-The spec may instead be {jobs, artifacts}: an artifact declared with a `key` (an expression over the inputs it is built from, such as
-a hashFiles of clis/) is built once per key. `plan` looks the key up (cache lookup-only) and exposes `<artifact>_cached`, the
-producer is skipped when the key exists and otherwise saves it, and every consumer restores it and fails on a miss, so no workflow
-rebuilds what another already built. An artifact without a key travels as a run artifact.
-
-Prints the YAML, or with --out writes it and prints {ok, out, jobs}. A consumed artifact no job produces, or a spec without
-`plan`, prints {ok: false, error, next} and exits 1.
-
-Options:
-  --spec <file>            the job specs (JSON array)
-  --name <workflow>        the workflow's name (default ci)
-  --out <path>             write the YAML here instead of printing it
-  -h, --help               display help for command
-```
-
-</details>
-
-### `wf ci graph`
-
-The job graph of workflow files, reusable workflows expanded and stage-gated jobs dropped
-
-Usage: `wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]`
-
-Examples:
-
-```sh
-wf ci graph ci-hosted-mobile-core.yml --format mermaid
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci graph [<workflow>...] [--format json|mermaid|html] [--dir <path>] [--keep-inactive]
-                   [--merge] [--simulate [--cold] [--costs <file>] [--cap <n>] [--setup <s>]]
-       wf ci graph --diff <before.json> <after.json>
-
-The job graph of GitHub workflow files, from the YAML alone, the way GitHub draws a run. A local reusable workflow
-(`uses: ./.github/workflows/x.yml`) is replaced by its own jobs, named `<caller> / <job>`, and the caller's `with:` inputs
-are put into the callee's `if:` conditions: a job that is false for them (a `stages: core` run of the shared pipeline) is
-dropped and its dependencies joined to its dependents; a condition that needs run state (`needs.*`, `github.*`, `vars.*`)
-stays. Without a workflow name it reads every `ci-hosted-*.yml`.
-
-Prints one JSON line {ok, graphs: [{workflow, nodes, edges, metrics}]}: a node is {id, name, workflow, steps, matrix,
-reusable, runs_on, active}, an edge [from, to], and the metrics {jobs, steps, matrix_jobs, edges, depth, max_width,
-critical_path} (depth and the critical path count jobs, not time). `--format mermaid` prints one `flowchart LR` per workflow, `--format html` one self-contained dark page with a layered
-drawing per workflow (matrix jobs dashed, the longest chain in orange). `--diff` reads two saved JSON outputs and prints
-{ok, before, after, delta, workflows}: the metrics summed over the workflows (depth and width: the largest) and per workflow.
-
-`--merge` draws the workflows as one union graph (their jobs prefixed `<workflow>: `); which jobs to share is the
-optimizer's decision, not a flag. `--simulate` adds metrics.simulation: a list schedule of the graph under the runner cap
-(default 20), longest remaining chain first, with the job costs read from the sealed CI database (or --costs):
-expected_s = hit_rate x median(cache-hit runs) + (1 - hit_rate) x p75(cache-miss runs) per shard, over the newest 40 green
-runs of each workflow; --cold uses the miss p75 alone, the worst case. A job with no task rows has no cache dimension and
-costs its median. Output {makespan_s, critical_path_s, runner_s, peak_concurrency, cap, uncosted}. A job the table does
-not list had no green run and costs 0; it is named under `uncosted`. metrics.layout is what the layout function (shards cut
-to what pays for --setup seconds of runner setup, chain links run in one runner) would make of the graph: {setup_s, jobs_before,
-jobs_after, makespan_before_s, makespan_after_s}.
-
-Options:
-  --format <json|mermaid|html>  the output (default json)
-  --diff                   compare two saved outputs (two files)
-  --merge                  one graph of all the workflows
-  --simulate               add the predicted run time and runner time
-  --cold                   with --simulate: cost a job by its cache-miss p75
-  --costs <file>           a cost table file instead of the CI database
-  --cap <n>                concurrent runner slots (default 20)
-  --setup <s>              seconds of setup a runner pays before its work (default 30)
-  --dir <path>             the workflows directory (default .github/workflows)
-  --keep-inactive          keep the jobs that are false for their inputs
-  -h, --help               display help for command
-```
-
-</details>
-
-### `wf ci proven`
-
-The shards of a stage that already passed on the same inputs
-
-Usage: `wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]`
-
-Examples:
-
-```sh
-wf ci proven --stage integration-tests --count 4 --plan plan.json --github-output
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci proven --stage <stage> --count <n> --plan <file> [--fresh] [--no-lookup] [--github-output]
-
-Which shards of a test stage already passed on the same inputs, so the workflow gives them no runner. A shard passed when a job marked it: the
-marker is a GitHub Actions cache entry named `proven-<stage>-<fingerprint>` that the shard's job saves after it passed (never a push of the
-state ref, which a job cannot do), and this verb asks the Actions cache API for it, on the run's own ref (GITHUB_REF). The fingerprint is the shard's
-key (its crates, what they depend on, the lock file) and the git object ids of what every test reads (.github, nx.json, mise.toml,
-rust-toolchain.toml, tooling, e2e). A shard of packages, a shard with no unit and a shard of a crate that declares `package.metadata.flow` inputs always run:
-their key does not cover what they read. --fresh (a run with the caches off) and --no-lookup prove nothing. An unreadable API proves nothing either.
-Prints one JSON line {schema: "ci-proven/1", ok, stage, count, run: [shards to run], proven: [shards to skip], shards: [{shard, key, proven, why}], warnings}.
-With --github-output it appends <stage_with_underscores>_run_shards=<json list> and <stage_with_underscores>_proof_keys=<json list, "" first so the 1-based
-matrix shard indexes it, "" for a shard that cannot be marked> to $GITHUB_OUTPUT. The repository and token are the run's own (GITHUB_REPOSITORY, GITHUB_TOKEN).
-
-Options:
-  --stage <stage>      the stage whose shards are asked about (integration-tests, cli-e2e-tests, ...)
-  --count <n>          how many shards the stage is dealt over
-  --plan <file>        the plan (`wf ci plan tests --json`)
-  --repo <dir>         the checkout the fingerprints are read from (default the current repository)
-  --fresh              prove nothing: every shard runs
-  --no-lookup          prove nothing, but still print the keys
-  --github-output      also write the step outputs
-  -h, --help           display help for command
-```
-
-</details>
-
 ### `wf ci failed`
 
 The step of the running job that went red, read live
@@ -2560,9 +3320,8 @@ Usage: wf ci failed [--runner <name>] [--run <id>] [--notify]
 
 The step of the job you are in that went red, read live from the Actions API while the job (and the rest of its steps) still runs; a
 job's log text is only published when it ends, its steps are not. The job is the running one on this runner (RUNNER_NAME). Prints one JSON line
-{ok, run, job, url, failed_steps, annotations, task, logged, live, notified}. When a step is red it
+{ok, run, job, url, failed_steps, annotations, task, logged, notified}. When a step is red it
   - sends the log line `ci.job.failed` (run, job, step, task, excerpt, sha, scrubbed, annotations) to the OTLP logs ingest (logged),
-  - refreshes the run's pull request comment (`wf ci live`), which then shows the job as "failing now" (live),
   - with --notify, posts the same fields as one JSON body to CI_FAILURE_HOOK_URL (environment, else the vault); without a URL that is a no-op (notified: null).
 annotations is how many error annotations the API shows for the running job (null: unreadable). Exit 0 always: a report from inside a failing job
 is never a second failure. WF_CI_LOGS=off skips the log line.
@@ -2578,7 +3337,7 @@ Options:
 
 ### `wf ci cost`
 
-What the build-cache providers (Azure, R2, B2) cost this month, as one JSON line.
+Blob billing, measured usage and explicit estimates, with a separate conservative cache-placement snapshot.
 
 Usage: `wf ci cost`
 
@@ -2591,25 +3350,44 @@ wf ci cost
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci cost
+Usage: wf ci cost [--publish <SECRET>]
 
-What the three build-cache providers cost this month, as one JSON line:
-{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
-spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
-beside metrics.v1.json.
+Blob billing/usage evidence as one costs.v1.json line:
+{ok, schemaVersion: 1, generatedAt, providers, placement}.
 
-  azure   the billed amount of Cost Management for the cache's resource group
-          (needs `az` signed in with Cost Management Reader), and the storage
-          account's egress and size.
-  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
-          the free tier (10 GB, 1M Class A, 10M Class B). Needs
-          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
-  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
-          billing API, so the source says `estimate`. Needs
-          BLOB_S3_READ_CREDENTIAL_B2.
+Each provider has scope, period, currency, collected timestamp and components
+(compute/storage/egress for databases; storage/requests/egress for blobs).
+Components distinguish actual billing, estimates and unavailable cost. Measured
+usage has its own source timestamp. Missing amounts remain null. Snapshot-based
+monthly run rates are not added to month-to-date costs or actual billed totals.
 
-A provider that cannot be read reports ok false with its reason. The exit code is
-always 0.
+  azure     Cost Management ActualCost for the exact cache storage account;
+            Monitor supplies storage, requests and egress independently.
+            Needs az login; billing also needs Cost Management Reader.
+  r2        Cloudflare GraphQL usage, priced from the shared versioned catalog.
+            Needs CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+            Storage is a monthly run-rate projection; bandwidth excludes small
+            transfers. Contract rates and other storage classes may differ.
+  b2        Live objects in the cache bucket, from BLOB_S3_READ_CREDENTIAL_B2.
+            Snapshot excludes versions/multipart uploads and shared allowances.
+            Account egress needs access to Backblaze usage reports.
+            Interactive management credentials are not used in CI.
+
+The placement object is a separate, legacy-compatible cache-usage snapshot.
+It preserves observed usage and treats unmeasured free allowances as consumed;
+assumedFields and basis identify assumptions, never billing observations.
+Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
+
+Partial or unavailable providers report their reasons without failing collection.
+The exit code is 0 when a report is produced; usage errors return 2.
+
+--publish also writes which providers reached their hard stop (billed
+month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
+CACHE_BUDGET table of the shared CI database, and adds {budget: {published,
+over}} to the line. A hosted run reads that table when it opens the build cache; when a provider in
+its store list is over, the whole shared cache is off for the run (nothing moves to
+the other providers); a list older than three days, or an unreachable database,
+stops nothing. The CI Observatory workflow publishes it, because only it can read billing.
 ```
 
 </details>
@@ -2632,26 +3410,16 @@ wf ci cache-health
 Usage: wf ci cache-health [options]
 
 Judge what the cache layers said about themselves in this CI run's job logs (the
-`ci-cache` events and the `wf: build cache {...}` lines) and exit 1 when one of
+`cache.session.finished` JSON records and the cache events) and exit 1 when one of
 these happened, so the report job that runs it goes red:
 
   degraded          a layer went cold: the store was unreachable, its link
                     expired, or the run's request or byte budget ran out.
-  rejected-write    a write the run needed was refused or dropped: the tenancy's
-                    Object Storage is full (StorageQuotaExceeded) or the store
-                    said no. An entry over its per-kind size cap is a deliberate
+  rejected-write    a write the run needed was refused or dropped: the store
+                    is full (StorageQuotaExceeded) or said no. An entry over its per-kind size cap is a deliberate
                     skip, not a refusal.
   seeded-lost       the run wrote N entries and the store holds fewer when asked
                     again ("seeded 7 of 10").
-  replayed-nothing  on a push to dev, a stage the pre-push gate runs ran tasks and
-                    replayed none: the gate's entries are not the ones CI looks for.
-                    The workspace root's own tasks (the typecheck a docs-only push plans)
-                    are not counted: they hash every installed npm package, so a gate on
-                    another install never seeds CI's hash.
-  drift             a drift report in the logs found tasks hashed differently
-                    (judged only when a job log carries a `drift.report` event:
-                    no CI job runs `wf test drift` yet).
-  pnpm-save-slow    the pnpm save took longer than 60 seconds.
 
 A disabled shared cache is a note, not a problem. The same verdict is the "Cache
 health" section of `wf ci comment` and the live pull request comment. Reads the
@@ -2660,73 +3428,13 @@ GITHUB_SHA; GITHUB_EVENT_NAME and GITHUB_REF_NAME say whether it is a push to
 dev).
 
 Prints one JSON object: {"ok", "events", "unreadable", "findings": [{"kind", "job", "detail"}],
-"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 healthy, 1
-a problem. When the run cannot be read, or a job log cannot be downloaded, the
-verdict says so ("ok": null with "reason", or "unreadable" and a note) and the
-exit stays 0: a failure to report never fails the run.
+"notes", "stages": [{"job", "stage", "replayed", "tasks"}]}. Exit 0 for a healthy
+or incomplete report and 1 for a recorded problem. When GitHub job logs are
+unavailable, the command reads published job ledgers in WF_CI_LEDGERS and
+reports source "job-ledgers". A partial report without findings has "ok": null.
+When neither source has evidence, "ok": null includes the reason.
 
 Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-### `wf ci cache-misses`
-
-Why each task of this run ran instead of replaying, and the replay rate per stage.
-
-Usage: `wf ci cache-misses [options]`
-
-Examples:
-
-```sh
-wf ci cache-misses --send
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci cache-misses [options]
-
-Give every Nx task of this CI run that ran instead of replaying one reason, and
-say how often a hash that had already been executed replayed. Run it in the
-report job, after the jobs' databases are downloaded (WF_CI_LEDGERS): it opens
-the sealed CI database (CI_DB_KEY, or WF_CI_SEALED_FILE), merges this run's job
-files over it in a private copy, and decides each reason from what the jobs
-recorded (CI_TASK: workflow, cache stage, whether the restored cache directory
-and Nx's cache_outputs table held the hash; CI_CACHE_EVENT: the restores and
-saves). `wf ci db merge` stores the same reasons in CI_TASK.miss_reason and
-MISS_DETAIL.
-
-Reasons (one per task that ran):
-  never-stored             no earlier run executed this hash: the inputs changed
-  restore-failed           the job's Nx cache restore failed; it ran on an empty cache
-  restore-timeout          the restore timed out
-  earlier-save-skipped     an earlier run of this workflow and shard executed the hash
-                           and its save gate skipped the save
-  earlier-save-failed      the same, and the save failed or the job ended before it
-  restored-but-reran       the restored directory and Nx's table held the hash, and
-                           the task ran anyway
-  restored-without-db-row  the directory held it, Nx's table had no row for it
-  restored-older-entry     the restore matched an entry older than the run that stored it
-  stored-entry-missing     the save landed, the restore is not older, the hash is gone
-  stored-by-other-shard    only another shard of the cache partition executed it
-  stored-by-other-workflow only another workflow executed it
-  uncacheable-by-design    the target is declared cache: false
-  unknown                  the lineage or the saves of the earlier run were not recorded
-
-Everything but never-stored and uncacheable-by-design is cache work that went to
-waste. Prints one JSON object {ok, run, ran, breakdown: [{reason, tasks, seconds,
-avoidable}], misses: [{run, job, cacheStage, task, hash, ms, reason, detail}],
-problems: [{job, layer, phase, outcome, key, reason}], rates: [{stage, tasks, replayed,
-inputsChanged, seenBefore, exactReplayPercent}]}, and for an avoidable miss one line
-`::warning title=cache misses under a hash that ran before::<n> task(s), <time> lost:
-<reason> x<n> (<time>), ...`. A run it cannot read says so ({ok: null, reason}); it
-always exits 0.
-
-Options:
-  --send      send the gauges ci.nx.miss_tasks{stage,reason}, ci.nx.miss_s{stage,reason}
-              and ci.nx.exact_replay_ratio{stage}
   -h, --help  display help for command
 ```
 
@@ -2781,46 +3489,49 @@ Example:
 
 ### `wf ci db`
 
-The sealed CI database on the state ref: what CI used to send to HEALTH_RPT through ORDS.
+The CI database (its shared copy is a sealed SQLite file on the state ref): what CI used to send to HEALTH_RPT through ORDS.
 
-Usage: `wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...`
+Usage: `wf ci db <merge|record|traces|query|report|runs> [--db-file <path>] ...`
 
 Examples:
 
 ```sh
-wf ci db query "SELECT JOB, AVG(SECS) FROM CI_JOB GROUP BY JOB"
+wf ci db query "SELECT job, AVG(secs) FROM jobs GROUP BY job"
 wf ci db merge "$RUNNER_TEMP"/ci-db/*/rows.sqlite
+wf ci db runs --out pages-site/ci/runs --runs 50
+wf ci db traces .agents/tmp/e2e-backends/traces.sqlite
 ```
 
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf ci db <merge|record|query|dashboard|report|record-react|suggest> [--sealed-file <path>] ...
+Usage: wf ci db <merge|record|traces|query|report|runs> [--db-file <path>] ...
 
 The CI database: what CI used to send to HEALTH_RPT through ORDS (test runs,
-usage of the commands, health reports, the ledger of tasks and jobs), kept as one SQLite
-file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
-(refs/wf/state, ci/ci.sqlite.sealed).
+usage of the commands, health reports, the ledger of tasks and jobs). The shared copy is one SQLite
+file sealed with CI_DB_KEY on the state ref (refs/wf/state, ci/ci-db.sealed): every verb but `record` and `traces`
+works on a private copy of it, and only `merge` (the report job) puts it back, with rows older than 14
+days dropped.
 
-  merge <rows.sqlite>...   fold the jobs' local databases into the sealed one
-                           and push it (the report job); a row already held is
-                           kept once; each task that ran in the merged runs is
-                           given its reason (CI_TASK.miss_reason, MISS_DETAIL)
-                           keeps the newest 500 runs' rows (GitHub refuses the file at 100 MB), then compacts
+  merge <rows.sqlite>...   fold the jobs' local databases into the working copy
+                           and put the file back on the state ref (the report
+                           job); a row already held is kept once
   record <table> <json>    add one JSON row to this job's local database
                            (WF_CI_DB, else $RUNNER_TEMP/wf-ci-db/rows.sqlite on
                            a hosted runner); tables TEST_RESULTS, WF_USAGE,
                            HEALTH_REPORTS
-  query <sql>              run one statement on an unsealed copy and print its
+  traces <traces.sqlite>   count what the spans of this job say about its use cases (calls, failures, calls
+                           out by kind, own time) and its screens (FCP, LCP), and add those rows to this
+                           job's local database; the file is the one `wf test backends up --only traces` fills
+  query <sql>              run one statement on the working copy and print its
                            rows as JSON
-  dashboard                emit the curated versioned dashboard snapshot
   report [--out <file>] [--baseline <file>]
                            emit the report document the app dashboards read (the newest 70 runs with their
                            jobs and every step, commands for the newest 10 runs, a per-step aggregate
                            with p50, p95 and the newer half of the runs against the older, and the cache
                            hit rate of each job; schema 2 in @db/ci-store); --out writes it to a file,
                            replaced atomically, and prints a summary (the Pages job publishes it as
-                           ci/report.json); each step carries the units the shard runner ran inside it
+                           ci/report.json for the app's CI tab); each step carries the units the shard runner ran inside it
                            (CI_UNIT, joined by WF_CI_JOB_NAME and the step's window) and the document lists
                            the long steps (p50 >= 2 min) with no breakdown (`uncovered`); --baseline <file>
                            (a JSON array of `job / step` keys) fails when one is not in it (`newUncovered`);
@@ -2828,131 +3539,39 @@ file sealed with XChaCha20-Poly1305 under CI_DB_KEY on the state ref
                            their counts and the jobs and steps they ran in, and at most 200 tests with
                            their time per run, failure, steps, and the slowest, failing, newly failing and
                            flaky lists
-  record-react <report>    record Tamil Review commits in this job’s local database
-  suggest <model>          record an OpenCode suggestion for a meaningful timing change
+  runs --out <dir> [--runs N]
+                           write the dashboard's run pages: index.json and one <run>.json for each of the
+                           newest N runs (default 50): why each target ran, every job's time split into
+                           waiting, queue, setup, build, tests and upload, the jobs that decided when the
+                           run finished, the machines' CPU and memory, and what the caches answered
+                           (`CiRunIndex` and `CiRunPage` in @db/ci-store)
 
-Tables (real columns, so plain SQL works): TEST_RESULTS (one row per published
-test run: verdict, duration_s, harness, suite_or_runbook, sha, tests_total...),
-WF_USAGE (one per wf command: command, exit_code, duration_ms, error), CI_TASK
-(one per Nx task of a run: task, hash, outcome ran or hit, ms, passed; workflow, gh_job, cache_stage, attempt, restored_key, dir_has_hash, db_has_hash;
-and for a task that ran its miss_reason and miss_detail: `wf ci cache-misses --help`), CI_CACHE_EVENT (one per restore or save of a cache layer: run,
-job, workflow, stage, shard, layer, phase, key_requested, key_matched, match_kind, size_bytes, duration_ms, outcome ok|miss|timeout|error|skipped, reason, entries,
-db_rows, wal_bytes; `wf cache event --help`) and
-CI_JOB (one per job: secs, queued, queued_s, runner, and the sampler columns below), CI_METRIC (every gauge reading both transports received) and CI_UNIT (one per test unit of a
-weighted stage: stage, unit, started_ms, ended_ms, ms, outcome running|ran|hit|failed; job-local, folded in by the merge), CI_TEST (one per slow or failed test: stage, unit, suite, test, ms, outcome ok|failed, basis serial|gap|reported, and a failed test's failure, location and stack), CI_TEST_STEP (a test's steps: idx, name, t0_ms, ms, outcome; e2e units), CI_TEST_TOTAL (a test binary's passed, failed, skipped and ms). The parallelism telemetry (docs/solutions/ci/parallelism-telemetry.md):
-the sampler columns of CI_JOB (cores, cpu_avg, mem_peak_mb, idle_s, saturated_s, ...), the cores_used, concurrent, cpu_avg and mem_peak_mb columns of CI_TASK, CI_STEP (per step: duration_s, idle_s, saturated_s, iowait_avg), CI_COMMAND (per categorized command), CI_RUN (the run's parallelism and its dashboard suggestion) and CI_CONCURRENCY. A JSON key with no column is kept in EXTRA.
+Tables of `query` (plain SQL, read only; every column is a real one):
+  runs                 one per CI run: its wall-clock time and parallelism
+  jobs                 one per job: secs, queued_s, runner, cores, cpu_avg, mem_peak_mb, idle_s, saturated_s
+  steps, commands      each step of a job, and each categorized command in it
+  tasks                one per target that ran or was replayed: hash, outcome ran|hit, ms, passed, cores_used, concurrent
+  units                one per unit a target runs: stage, unit, ms, outcome running|ran|hit|failed
+  plans                one per planned run: the seconds of work aimed at per job, jobs at once, cache_off
+  plan_jobs            the jobs the plan asked for: job_group, tools, seconds, install_s
+  plan_targets         every target of the plan: hash, job, decision run|saved|elsewhere, why, changed (the files
+                       that made it run again), seconds, measured; saved and elsewhere for the newest 50 runs
+  tests, test_steps, test_totals
+                       the slow or failed tests with failure and location, their steps, and each binary's counts
+  cache_events         one per restore or save of a cache layer: outcome ok|miss|timeout|error|skipped, size_bytes
+                       (`wf cache event --help`); cache_budgets holds the spending stop's months
+  use_cases, screens   per job: each use case's calls, failures, calls out by kind and own time; each screen's
+                       FCP and LCP samples
+  metrics, runner_samples, concurrency_samples
+                       every gauge received, the runners' samples, and the jobs busy at each moment
+  harness_results, command_usage, reports
+                       published test runs, wf commands with exit_code and duration_ms, health reports
+docs/solutions/ci/parallelism-telemetry.md has recipes.
 
 Options:
-  --sealed-file <path>     read and write a sealed file instead of the state ref
+  --db-file <path>     use a plain SQLite file instead of the shared one (tests)
 
 Output: one JSON object; `ok` false with `error` and `next` on a failure.
-```
-
-</details>
-
-### `wf ci audit`
-
-Nightly audit of CI on dev: one JSON verdict with the findings and their next steps; never fails a push.
-
-Usage: `wf ci audit [options]`
-
-Examples:
-
-```sh
-wf ci audit
-wf ci audit --since 1793000000 --dry-run
-wf ci audit --run 77 --dry-run
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf ci audit [options]
-
-The nightly audit of CI on dev (04:00 Berlin time, .github/workflows/ci-audit.yml).
-It never gates or fails a push and always exits 0: it reads the completed runs of
-the CI workflow on dev since --since (default the last 24 hours), judges them and
-prints one JSON verdict with the findings and, for each finding, the next step.
-A run's wall time says little (a cold run and a replayed one differ by an hour),
-so each unit of work is judged against itself in the ledger (HEALTH_RPT.CI_TASKS
-and CI_JOBS in the autonomous database; WF_CI_LEDGER_FILE names a JSON lines
-file instead). Each judged run is recorded in the ledger for the next one.
-
-Findings (kind: what it means):
-
-  should-have-hit   a task ran although an earlier run already produced its
-                    result under the same input hash (and the task has been
-                    replayed from a cache before, so it can be cached, and the
-                    entry is under 13 days old): the cache did not serve it.
-                    A correctness fault (hard: true).
-  cache-read-only   a job whose build cache refused to write ("reads only for
-                    this run"), so nothing it built is reused. Hard.
-  degraded, rejected-write, seeded-lost
-                    the cache layers' own health, as `wf ci cache-health` judges
-                    it (a degraded store, a refused write, an entry the store
-                    acknowledged but does not hold). Hard.
-  pnpm-save-slow, drift, replayed-nothing
-                    the other `wf ci cache-health` findings (a slow pnpm save,
-                    tasks hashed differently, a seeded stage that replayed none)
-  pnpm-packed-outside-flow-tests
-                    a job other than WF_PNPM_SAVE_JOB (flow-tests) packed and
-                    uploaded the pnpm store
-  hit-ratio         a stage with at least 10 tasks over the window replayed less
-                    than hitRatioFloorPercent of them
-  key-drift         a task's input hash moved since the previous run although
-                    `nx show projects --affected` says nothing it depends on
-                    changed: something non-deterministic is in its key
-  slower-same-work  the same task and hash took slowerPercent and slowerSeconds
-                    more than its median in earlier runs: the machine was slow
-  runner-wait       a job waited more than waitSeconds for a runner that no
-                    other run was holding
-  idle              idlePercent of the wall time, and idleSeconds, passed
-                    between jobs with nothing running
-  io-wait           the VM's I/O wait peak over the run above ioWaitPeak percent
-  cpu-seconds       the VM's CPU-seconds over the run (average busy share of its
-                    2 cores times the wall time) above cpuSecondsThreshold plus
-                    cpuSecondsPerExtraDeploy for each deploy leg beyond the
-                    first; 0 turns it off
-  cpu-iowait        the CPU's own I/O wait peak over the run above cpuIowaitPeak
-                    percent (from reporting-service; skipped when unreachable)
-  cold-slower       on a forced cold run, a job over the median of the last four
-                    cold runs plus slackPercent and slackSeconds
-
-The thresholds are in .github/ci-audit.json (WF_CI_AUDIT_FILE names another
-file; a missing key keeps its default: slowerPercent 50, slowerSeconds 30,
-slackPercent 25, slackSeconds 60, floorSeconds 120, waitSeconds 600,
-idlePercent 5, idleSeconds 120, ioWaitPeak 60, cpuIowaitPeak 15,
-cpuSecondsThreshold 0, cpuSecondsPerExtraDeploy 0, hitRatioFloorPercent 0). They
-are thresholds, not gates: the nightly agent moves them with evidence
-(docs/runbooks/nightly-audit.md). A run with a failed or cancelled job is not
-judged for time and tasks (its timings say nothing) but its cache health still
-is, and a ledger that cannot be reached is said in the notes and skips the task
-checks.
-
-Environment: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID and
-GITHUB_SHA (the audit's own run; the judged runs come from the listing);
-optional GITHUB_STEP_SUMMARY, GITHUB_API_URL, WF_CI_LEDGER_FILE,
-CI_DB_KEY (the environment, then the vault; it opens the sealed
-ledger on the state ref), WF_PNPM_SAVE_JOB and WF_NX_BIN.
-
-Output, one JSON line (schema 1):
-  {schema, ok, since, runs: [{run, sha, cold, judged, reason, tasks, cpuSeconds,
-   findings}], findings: [{kind, run, subject, hard, wasteSeconds, message,
-   next}], stages: [{stage, replayed, tasks, hitRatioPercent}], threshold:
-   {cpuSecondsThreshold, cpuSecondsPerExtraDeploy, hitRatioFloorPercent, file},
-   notes, report}
-`ok` is true when nothing was found and null (with `reason`) when the runs could
-not be listed; `next` is what to do about that finding; `report` is the markdown
-that goes in the job summary.
-
-Options:
-  --since <seconds>  audit the runs that started at or after this epoch time
-                     (default: 24 hours ago)
-  --run <id>         audit this one run instead of listing (its sha is
-                     GITHUB_SHA)
-  --cold             with --run: the run was a forced cold run
-  --dry-run          judge and print, write no job summary and no ledger rows
-  -h, --help         display help for command
 ```
 
 </details>
@@ -2988,16 +3607,28 @@ log lines that say why) and one line naming the jobs skipped because of it; the
 counts (passed, failed, skipped, build cache hit rate, docker layers cached);
 "Where the time went" (wall time split into jobs running and waiting between them,
 the longest jobs, runner waits from created to started, and the slowest steps,
-tests, test suites and Nx tasks, read from the job logs' timestamps); a
+tests, test suites and targets, read from the job logs' timestamps); a
 Jobs table (result, job, time with a bar against the longest job, notes: cache
-hit rate, Nx replays, docker layers cached, EAS export, upload and served
-seconds, the slowest step); a Cache section (build cache, Nx replays,
-sccache and docker layers per job and for the run, and the tasks that ran for lack
+hit rate, replayed targets, docker layers cached, EAS export, upload and served
+seconds, the slowest step); a Cache section (replayed targets,
+compiler cache, package store restores and docker layers per job and for the run, and the tasks that ran for lack
 of a hit, slowest first); the e2e units of the commit (from the file WF_CI_RESULTS
 names, written by `wf test results --json`); and collapsed blocks with the slowest
-steps per job, slowest tests, test suites, Nx runs (critical path, recoverable
+steps per job, slowest tests, test suites, runs of the build engine (critical path, recoverable
 time), deploy phases, the cache hits, misses, puts and latencies per job and the
 flow tests' crates (replayed or ran).
+
+For a hosted workflow a Trend section follows the job chart: this run's wall, critical path and queue against the median of the last 20 successful runs of the
+same workflow in the shared CI database (WF_CI_DB_FILE names a SQLite file instead), the longest job of the critical path with its slowest step,
+and line charts of the wall time of those runs. It is left out when the database cannot be read.
+
+When the sampler's files cover the run's steps, "Where the idle time is" follows: the five steps with the most idle seconds (CPU under 25% of the samples over the
+step) with their job, idle time, share of the run's idle and a category from a fixed list of step names (setup, install, cache, test wait, e2e boot, teardown, other),
+and the overhead share (setup, install, runner start and stop, teardown over all step seconds) against the median of the same workflow's last 20 successful runs. "What
+to do" then has one line for each signal that is amber or red, from one fixed table (clis/pipeline/src/infrastructure/ci_actions.rs): wall time against that median (10% / 25%
+slower), overhead share (30% / 45%), idle share (35% / 55%), parallel efficiency (0.75 / 0.6, higher is better), queue wait in total (20 s / 60 s), a job's replay
+against the median of those runs (10 / 30 points under), I/O wait average (10% / 20%) and sustained pressure (share of a job's seconds in 30 s stretches over 20% memory or I/O pressure, 2% / 10%); each line names the lever. A green signal has no
+line. The blocks and lines that need the database or the step data are left out when it cannot be read or has none, and nothing else changes.
 
 The report goes in the job summary ($GITHUB_STEP_SUMMARY) and as THE CI comment
 of the pull request of the branch: the only one, last on the page, which is this
@@ -3008,7 +3639,7 @@ with a collapsed block per failed job holding up to 40 more log lines. The
 charts are vertical bar charts, which a phone in portrait draws whole.
 
 "What went wrong" is read from the job's log: the ##[error] lines, cargo test
-lines ending FAILED and panicked at, the tasks Nx lists as failed, a flow or e2e
+lines ending FAILED and panicked at, the targets listed as failed, a flow or e2e
 unit with a fail verdict and its bundle link, docker build lines starting with
 #N ERROR, JSON {ok: false} errors and HTTP errors (`wf ship`'s returned HTTP 502
 with its exitCode and stderr), and `wf: ...` errors; each line loses its
@@ -3093,11 +3724,11 @@ The device verbs of `wf browser` and `wf android`, Maestro's commands in kebab-c
 | `start-recording` | startRecording | both | {path} |
 | `stop-recording` | stopRecording | both | {files} |
 | `get-element` | (ours) | both | {bounds: {left, top, right, bottom, cx, cy}, text} or null |
-| `get-device-state` | (ours) | both | {screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed}}, or the one part asked for |
+| `get-device-state` | (ours) | both | {screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed} \| null}, or the one part asked for |
 | `get-pixel` | (ours) | both | {r, g, b} |
 | `get-logs` | (ours) | both | ["<level>: <message> (at <frames>)", ...] |
 | `clear-logs` | (ours) | both | {cleared} |
-| `set-microphone-input` | (ours) | both | {path, bytes} |
+| `set-microphone-input` | (ours) | android only | {path, bytes} |
 | `draw-strokes-on` | (ours) | both | {strokes, points} |
 | `run-shell` | (ours) | android only | {stdout, exit_code} (Lua: stdout, exit_code) |
 
@@ -3108,7 +3739,7 @@ Lua only: `device:add_network_stub`, `device:get_network_stub_hits`, `device:get
 
 ### `wf exec`
 
-The executor of an rca workspace (docs/plans/rca-client/architecture.md). It runs
+The executor of an rca workspace (docs/solutions/architecture/rca-client-parts.md). It runs
 
 Usage: `wf exec [options] [command]`
 
@@ -3117,10 +3748,10 @@ Usage: `wf exec [options] [command]`
 ```text
 Usage: wf exec [options] [command]
 
-The executor of an rca workspace (docs/plans/rca-client/architecture.md). It runs
+The executor of an rca workspace (docs/solutions/architecture/rca-client-parts.md). It runs
 at the workspace, connects out to the rca service and performs every action a
 model takes there: run a command, read, write, edit, list, search and cancel,
-each confined to --root (docs/plans/rca-client/protocol.md). The agent CLIs run
+each confined to --root (docs/solutions/architecture/rca-executor-channel.md). The agent CLIs run
 in the rca service; this is the only part that touches the workspace.
 
 This is the separate binary rca-exec: `wf exec ...` runs `rca-exec exec ...` in
@@ -3227,6 +3858,119 @@ and exits 1. A missing option exits 2.
 
 </details>
 
+## fixtures
+
+### `wf fixtures`
+
+Supply device inputs independently of a driver. Set `WF_FIXTURES_DIR` to a private, dedicated directory.
+Run `wf fixtures serve` in one terminal. The service binds to a random loopback port and writes
+`service.json` with its address and owner token. A second service cannot use the same directory.
+In another terminal with the same environment, select a unique `WF_FIXTURES_SESSION` per run.
+This name selects local credentials. The HTTP session ID is random.
+
+```sh
+export WF_FIXTURES_SESSION=reader
+wf fixtures create 600
+wf fixtures launch
+clip=$(wf fixtures speech "Why do we need a queue?" | jq -r .path)
+wf fixtures upload microphone "$clip"
+wf fixtures queue microphone first.m4a second.m4a
+wf fixtures upload photos page1.png page2.jpg
+wf fixtures clipboard "Include duplicates"
+wf fixtures error camera denied
+wf fixtures report
+# After the app finishes
+wf fixtures end
+# Only when all sessions are done
+wf fixtures shutdown
+```
+
+Speech uses macOS `say` or Linux `espeak` and FFmpeg. Supply a voice after the text.
+`image` renders text with Swift/AppKit on macOS or a headless JDK 17 on Linux. `video` uses that PNG
+and FFmpeg to make a two-second MP4. Each command returns a path, SHA-256, byte count and cache flag.
+The host can reuse generated files across runs. Only explicit uploads are available to an app.
+Uploaded bytes live in memory until consumed, replaced, ended or expired. Ending returns the report
+and removes the client files. Shutdown removes the service credentials. Preserve reports before expiry.
+Keep this directory private. Never publish credentials, launch files or clipboard contents.
+
+Run Lua with `wf fixtures lua path.lua` or use the same namespace in a device test.
+Uploads return unique occurrence IDs. A queue returns IDs in delivery order.
+
+On the iOS simulator, start Metro with both `EXPO_PUBLIC_DEVICE_LAB=1` and
+`EXPO_PUBLIC_DEVICE_INPUTS=1`. Open the app once to warm a cold Metro build before minting a
+60-second invitation. For a manually operated app, use the loopback port from the private launch
+file and append `?wfInput=<port>.<session>.<code>` to the launch URL. Keep that URL private.
+On web, enable the same two public flags for `wf test prepare --web --force` and serve the export
+locally. Use `wf browser start-device --device reader --screen-size iphone-15-pro --orientation landscape`
+and `wf browser test <file> --device reader --reuse-device` for multiple stages in the same tab.
+Omit reuse for an isolated test. Browser microphone state is null. Use the occurrence returned by
+the fixture service for consumption, cancellation and completion.
+
+In either test, generate the invitation immediately before opening the app.
+
+```lua
+device:open_link(fixtures:launch(env.APP_URL), {relaunch=true})
+assert(fixtures:wait_until_paired(55000))
+```
+
+The wait checks redemption of the latest invitation. Pairing for device inputs grants no RCA
+access. Use the normal connection controls to pair with RCA. A launch without an invitation
+leaves the normal device adapters in place. A failed pairing blocks capture until relaunch.
+Once paired, missing inputs are errors. To return to device inputs, relaunch without a code.
+
+```lua
+local clip = fixtures:speech("Why do we need a queue?")
+local id = fixtures:upload("microphone", {path=clip, speed=2})
+local page = fixtures:image("First page")
+fixtures:upload("photos", {paths={page, "second.png"}})
+fixtures:queue("clipboard", {{text="revise"}, {error="empty", delayMs=250}})
+-- Start recording in the app before waiting.
+fixtures:wait(id, "consumed", 3000)
+fixtures:wait(id, "finished", 10000)
+fixtures:assert_queue_empty("microphone")
+assert(#fixtures:report().pending == 3)
+```
+
+`wait_until_consumed(source, ms)` and `wait_until_finished(source, ms)` follow occurrences queued
+by the script. Prefer `wait(id, event, ms)` for interleaved operations. The default is ten seconds.
+`wf fixtures wait <id> <event> <ms>` reads the same history, including events that already happened.
+
+#### HTTP contract
+
+POST JSON to the local address from `service.json` with `Authorization: Bearer <credential>`.
+Include `session` in the body except for owner operations. Success returns HTTP 200 and `ok: true`.
+Errors return `ok: false` and `error` with HTTP 400 for invalid input, 401 for invalid access,
+409 for a missing input or 413 for a request over 32 MiB.
+
+| Path | Credential | Request and result |
+|---|---|---|
+| `/v1/sessions` | Owner | Optional `ttlSeconds` from 1 to 86400, default 3600. Returns session, control token and expiresAt. |
+| `/v1/code` | Control | Issue a single-use code for 60 seconds. `launch` writes it to a private file with url and session. |
+| `/v1/pair` | Code | Return an app token, invalidating the previous app token. Independent of RCA. |
+| `/v1/inputs` | Control | Supply a batch. Return items with id, source, ordered hashes and queuedAt. |
+| `/v1/take` | App | Supply source. Consume and return the next item and its input. |
+| `/v1/finish` | App | Supply id and outcome (finished, failed or cancelled). Repeating the same receipt is safe. |
+| `/v1/report` | Control | Read paired, pending and history. Each history entry includes consumedAt, outcome, error and endedAt. Times are Unix milliseconds. |
+| `/v1/end` | Control | Return a final report and erase this session. |
+| `/v1/shutdown` | Owner | End all sessions and stop the process. |
+
+For example, append two microphone inputs with this request, replacing the placeholders locally.
+
+```json
+{"session":"<session>","batch":{"source":"microphone","replace":false,"items":[
+  {"files":[{"mime":"audio/mp4","data":"<base64>"}],"speed":1,"delayMs":0},
+  {"error":"unavailable"}
+]}}
+```
+
+Set `replace` to true to replace pending inputs for this source only. A batch contains 1–128 items.
+Pending media and text total at most 128 MiB per session. Use one file per input except for an ordered
+`photos` selection. Use MP4 audio, WAV, MPEG or WebM audio for `microphone`, MP4 or WebM video for
+`video`, PNG, JPEG or WebP for `camera`, `photos`, `clipboard` or `screenshot`. A clipboard input
+can also contain only `text`. Supply `error` alone to simulate denied, unavailable, cancelled, empty or
+corrupt input. Optional delayMs is 0–120000 and speed is 0.1–64. The app applies these at capture.
+The screenshot file is for the desktop sender. The reader's shortcut hint takes no input.
+
 ## flow
 
 ### `wf flow`
@@ -3327,76 +4071,179 @@ Output: {"ok","scheme","report","counts":{match,updated,mismatch,missing,errors}
 
 </details>
 
-## fuzzer
+## ui
 
-### `wf fuzzer`
-
-Run from the checkout. The driver uses the existing platform harness verbs and
-returns structured UI observations. The iOS and Android fixtures must already
-be provisioned.
-
-```sh
-wf fuzzer probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
-```
+### `wf ui`
 
 ```text
-Usage: wf fuzzer probe|explore|record|replay --platform browser|ios|android [options]
-       wf fuzzer crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
-       wf fuzzer dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
-       wf fuzzer dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
-       wf fuzzer dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
-       wf fuzzer dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
-       wf fuzzer dataset stage --directory DIRECTORY --revision SHA
-       wf fuzzer dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
-       wf fuzzer dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
-       wf fuzzer dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
-       wf fuzzer fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
-       wf fuzzer test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+Usage: wf ui chart|crawl|fuzz [<verb>] [options]
+       wf ui check-code
 
-Observe a fixture through a platform harness. Optionally open its URL and tap
-one element, then observe again. The result is one JSON object with the
-fuzzer-probe/1 schema and the native harness observations.
+The app's screens: what the source says they are, which of them a walk
+reaches, and how they take input. Each verb prints one JSON object.
 
-Explore uses MiniMax through OpenCode to choose one visible control from
-the approved labels. It reports the chosen action and the result using
-fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+  chart                  List the app's screens from the source, ranked, with
+                         the way to each; map its controls and plan navigation
+                         checks. No device.
+  crawl                  Walk a resettable fixture through a platform harness
+                         and keep every screen and action it reached. Also the
+                         dataset of those walks and the fixtures to walk.
+  fuzz                   Single actions, recorded paths, goals and a goal queue
+                         on a fixture, with or without the text planner.
+  check-code             Check this command's own code: TypeScript types, Python
+                         annotations and types, and the layer boundaries of
+                         every Python package under clis/.
 
-Record saves a verified segment from a JSON plan. Replay looks up that segment
-by fixture, platform, starting checkpoint and feature. Provision the fixture
-at the requested checkpoint before replay. Replay checks that the starting
-and ending landmarks settle. It reports deviations when an action fails or
-the destination differs. An approved recovery can save a separate candidate.
+`wf ui <group> --help` has the details of each.
+```
 
-Completion plans can combine current UI landmarks, Mimic HTTP evidence,
-fixture mock calls, named Orca spans and state projections with all or any. Record indexes
-validated command names, and replay can search by command.
+### `wf ui chart`
+
+```text
+Usage: wf ui chart [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--states N] [--exclude FILE]
+       wf ui chart map [--root DIRECTORY] [--app DIRECTORY] [--out FILE] [--rank-against SQLITE [--changed FILE]]
+       wf ui chart contracts --map FILE [--out FILE] [--rank-against SQLITE [--task-route PATH] [--changed FILE] [--limit N]]
+       wf ui chart contracts --map FILE --verify ID --reset URL [--device NAME] [--screenshots DIRECTORY]
+                              [--record-to SQLITE --crawl-id ID] [--out FILE]
+
+What the app's source says about its screens, without opening a device.
+
+Alone it lists the app's screens, as ui-screens/1. A screen is a route in one
+of its states: its base view, or a branch the code picks on a condition
+(loading, empty, error, success, selection, overlay). Each has an id made of
+the route, the component and the condition, so moved lines do not change it,
+and the fewest actions that lead to it from the route's own URL. `path` is
+null when only data, a failure or a scenario brings the state up. `landmarks`
+are the elements that show in no other state of the same route.
+`opening` is how to bring the screen up: a scenario, an address and taps. It
+comes from the scenarios in the features' testing/scenarios.ts, each a set of
+port doubles with the screens it provides, or from `path` in the scenario
+`ready`. It is null when neither reaches the screen; noFixture then says why,
+and the count of these is the list of scenarios still to write. A scenario that
+provides a screen the app does not have fails the command.
+`links` are the ways between the listed screens: the control to press and its
+handler (`onBack` is a way back), or the scenario that brings the screen up.
+Base views rank first, then the other states by how many actions lead to them
+and on how many other routes they show. A state is listed once, on the first
+of its routes; an error component counts once whatever the error.
+--states N keeps the N highest-ranked states beside the base views.
+--exclude names the routes and components to leave out, each with its reason
+(default clis/ui/analysis/excluded-screens.json); the list repeats them.
+
+Map reads Expo routes, layouts, and controls without opening a
+device. It reports source locations, stable candidate IDs, conditions, and
+a graph of route and state nodes linked by actions. A null destination marks
+an effect the source analysis could not resolve.
+
+Contracts plans the navigation checks the source implies, from a saved map.
+--verify replays one runnable check in a browser and --record-to saves the
+result in a crawl database.
+```
+
+### `wf ui crawl`
+
+```text
+Usage: wf ui crawl --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY [--max-actions N] [--traversal bfs|dfs|ranked] [--ranked-map FILE] [--from-build ID | --replay-to FINGERPRINT | --recover-to FINGERPRINT] [--journey NAME] [--database PATH] [--recover]
+       wf ui crawl --targets LIST --platform browser|ios|android --fixture NAME --catalog FILE --build ID --store DIRECTORY
+       wf ui crawl dataset import --database PATH --store DIRECTORY [--store DIRECTORY ...] [--runs-only]
+       wf ui crawl dataset journey --database PATH --platform browser|ios|android --fixture NAME --build ID --journey NAME
+       wf ui crawl dataset detached --database PATH --platform browser|ios|android --fixture NAME --build ID [--limit N]
+       wf ui crawl dataset archive --out screenshots.tar --store DIRECTORY [--store DIRECTORY ...]
+       wf ui crawl dataset compact-archive --database PATH --out screenshots.tar --archive FILE [--archive FILE ...] [--include-linked]
+       wf ui crawl dataset stage --directory DIRECTORY --revision SHA
+       wf ui crawl dataset link-artifact --database PATH --repo OWNER/REPO --artifact ID [--run RUN_ID]
+       wf ui crawl dataset screenshot --database PATH --platform browser|ios|android --fixture NAME --build ID --fingerprint FINGERPRINT --out PATH
+       wf ui crawl dataset compare --database PATH --platform browser|ios|android --fixture NAME --from-build ID --build ID --journey NAME
+       wf ui crawl dataset replay-links --database PATH --map FILE --out FILE [--replay ID]
+       wf ui crawl dataset observed-links --database PATH --map FILE --directory DIRECTORY
+       wf ui crawl fixture build --skin tamagui|orca|rn|shadcn --platform browser|ios --out DIRECTORY
+       wf ui crawl fixture serve --out DIRECTORY [--export DIRECTORY] [--port N]
 
 Crawl starts from a resettable fixture. Breadth-first traversal is the default.
 Use --traversal dfs to follow a verified branch before trying its siblings.
-Both orders can resume the same graph and retain screen and action evidence. The
-catalog contains fixtures with an id, a reset URL, and safe actions. Supply
+Use --traversal ranked to minimize the verified restore path while favoring
+preferActionPrefixes. Ranked compares each unmatched action as if it required
+two extra restore steps. It uses the same exact restore rules as DFS.
+All orders can resume the same graph and retain screen and action evidence. The
+catalog contains fixtures with an id, a reset URL, and safe actions.
+
+--targets visits exactly the screens of a list `wf ui chart --out` wrote, in
+its order, and explores nothing. Each is opened as its `opening` says: the
+fixture's reset URL plus the address, with ?scenario= naming the scenario, then
+the taps. An element below the fold is scrolled to once. arriveMs in the
+fixture is how long a screen may take (default 10000).
+A screen counts as reached when the app's route and scenario markers agree and
+one of the landmarks the list names for it shows; without landmarks its actions
+have to change the screen. The captures and report.json go to
+targets/<platform>-<build>/ in the store: for each screen its screenshot and
+elements, in the browser also the layers it is drawn from (`wf browser layers
+--screen`), toldBy or the reason it was not reached, sameAs when it looks like an
+earlier one, and durationMs. The output is the counts and what was not reached;
+a screen without an opening is not visited and counts as noFixture.
+The app needs its scenarios: `fixture build` exports it with them in one skin,
+and `fixture serve --export` serves that export for the fixture app-scenarios.
+An iOS export is served as the update Expo Go opens, so a visit needs no Metro:
+give --platform ios, --device and --ios-driver appium. {visit} in a reset URL is
+new each time, which makes the phone load the app afresh as a browser does.
+Expo Go keeps much of each load in memory, so it is restarted every 15 screens.
+
+Configured Better Stack OTLP credentials enable telemetry for crawls and
+queued goals. Set WF_UI_TELEMETRY=off to disable it. The crawl result
+or queue telemetry event reports the run ID, trace ID and ingest status.
+Loopback browser crawls forward static app events to Mobile Learning App
+when its ingest credentials are configured. Console text and event fields
+stay local. The crawl receipt reports how many events were sent and pending.
+For direct app forwarding, prepare the web export with
+WF_UI_TELEMETRY=betterstack wf test prepare --web and set
+WF_UI_APP_LOGS=direct for the crawl to use only the app's transport.
+
+Supply preferActionPrefixes to order a fixture's DFS choices by selector prefix.
+Other eligible actions still run when DFS reaches their branches. Supply
 tap-on actions with strategy id or text and an exact selector. Use input-text
-with a selector and a synthetic text value. The optional discover list names
+with a selector and a synthetic text value. Set whenEmpty to true for fields
+that should receive a value only while empty. The optional discover list names
 safe test-ID prefixes for automatic tap discovery. Generated IDs use a unique
 stable label when available. Gestures are back, dismiss, and
 scroll. Browser fixtures can opt into discoverVisible to discover named,
 uniquely selectable controls in the viewport. excludeLabels lists exact
-labels to skip during visible-control discovery. Use an isolated fixture
+labels to skip during visible-control discovery. discoverBrowserIds adds
+full-match test-ID patterns for known clickable browser rows that have no
+accessibility role. Use an isolated fixture
 with resettable data and mocked side effects for broad discovery.
 Back uses system Back on Android and a visible Back control on
 browser and iOS. Scroll takes from and to viewport coordinate pairs. Browser
-catalogs also accept swipe actions with an exact id or text selector, to as
-two viewport percentages (1–99), and optional duration in milliseconds.
+catalogs also accept swipe actions with an exact id or text selector and an
+optional duration in milliseconds. Use to for two viewport percentages
+(1–99), or toId for the exact test ID of a visible destination element.
+The browser resolves both element centers at execution time for toId.
 A browser tap or id swipe can use within with a containing test ID to
 target a repeated label or drag handle inside a specific panel or row.
 The swipe starts at the current center of the visible target, so the same
 recipe can drag a relocated mascot or swipe a sheet from its handle. The crawl
-resumes from the graph for the supplied build and fixture, and reports
+supports draw-strokes-on for browser and Android with an exact id or text
+selector and source guide or template. An optional whenText limits drawing
+to one matching visible prompt or a list of prompts that must all be visible.
+The crawl resumes from the graph for the supplied build and fixture, and reports
 blocked and pending actions. --from-build compares against an earlier graph.
+A fixture can specify resetActions with tap-on and assert-visible steps using
+exact id or text selectors. The steps run after opening the reset URL and before
+sampling the root fingerprint. They are repeated on replay and restore.
 --replay-to verifies the shortest saved path to the specified fingerprint.
 --recover-to takes a destination from dataset detached. It restores the archived
 edge only after the rooted witness reaches the exact same fingerprints on two
 fresh resets. A failed recovery keeps the existing crawl edges.
+DFS continues directly when the live checkpoint matches the selected
+branch. When it backtracks, it can reuse a shorter verified path from the
+live screen. If that path fails a checkpoint, it resets the fixture and
+restores the shortest verified route from the root.
+For browser fixtures with a fuzzer-fixture-route marker, a replay can match
+the same saved hierarchy despite changes to discovery. After a scroll it
+can also match one clipped duplicate DOM row at each viewport edge. The
+route, landmarks, overlays, and projected state must agree, and the next
+recorded action must be available. The report lists checkpointAdjustments
+and any restoreFailures. Actions that were never dispatched stay pending.
+Historical browser fingerprints that stored the fixture route marker inside
+the hierarchy still require the same marker, hierarchy, and offered controls.
 The optional journeys map gives each name a completion-plan path relative
 to the catalog. --journey checks that plan during discovery and verifies it
 again on replay. A previously verified named journey keeps its exact route.
@@ -3447,16 +4294,95 @@ action timing, time to completion on an exact replay, and replay deviations.
 To save exact before and after frames even when the hierarchy fingerprint is
 unchanged, enable captureTransitions in the crawl fixture.
 
-Fixture serve uses the local web export and prints paths for desktop-empty
-and desktop-populated. Both use a read-only loopback backend and a mock paired
+Fixture serve uses the local web export and prints paths for desktop-empty,
+desktop-populated and app-scenarios, which a --targets visit opens. The two
+desktop fixtures use a read-only loopback backend and a mock paired
 desktop session. Use the generated catalog with --journey desktop-workspaces.
 The empty fixture reaches the empty workspace view. The populated fixture
 opens a seeded review chat.
+
+Dataset compact-archive builds one lossless screenshot tar from existing archives. It
+keeps the captures selected by the SQLite index and deduplicates identical
+WebP bytes without recompressing. Missing or ambiguous references fail the run.
+
+Options:
+  --device NAME       Attach to a provisioned device or browser session.
+                      Browser creates and closes a disposable session when omitted.
+  --ios-driver NAME   Select appium or idb for iOS.
+```
+
+### `wf ui fuzz`
+
+Run from the checkout. The driver uses the existing platform harness verbs and
+returns structured UI observations. The iOS and Android fixtures must already
+be provisioned.
+
+```sh
+wf ui fuzz probe --platform ios --device "$SIMULATOR_UDID" --ios-driver appium --tap-text '^Options$'
+```
+
+```text
+Usage: wf ui fuzz probe|explore|record|replay --platform browser|ios|android [options]
+       wf ui fuzz test feature GOAL --platform browser|ios|android --store DIRECTORY [options]
+       wf ui fuzz queue run --socket PATH --events FILE --platform browser|ios|android --candidate-text LABEL [options]
+       wf ui fuzz queue add GOAL --socket PATH [--expect-text LABEL] [--expect-command COMMAND]
+       wf ui fuzz queue steer NOTE --socket PATH
+       wf ui fuzz queue stop --socket PATH
+
+Observe a fixture through a platform harness. Optionally open its URL and tap
+one element, then observe again. The result is one JSON object with the
+fuzzer-probe/1 schema and the native harness observations.
+
+Explore uses MiniMax through OpenCode to choose one visible control from
+the approved labels. It reports the chosen action and the result using
+fuzzer-explore/1. Set MINIMAX_API_KEY in the process environment.
+
+Record saves a verified segment from a JSON plan. Replay looks up that segment
+by fixture, platform, starting checkpoint and feature. Provision the fixture
+at the requested checkpoint before replay. Replay checks that the starting
+and ending landmarks settle. It reports deviations when an action fails or
+the destination differs. An approved recovery can save a separate candidate.
+
+Completion plans can combine current UI landmarks, Mimic HTTP evidence,
+fixture mock calls, named Orca spans and state projections with all or any. Record indexes
+validated command names, and replay can search by command.
 
 Test runs the catalog's cases for the named feature. It replays verified
 segments first and uses the text planner for uncovered cases. New paths
 are promoted after verification in a fresh fixture. Each case reports
 replayed, passed-with-assistance, or condition-unmet.
+
+Queue run keeps one harness session open. Add submits a prose goal, optionally
+with a literal visible label or a successful command from --command-trace.
+Steer gives the active goal a note for its next decision. The events file
+receives ready, started, action, finished
+and stopped JSON lines. Stop drains the queue and closes the runner.
+Use wf --performance ui fuzz queue run to capture nested accessibility,
+Mimic, model, screen receipt and tap spans in the shared OTLP receiver.
+Job start and finish carry the same epoch-millisecond clock as Mimic trace
+events, so one continuous recording can be correlated with multiple goals.
+Give the completion condition in the goal text, for example "Find the
+control that invokes get_file_metadata". The model can finish when it cites
+a visible approved fixture label or a successful command in the live trace.
+When the goal names a command such as get_file_metadata, completion requires
+that command's successful receipt. A screen label alone leaves the goal unmet.
+Use --expect-text or --expect-command for an explicit deterministic check.
+With --min-actions N on the runner, the model can finish with evidence at
+any point. It can stop as unmet after N actions or once choices run out.
+On iOS, --fixture-anchor LABEL enables full accessibility-tree observations
+on screens showing that fixture marker. The model can tap discovered
+navigation controls there. Use --candidate-text for the exact entry or
+return controls on surrounding screens.
+Use --ios-app-tree APP_LABEL to discover controls across the named app,
+including sheets and menus that replace the fixture marker. When an
+explicit workspace entry is supplied, use it for the workspace picker.
+An unmet result records its stop reason, attempted path, last eligible
+controls and Mimic evidence. The queue advances to the next goal.
+Each action records the selector, the pre-tap screen and a relative path
+to its saved accessibility or DOM observation.
+For an iOS fixture that needs text input, add --compose TEXT and
+--compose-anchor LABEL to the goal. The model can choose to enter that exact
+text once when the anchor and a unique empty composer are visible.
 
 Options:
   --device NAME       Attach to a provisioned device or browser session.
@@ -3476,6 +4402,11 @@ Options:
   --recover-with-text T  Approve one visible label for replay recovery. Repeat for more.
   --validate FILE      JSON completion plan and fixture evidence sources.
   --catalog FILE       Feature catalog for test (default fuzzer-features.json).
+  --find-cmds COMMAND  In test feature, discover a path from the case start
+                       that produces this successful WebSocket command. Repeat for more.
+  --command-trace FILE Live sanitized Mimic trace written by proxy record --trace.
+                       Required with --find-cmds. A command case may omit its end
+                       checkpoint if an approved landmark remains visible.
 ```
 
 Record a segment by naming its starting screen, selectors and destination
@@ -3494,8 +4425,8 @@ landmarks. The replay starts from the named checkpoint.
 ```
 
 ```sh
-wf fuzzer record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
-wf fuzzer replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
+wf ui fuzz record --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --plan .context/picker.json
+wf ui fuzz replay --platform browser --device fixture --store .context/paths --fixture browser-fixture --feature picker --checkpoint workspace-list
 ```
 
 Completion plans combine `all` and `any` groups with `visible`, `http`,
@@ -3521,7 +4452,7 @@ an HTTP route, include a query key that identifies the expected fixture action.
 ```
 
 A successful `rpc` condition indexes the recorded segment by method. Use
-`wf fuzzer replay --command worktree.prefetchCreateBase` with the fixture,
+`wf ui fuzz replay --command worktree.prefetchCreateBase` with the fixture,
 platform, checkpoint and store to replay the shortest verified segment for
 that command.
 
@@ -3532,7 +4463,7 @@ LeetCode console fixture uses the exported Zod schemas in
 `features/leetcode/testing/consoleCasesProjection.ts` to publish a
 versioned receipt from the Zustand store. It projects the problem ID, the
 custom case IDs and the selected case ID. The flow can write JSONL evidence
-when run with `WF_FUZZER_STATE_FILE` and `WF_FUZZER_RUN_ID`.
+when run with `WF_UI_STATE_FILE` and `WF_UI_RUN_ID`.
 
 ```json
 {
@@ -3553,7 +4484,7 @@ The catalog names the fixture and cases, defines start and destination
 landmarks, and lists the controls the text planner can use.
 
 ```sh
-wf fuzzer test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
+wf ui fuzz test feature "open worktree options" --platform browser --open "$FIXTURE_URL" --store .context/paths --catalog .context/fuzzer-features.json
 ```
 
 ```json
@@ -3733,7 +4664,7 @@ a new version.
 git-sparse: the sparse layout under registry/ of this repository (crates/, index/, index/config.json): `cargo package`
 the crate, store crates/<name>/<version>.crate, append the version to the crate's sparse index file
 (index/1/a, index/2/ab, index/3/a/abc, index/ab/cd/abcd...) and write index/config.json; then the
-entry is committed and pushed to dev and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
+entry is committed with the raised manifest and its Cargo.lock and pushed to dev, and readers fetch it at indexUrl (raw.githubusercontent.com). config.json's
 `dl` is <registry base>/crates/{crate}/{version}.crate, derived from indexUrl; it has no api field. The checkout must
 hold the registry as origin/dev does; a failed commit or push removes what was written. No link is needed. Before anything is touched the release refuses: a HEAD that
 origin/dev does not hold, a file of the package that git does not track or that differs
@@ -3742,7 +4673,7 @@ file with a credential-shaped string (a private key, a GitHub, AWS, Slack or pro
 JWT, a bearer token, a signed link, an Oracle id, a secret-named value assigned a literal) and any
 file holding a value the vault holds (the vault must be readable): the repository is public, so the registry may
 hold only what the public repository holds. A hit is fixed by reading the value at runtime, never by
-skipping the release. After a release, commit and push the bumped manifest before the next.
+skipping the release.
 cargo-publish: `cargo publish --registry <alias>` with the registry and its token
 passed in the environment of that one child. A library whose own dependencies on
 other libraries are still paths is refused by cargo packaging: release in
@@ -4159,8 +5090,20 @@ Tamil Review uses the same flow benchmark locally and in CI. The artifact record
 Collect native frame timing and memory growth on a local iOS simulator or Android emulator. Start the app on the selected device before recording.
 
 ```text
-wf perf frames --platform ios|android --device <id> --url <base> [--runs <n>] [--record <mode>] [--json]
-wf perf frames --platform ios|android --device <id> --url <base> --journey tamil-review [--baseline <report.json>] [--out <dir>] [--runs <n>] --json
+Usage: wf perf frames --platform ios|android --device <id> --url <base> [--journey <name>] [--baseline <report.json>] [--out <dir>] [--spans <port>] [--runs <n>] [--record <mode>] [--json]
+
+Measure frame timing and memory growth with the app running on the selected iOS simulator or Android emulator.
+Pass the simulator UDID or adb serial and the app's deep-link base. Routes are appended to the base.
+--runs defaults to the scenario's count. --record accepts initial, current, both or none (default none).
+--journey runs a shared Lua journey (tamil-review, home, leetcode-collection, leetcode-editor,
+leetcode-settings, tamil-library, tamil-write, coding-agent, dashboards, settings), discards one warmup,
+and reports the scroll and per-cycle memory samples without applying the route sweep's baseline.
+--baseline compares a saved JSON report from the same journey, version, platform and device.
+--out retains the iOS simulator recordings and harness reports. iOS reports captured-frame cadence, while Android reports gfxinfo.
+--spans runs the span receiver of `wf --performance` on that loopback port around the journey and keeps what the app sends in
+<out>/spans.sqlite, beside the recordings; the app is built with EXPO_PUBLIC_TRACE_LOOPBACK_URL=http://127.0.0.1:<port>
+(http://10.0.2.2:<port> for an Android emulator). Check its screens with `wf test run --performance --check-screens --db <out>/spans.sqlite`.
+The JSON result contains the commit, run count, environment and metrics.
 ```
 
 Tamil Review uses the same Lua journey on both platforms. It discards one warmup, measures scrolling in the alphabet list, and samples memory after each of five Review cycles. Save the JSON report and pass it as `--baseline` on a subsequent run to see median deltas. Keep the simulator or emulator settings and build mode fixed between runs. The comparison is report-only.
@@ -4544,14 +5487,17 @@ Options:
   -h, --help       display help for command
 
 Commands:
+  experiment <action>      Plan and compare Reader pipeline configurations
+  capture [options] [file] Queue a screenshot for the landscape reader
   ask [options] [prompt]   Run one prompt on the cheap-model ladder; --batch,
                            --runbook, --stats, --savings
   stats [options]          The run-log summary of the ladder (ask --stats)
   plan [options] <slug>    Run docs/plans/<slug>/units.jsonl on git-leased
                            worktrees; --check, --status
   worker                   The git-state worker: check, status
-  ladder                   The ladder's administration: clear-cooldown,
-                           sync-pricing
+  models [options]         The model table: what each subscription offers, its
+                           price and job types; --test, --refresh
+  ladder                   The ladder's administration: clear-cooldown
   sessions                 The sessions the rca service keeps: rm
   bearers                  The rca service's device bearers: mint, list, revoke
   status                   Inspect the local service, executor, and mappers
@@ -4663,6 +5609,58 @@ Exit 0 when the selected processes are gone, including if none were running.
 Exit 1 if shutdown is incomplete.
 ```
 
+### `wf rca capture`
+
+Send a screenshot to the selected RCA problem, or start a new one.
+
+Usage: `wf rca capture --url <ws://host:port> [options] [file]`
+
+| Option | Meaning |
+|---|---|
+| `--new` | start another problem |
+| `--at <answer>` | target one answer for this capture only |
+| `--flush` | submit saved captures in order |
+| `--watch` | deliver queued captures on reconnect |
+
+Examples:
+
+```sh
+wf rca capture --url ws://127.0.0.1:8787 --new screenshot.png
+wf rca capture --url ws://127.0.0.1:8787 --cmla-fixture --ax document.json view.png
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca capture --url <ws://host:port> [options] [file]
+
+Send a PNG, JPEG or WebP screenshot to the selected RCA problem. The first
+capture starts a problem. Later captures revise the same question. Call this
+command from a desktop shortcut with the screenshot path as its argument.
+Use loopback or the private tailnet and a paired device bearer.
+
+Options:
+  --cmla-fixture         Use the macOS debug sender once with a loopback ws:// origin
+  --ax <document>        CMLA AX JSON for --cmla-fixture, alone or with a PNG
+  --new                  Start another problem
+  --at <answer>          Target one answer for this capture only
+  --secret-env <name>    Environment variable holding the bearer (RCA_BEARER)
+  --directory <path>     Private queue directory for this endpoint
+  --flush                Submit saved captures in order
+  --watch                Keep the shared destination current and deliver queued
+                         captures automatically on reconnect
+  -h, --help             display help for command
+
+Run one watcher for automatic reconnect. Keep the queue directory on this
+device. It contains original screenshots until RCA acknowledges receipt.
+
+Build the test client with clis/cmla/build.sh --fixture in a trusted checkout.
+The fixture path takes a PNG, --ax, or both. It never uses the window, keychain
+or offline queue. Only --new, --url and --secret-env apply to this path.
+```
+
+</details>
+
 ### `wf rca ask`
 
 Run one prompt on the cheap-model ladder (rca): an argument, --prompt, --prompt-file, or - for stdin.
@@ -4772,6 +5770,187 @@ Options:
   --once                take one unit, then exit
   --worktree-dir <dir>  worktree root, outside the repo
   -h, --help            display help for command
+```
+
+</details>
+
+### `wf rca models`
+
+The model table: every model of every subscription with its price and the job types it may work on
+
+Usage: `wf rca models [options]`
+
+Examples:
+
+```sh
+wf rca models
+wf rca models --job judge:vision
+wf rca models --test minimax/MiniMax-M3 --missing
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca models [--job <type>] [--refresh]
+       wf rca models --test <model> [--job <type>] [--missing] [--jobs <n>]
+
+Prints the model table of the rca service: every model of every subscription,
+in the order a ladder tries them (flat rate first, then the cheaper one), with
+what it can take in, its list price in dollars per million tokens and the job
+types it is qualified for. Nothing in it is written by hand but the list of
+subscriptions: each says itself which models it offers, and models.dev has the
+facts. The answer is kept for a day.
+
+With --test, runs the entry tests on a model and records which job types it may
+work on. A model is put into the ladder of a job type once it has passed each
+case of it (libraries/rca-core/plugins/ladder/data/entry-tests/<job type>/
+<case>/). A case is one run on the rca service, pinned to the model, with files
+it is sent and a check it is not sent; the check runs here with node on what
+came back.
+
+Options:
+  --job <type>     only the models that may work on this job type, or with
+                   --test only its cases (repeatable), one of
+                   implementer:unit, implementer:contract, implementer:flow,
+                   implementer:integration, implementer:e2e, implementer:visual,
+                   judge:text, judge:vision, document, runbook
+  --refresh        ask the subscriptions and the catalogue now
+  --test <model>   the model, as <provider>/<model> (repeatable)
+  --missing        leave out the job types the record has a result for
+  --jobs <n>       how many cases run at once (default 6; the service's one
+                   opencode server stops answering at about ten)
+  -h, --help       display help for command
+
+Output: one JSON object {ok, askedAt, models, misses}; a source in misses did
+not answer, and what it said last stands in for it. A model that is not
+automatic runs only when a caller names it.
+
+With --test: {ok, record, results, unanswered}. As each job type ends, its
+result is written to the record (libraries/rca-core/plugins/ladder/data/
+entry-results.json), which is committed and released with the ladder. Each
+finished case is a line on stderr; a failed one names the folder its check ran
+in, which is kept. A job type with a case that got no answer (a capped
+subscription, a login that ended) keeps what was recorded before; ok is then
+false and unanswered says why. The runs are in `wf rca stats` under the shape
+entry:<job type>.
+```
+
+</details>
+
+### `wf rca experiment`
+
+Plan, replay, score and run Reader experiments
+
+Usage: `wf rca experiment <command>`
+
+Examples:
+
+```sh
+wf rca experiment plan
+wf rca experiment history
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf rca experiment plan [file.json]
+
+Resolve a Reader experiment with the versioned prompt registry in
+backend/remote-chat-agent/service-core/experiments. Defaults to screen.json.
+Print one JSON manifest including stage settings and estimated work.
+Planning never opens a provider session.
+
+  smoke <hybrid.json> <answer.txt> <private-directory>
+  timing <hybrid.json> <answer.txt> <private-directory>
+
+Replay recorded Reader material through the local RCA debug host. Smoke
+exercises all five graphs. Timing checks a virtual 90-second answer,
+stall and cancellation. Both use recorded responses only.
+
+  budget-check <private-directory>
+  reuse <hybrid.json> <answer.txt> <private-directory>
+
+Test SQLite admission and restart with a simulated subscription. Reuse
+changes only the explanation guidance in a recorded three-stage trial.
+Each creates an isolated fixture directory. Neither starts a provider.
+
+  history
+
+Score archived Reader evidence. A null result is unmeasured. No model
+calls, untrusted code execution or access to private captures are needed.
+
+  dashboard <published-reader-catalog> [study [--include-answers]]
+
+Create experiments.json for trends.html#experiments. Resolves Reader
+invocations by ID. Keep private request files on loopback only.
+For a private catalog, --include-answers adds generated explanations,
+Python, review feedback and the matching prompt revision instructions.
+It excludes capture sources and raw request bodies.
+
+  decision-check <private-directory>
+  rollback <study-directory>
+
+Exercise automatic promotion and retention in an isolated study with
+zero inference. Rollback restores the prior selection in a study.
+
+  prepare <study> <inputs>
+  screen <study> pilot|all|finalists
+  results <study>
+  replay <study> <receipt> <new-home>
+  review <study> <workers-revision-receipt> <frames>
+
+Prepare pins hybrid captures, CLI support, stage settings and estimates.
+Screen and review use live calls in one exploration ledger. Pilot admits
+the first pair, all resumes the screen and finalists adds revisions and
+independent repetitions. Results runs local macOS sandbox checks.
+Replay writes an isolated RCA home. For review put answer.png and
+review-answer-fullscreen.png under <frames>/<receipt>/ for both steps.
+Keep the study private. Never serve that directory.
+
+  optimize <study> plan|run|judge <frames>|decide
+
+Plan previews the registered comparison. Run schedules matched fresh
+generations. Judge uses paired rendered screenshots. Decide applies
+the declared checks once and stores the outcome. Run and judge share
+one routine allowance. Use results to inspect it without fresh calls.
+
+  regression [answers.json]
+
+Replay the versioned Python holdout under the local macOS sandbox.
+With no arguments, verify references and mutation controls. An optional
+JSON object maps every held-out ID to Python source. Check passed for
+the verdict. No access to providers or the study directory is needed.
+
+  teach <study> plan|run|judge <frames>
+
+Compare two Sonnet prompts and Sol standard versus Fast on the same
+two hybrid inputs. Run admits at most eight generations. Judge takes
+four paired reviews of the compact and expanded screenshots, using
+the same receipt directories as review. Both share the teaching cap
+of 12 in the existing study. Plan and results require no inference.
+
+  refine <study> plan|run|judge <frames>
+  diagram <study> plan|run|judge <frames>|rerender <frames>
+
+Reproduce the Water explanation failure and compare prompt versions.
+Refine pairs the original with a pictogram on Sonnet and Sol Fast
+(four answers and two reviews). Diagram pairs the original with a
+Reader-drawn basin on Sol Fast (two answers and one review). Each
+uses fresh matched inputs and the same independent visual rubric.
+Rerender admits one separate visual review of the same two answers
+after a Reader change. Original prompt scores remain unchanged.
+
+  investigate <study> [design] plan|run|judge <frames>
+
+Test the current Reader instructions on the retained teaching inputs.
+The first run pins the new prompt hashes separately. Seven generations
+and five paired reviews cover Water, Oranges and both Workers steps.
+Include the matched teaching controls in the frame directory. Control
+scores stay with the original study. Plan makes no model calls.
+For a design-only change use design before the action. Its separate
+pin covers just the two Workers sequences and two paired reviews.
+Use investigate <study> design rerender <frames> for two separate
+layout reviews on those same answers. Keep the original frames.
 ```
 
 </details>
@@ -5200,7 +6379,6 @@ Usage: `wf rca ladder [options] [command]`
 Examples:
 
 ```sh
-wf rca ladder sync-pricing
 wf rca ladder clear-cooldown minimax
 ```
 
@@ -5216,7 +6394,6 @@ Options:
 
 Commands:
   clear-cooldown <pool>  Drop a pool from the cooldown list
-  sync-pricing           Refresh the pricing table from the OpenRouter model list
   help [command]         display help for command
 ```
 
@@ -5240,31 +6417,6 @@ wf rca ladder clear-cooldown
 Usage: wf rca ladder clear-cooldown [options] <pool>
 
 Drop a pool from the cooldown list so the ladder tries it again
-
-Options:
-  -h, --help  display help for command
-```
-
-</details>
-
-#### `wf rca ladder sync-pricing`
-
-Refresh model-pricing.json from the OpenRouter model list
-
-Usage: `wf rca ladder sync-pricing [options]`
-
-Examples:
-
-```sh
-wf rca ladder sync-pricing
-```
-
-<details><summary>Full help</summary>
-
-```text
-Usage: wf rca ladder sync-pricing [options]
-
-Refresh model-pricing.json from the OpenRouter model list
 
 Options:
   -h, --help  display help for command
@@ -5325,7 +6477,7 @@ mimic.toml (paths relative to the file):
   driver = "stdio"                 command = ["node", "driver.mjs"]
   driver = "wire"                  a server observed through `wf mimic proxy record`: it names no command, and its
                                    pin stamps what was recorded through the proxy as recorded
-  driver = "script"                the step interpreter plays the corpus's `script` cases itself (docs/plans/mimic/step-language.md):
+  driver = "script"                the step interpreter plays the corpus's `script` cases itself (docs/solutions/testing/mimic-step-language.md):
   [reference.script]               target = "spawn" (the release the pin names, verified by sha256, started in a hermetic host)
                                    or "url" (addr = "127.0.0.1:7000", workspace = "/w", mint = ["cmd"] prints a credential)
                                    or "orca" (the phone's own client in a sidecar: sidecar = ["node", "cli.ts", "sidecar", "orca"],
@@ -7077,9 +8229,37 @@ Options:
 
 ## run
 
-### `wf run api`
+### `wf run`
 
-`wf run` is gone (it prints the verbs to use). The script API is generated from the device command table: `wf android test --api` and `wf browser test --api` print it, `--json` the table itself.
+Build, check or test a package, or everything a change reaches. A target whose inputs have not changed since it last passed is not run again.
+
+Usage: `wf run <package> [test|build|check]`, `wf run --changed [test|build|check]`
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf run <package> [test|build|check] [options]
+       wf run <package>:<target>... [options]
+       wf run --changed [test|build|check] [options]
+
+Build, check or test a package. A target whose inputs have not changed since it last passed is not run again: its saved output is
+printed. Without a kind, checks and tests are run.
+
+Arguments:
+  <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
+  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:flow)
+
+Options:
+  --changed           every target that reads a file changed since origin/dev, uncommitted changes included
+  --plan              say what would run and why, and run nothing
+  --fresh             run the targets even if they passed before; what they build on is still replayed
+  --parallel <count>  how many targets run at once (default 4)
+  -h, --help          display help for command
+
+The last line of stdout is one JSON object: {"ok", "ran", "replayed", "failed"}, or {"ok", "run", "saved"} with --plan.
+```
+
+</details>
 
 ## secret
 
@@ -7156,8 +8336,10 @@ Commands:
                                         in place, keeping its key, value, note
                                         and id. DRY RUN unless --apply
   registry                              Secrets registry maintenance
-  login                                 Capture a tool's own login (claude, codex,
-                                        ...): `wf secret login <tool>`
+  login                                 Every sign-in a person does from their
+                                        phone: a tool's (`wf secret login
+                                        <tool>`), or a web page in any browser
+                                        here (`wf secret login show`)
   help [command]                        display help for command
 ```
 
@@ -7290,7 +8472,8 @@ Usage: wf secret doctor [options]
 
 Compare the registry against the vault in BOTH directions and exit non-zero on
 drift — a registered key the backend cannot resolve, or a vault secret nothing
-maps to
+maps to. A secret that is kept although nothing reads it any more stands in
+clis/secrets/src/data/retired.json with the reason, and does not fail.
 
 Options:
   --backend <name>  override the active backend (only: bitwarden)
@@ -7448,12 +8631,17 @@ Options:
 
 ### `wf secret login`
 
+Run `wf secret login cf` or `wf secret login az` for local provider sign-in. These commands require the corresponding CLI on PATH and use device sign-in by default. Add `--browser` to open a browser. The provider CLI stores the session locally, and CI credentials live in Bitwarden Secrets Manager.
+
+Every sign-in only a person can do, done from their phone. For a web page in any browser on this machine: `wf secret login show`. Never build a viewer for it.
+
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>` runs the tool's login here, prints the link to open on any device (a phone is enough) and, where the tool shows one, the one-time code, waits until the login finished and stores the credential in the vault: codex and codex-ci the base64 of `auth.json`, claude the token `claude setup-token` prints as the plain string (both need the vault write token and the secret to exist, else create it with `wf secret create`). Neither the token nor the file is ever printed; the login's private directory (owner-only, in memory) is removed afterwards. `claude` asks for the code its web page shows: paste it when run in a terminal, or run `wf secret login claude --code <code>` from another shell, which hands it to the waiting login through a private control file. A tool with no link login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in through the shared VNC desktop's browser instead: the login stays on the VM and agent-shell gets its credential. `--copy` also writes the files the tool's config declares copyable to this machine's home. `--clear` empties the tool's vault secrets first (and removes its copyable files here).
 
 Usage: `wf secret login [options] [command]`
 
 | Option | Meaning |
 |---|---|
+| `--browser` | open the provider CLI’s browser sign-in for `cf` or `az` |
 | `--copy` | also write the finished login's credential file to this machine's home (not for claude, which leaves no file) |
 | `--clear` | log the tool out first (its credential files here, its vault secrets and, with `--vnc`, the VM's files and login browser's cookies), so the login starts from nothing |
 | `--vnc` | log in through the shared VNC desktop's browser, not by the tool's own link (the only mode of a tool with no link login) |
@@ -7466,12 +8654,17 @@ wf secret login codex
 wf secret login claude
 wf secret login claude --code <code>
 wf secret login gcloud --clear --copy
+wf secret login cf
+wf secret login az --browser
 ```
 
 <details><summary>Full help</summary>
 
 ```text
 Usage: wf secret login [options] [command]
+
+Every sign-in only a person can do, done from their phone. For a web page in any
+browser on this machine: `wf secret login show`. Never build a viewer for it.
 
 Log a tool in (claude, codex, ...) by its own link: `wf secret login <tool>`
 runs the tool's login here, prints the link to open on any device (a phone is
@@ -7484,13 +8677,19 @@ login's private directory (owner-only, in memory) is removed afterwards.
 `claude` asks for the code its web page shows: paste it when run in a terminal,
 or run `wf secret login claude --code <code>` from another shell, which hands
 it to the waiting login through a private control file. A tool with no link
-login (opencode, gemini, gcloud, leetcode), and any tool given `--vnc`, logs in
+login (opencode, gemini, gcloud, leetcode, mobbin), and any tool given `--vnc`, logs in
 through the shared VNC desktop's browser instead: the login stays on the VM and
 agent-shell gets its credential. `--copy` also writes the files the tool's
 config declares copyable to this machine's home. `--clear` empties the tool's
 vault secrets first (and removes its copyable files here).
 
+`wf secret login cf` and `wf secret login az` use the installed provider CLI.
+Complete device sign-in from its link or add --browser to open your browser.
+The provider CLI stores the session locally. CI credentials live in Bitwarden
+Secrets Manager.
+
 Options:
+  --browser      open the provider's browser sign-in (cf and az)
   --copy         also write the finished login's credential file to this
                  machine's home (not for claude, which leaves no file)
   --clear        log the tool out first (its credential files here, its vault
@@ -7503,7 +8702,9 @@ Options:
   -h, --help     display help for command
 
 Commands:
-  list        List tools with a known auth descriptor, each with its login mode (link or vnc) and the vault secret its login lands in
+  list        List login tools, their mode (link, vnc or local) and any vault key
+  show        Hand a browser that runs on this machine to a person, by a link for
+              their phone, until they are signed in
   capture     Run an ARBITRARY interactive login on the shared VNC desktop from a
               JSON spec and capture the credential out of the browser
   done        Signal that an interactive login is finished (what actually
@@ -7511,6 +8712,56 @@ Commands:
   launch-url  Navigate the shared VNC desktop's browser to an allowlisted URL
   listener    Run the auth-session listener (inside the shared desktop)
   help [command]  display help for command
+```
+
+</details>
+
+#### `wf secret login show`
+
+Hand a browser to a person for a sign-in only they can do: the page of a browser that runs on this machine, through a page made for a phone, behind a link that works on the tailnet and with its token only. The run waits until the page's address starts with `--until`, then closes the page; the link says "Signed in. You can close this page." until the next one is shown. A command of ours calls `wf_login::show`.
+
+Usage: `wf secret login show --cdp <endpoint> --until <address> [--minutes <n>]`
+
+| Option | Meaning |
+|---|---|
+| `--cdp <endpoint>` | debugging address, as in `http://127.0.0.1:9222` |
+| `--until <address>` | what the page's address starts with once signed in |
+| `--minutes <n>` | how long the link works (default and most: 720) |
+
+Examples:
+
+```sh
+wf secret login show --cdp http://127.0.0.1:9222 --until https://example.com/home
+```
+
+<details><summary>Full help</summary>
+
+```text
+Usage: wf secret login show --cdp <endpoint> --until <address> [--minutes <n>]
+
+Hand a browser to a person for a sign-in only they can do. It shows the page of
+a browser that runs on this machine (its debugging address, from
+`--remote-debugging-port`; headless will do, except for Google's sign-in, which
+refuses it) through a page made for a phone: a picture of it, taps, scrolling, a keyboard and paste.
+The first line holds the link. It works on the tailnet only, or on this machine
+alone where there is no tailnet, and for nobody without its token, so give it to
+the person and never put it in an issue, a commit or a log. The run waits until
+the page's address starts with --until, prints a second line and closes the
+page: the link then says "Signed in. You can close this page." until the next
+one is shown. A stopped run closes it too. The sign-in stays in that browser's
+profile.
+
+For a command of ours, call `wf_login::show` instead, as
+`wf design publish --sign-in` does for the browser in its container.
+
+Options:
+  --cdp <endpoint>   debugging address, as in http://127.0.0.1:9222
+  --until <address>  what the page's address starts with once signed in
+  --minutes <n>      how long the link works (default and most: 720)
+  -h, --help         display help for command
+
+Result: {ok, command, link, minutes}, then {ok, command, at}: the address
+without its query. A failure is {ok: false, error, next}.
 ```
 
 </details>
@@ -7540,7 +8791,8 @@ Usage: wf secret login capture [options]
 Run an ARBITRARY interactive login on the shared VNC desktop from a JSON spec:
 open a URL, let a human finish it on their phone, then capture the credential
 out of the browser and deliver it wherever the spec says. Nothing about the
-spec's tool needs to exist in this codebase.
+spec's tool needs to exist in this codebase. It needs the listener of
+clis/vnc-auth-capture deployed; without one, use `wf secret login show`.
 
 Options:
   --spec <path>       Path to a JSON spec file
@@ -7608,7 +8860,7 @@ Options:
 
 #### `wf secret login list`
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key.
 
 Usage: `wf secret login list [options]`
 
@@ -7623,7 +8875,7 @@ wf secret login list
 ```text
 Usage: wf secret login list [options]
 
-List tools with a known auth descriptor, each with its login mode (link: the tool's own link; vnc: the shared desktop's browser) and the vault secret its login lands in
+List login tools, their mode (link, vnc or local) and any vault key
 
 Options:
   -h, --help  display help for command
@@ -8160,15 +9412,17 @@ Usage: wf ship build [options] <app>
 
 Build the images of an app, and the sidecar images its compose pulls on the same
 tag, with the docker CLI against whatever DOCKER_HOST names, and push them to
-docker.io/nuesslerm. In CI that is the local daemon of the hosted runner (the
-build-image action). It touches no deployed service. An image whose input hash (nx-<hash>) is already in the registry is
+docker.io/nuesslerm. In CI that is the local
+daemon of the hosted runner (the build-image action). It touches no deployed service. An image whose input hash (inputs-<hash>) is already in the registry is
 re-tagged for the commit, never rebuilt. Prints one JSON line:
 {"app","tag","commit","images":[{"image","ref","reused","pushed"}]}.
 DOCKERHUB_TOKEN (and DOCKERHUB_USERNAME, default nuesslerm) are read from the
 environment and given to `docker login` on stdin; they are never printed.
+A failed build (a registry 504 on a base image) is run again, up to 4 attempts
+with 15 s, 30 s, 45 s backoff; only the last attempt's failure fails the verb.
 
 Options:
-  --tag <tag>        Docker tag to push (required)
+  --tag <tag>        Docker tag for the image (required)
   --ref <ref>        Commit of this checkout to hash and label the images with
                      (default HEAD)
   --platform <p>     Target platform (default linux/arm64, what the VM runs)
@@ -8179,9 +9433,11 @@ Options:
                      no cache export, no re-tag of an image whose hash the
                      registry holds. The GitHub-hosted twin of the CI uses it
                      to time the builds without shipping (its images are x64)
-  --fresh            Rebuild every image with no layer cache and no reuse of an
-                     image of the same hash, and push it as usual (a commit tag
-                     `[cache:no]` sets it in CI)
+  --load             Load each built image into the selected Docker engine.
+                     Reports "loaded":true. Uses the local builder and cache.
+                     No Docker Hub login, registry cache, or push.
+  --fresh            Rebuild every image with no layer cache or hash reuse
+                     (a commit tag `[cache:no]` sets it in CI)
   --images           Print {"app","images":[...]} (empty for an app with no image)
                      and exit: no credential, no docker call
   -h, --help         display help for command
@@ -8491,9 +9747,10 @@ Options:
 
 ### `wf test`
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`). A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part with `wf test run --stage`.
+The browser and device tests: scripted Lua tests in e2e/<name>.lua. `wf run` runs every other test.
+`wf test deployed` checks deployed services and their expected revisions.
 
-Usage: `wf test [options] <run|prepare|backends|publish|results|goldens|ios-visual> [args]`
+Usage: `wf test [options] <run|deployed|prepare|backends|publish|results|goldens|ios-visual|prepare-ios> [args]`
 
 Examples:
 
@@ -8509,51 +9766,35 @@ wf test backends up
 <details><summary>Full help</summary>
 
 ```text
-Usage: wf test [options] <run|prepare|backends|drift|publish|results|goldens|ios-visual> [args]
+Usage: wf test [options] <run|deployed|prepare|backends|publish|results|goldens|ios-visual|prepare-ios> [args]
 
-The e2e tests: scripted Lua tests in e2e/<name>.lua, each run through its harness (`wf android test` / `wf browser test`).
-A runbook is something else: plain text an agent drives. There is no queue: CI's plan job (`wf ci plan`) writes the plan once and
-each stage job (flow-tests, typecheck-lint-unit-tests, integration-tests, cli-e2e-tests, deployment-verification-tests, browser-e2e-tests, android-e2e-tests) runs its part
-with `wf test run --stage`.
+The browser and device tests are Lua scripts in e2e/<name>.lua. To test a package, use `wf run <package> test`.
 
 Actions:
   prepare-ios [--device UDID]  verify the selected iPhone 17 simulator, iOS 27.0 and Expo Go 58.0.7. With no selector, provision a fresh hosted device.
   prepare-ios --build-input   build the XCTest accessibility and keyboard helper and print its xctestrun path before timing journeys.
   prepare-ios --device UDID --orientation portrait|landscape-left|landscape-right   rotate a simulator with an active XCTest session.
-  prepare-ios --stop-automation UDID   close the XCTest session for the selected simulator.
+  prepare-ios --device UDID --reduce-motion on|off   switch the simulator's Reduce Motion; relaunch the app (open-link with relaunch) to apply it.
+  prepare-ios --device UDID --status-bar fixed|live   fix the clock at 9:41 with full signal and battery, so two pictures of one screen match, or show the real one again.
+  prepare-ios --stop-automation UDID [--shutdown]   close the automation session for the selected simulator and optionally shut down that simulator.
   prepare-ios --fresh NAME --apps-from DEVICE [--app BUNDLE]... [--scheme SCHEME=BUNDLE]... [--reset BUNDLE]... [--clear-keychain]
                          a simulator of its own for one piece of work: DEVICE's model and runtime, with the named apps copied from it
                          (DEVICE is only read). A simulator of that name is used again and gets the apps it lacks. --scheme approves
                          an app's link scheme, so open-link meets no system prompt; --reset installs an app anew.
                          --clear-keychain removes all keychain entries only on the disposable target.
                          Prints {device, udid, model, runtime, created, appsFrom, apps, schemes, clearedKeychain?}.
+  prepare-ios --fresh NAME --expo-go
+                         prepare a named local simulator with the pinned, checksum-verified Expo Go and the exp scheme.
   ios-visual <name> --device <udid> --expect <testID> [--update-goldens] [--out <dir>]
                          capture the selected iOS simulator with idb and compare to docs/runbooks/goldens/ios/.
                          Requires the testID on screen. Ignores the status bar and any --ignore left,top,right,bottom
                          rectangles. Writes actual and, on a mismatch, expected and diff PNGs. Use --update-goldens to record an intentional baseline.
-  run --stage <stage> [--plan <file>] [--parallel <n>] [--shard <i>/<n>] [--probe] [--fresh]
-                         run one stage of a plan (default: plan HEAD~1..HEAD) through the workspace's Nx cache: a task whose
-                         inputs hash the same as an earlier pass is replayed, the rest run. A package stage runs each kind's
-                         target over its packages (`nx run-many -t <script> -p a,b --parallel <n>`, default 4; the flow call also runs
-                         the crates' `cargo-flow`; the integration-tests stage runs test:integration and a crate's `cargo-integration`, the cli-e2e-tests stage the crates' `cargo-e2e` (a crate reached only through a dependency runs `cargo-e2e-smoke`: the same suite without its compare tests, or nothing when its suite is the live-model compare one, `tests/e2e/compare.rs`), one project at a time),
-                         every kind even after a red one, and prints {ok, stage, kinds:[{kind, target, projects, verdict,
-                         durationS}], expectedRevisions}; the deployment-verification-tests stage also hands its tests WF_EXPECTED_REVISIONS
-                         ({service: commit}) and lists them as expectedRevisions [{app, commit, why}]: the pushed commit, or the
-                         commit the service's running image was built from while the push left its package graph alone (the rule
-                         of `wf ci plan legs`), and the pushed one when the service cannot be asked. An e2e stage hands its
-                         focused tests to `nx run-many -t e2e-<platform>`: a test runs
-                         when its script, goldens, features (header `features:`, their libraries), the app shell, backends
-                         (header `backends:`), lockfile or patches changed, and otherwise replays its last pass with that
-                         pass's runs; it prints a line per test {test, cached, ok, units, fromSha} and then {ok, stage, ran,
-                         cached, units, warms}. --probe only prints {ok, stage, ran, cached, why} (nothing runs; why holds, per missing test, the nearest earlier run and the inputs that differ, `expired` or `never-stored`: schema in `wf cache nx --help`), so the job boots
-                         the device only when a test runs; test flags after `--` always run fresh, and so does --fresh (every
-                         task of the stage again whatever Nx cached: the nightly CI audit's second pass, .github/workflows/
-                         ci-audit.yml). --shard <i>/<n> runs the i-th of n parts of a package stage (a package or crate with all its kinds
-                         goes to one part; the parts are dealt out by sorted name, so the n machines of a stage agree and together run each once). Nx also reads and writes the shared build cache through a loopback shim
-                         this command starts (`wf cache --help`); --fresh never starts it. No nx in the workspace is
-                         an error (pnpm install). Exit 0 only when everything passed
+                         With --reference <png>, always writes a diff and scores unmasked pixels. Use --exact and --max-diff-ratio 0.05
+                         for 95% exact agreement. --capture <png> replaces --device and --expect for a recorded frame.
+  run --performance [--db <file>] [--profile <name>] [--send] [--merge <file> | --catalog | --report <html> | --prune [--keep-days <n>] [--keep-runs <n>] | --serve [--host <addr>] [--port <n>] | --check-screens]
+                         Measure Orca and T3 integration workloads, or import CI history.
   run [test...]          run the named tests, --all, or those a change reaches (--changed [--base <ref>]), one after another
-                         in this process; [--platform android|browser] [--sha S] [--out DIR] [--serial S] [-- <test flags>]. A test whose header has
+                         in this process; [--platform android|ios|browser] [--sha S] [--out DIR] [--serial S] [--device iOS-UDID] [--case name] [-- <test flags>]. A test whose header has
                          `units: k=v; k=v k2=v2` runs once per unit, its pairs handed to the script as --env (keeps each run
                          short). An Android run loads the EAS Update CI published on branch dev (`against: update`;
                          latest-dev.json from the run's eas-pointer dir, else eas/latest-dev.json in refs/wf/state; base exp://u.expo.dev/<projectId>/group/<group>/--, which a cold
@@ -8562,7 +9803,7 @@ Actions:
                          WF_EAS_UPDATE_RESULT
                          (how this push's eas-update job ended) says failure or cancelled, when the pointer does not name this
                          push's commit after a success, or, when this push published none (skipped, or empty on a dispatch), when the
-                         app's package graph changed since the pointer's commit (the rule `wf ci plan legs` decides to publish by), or
+                         app's package graph changed since the pointer's commit, or
                          when the update has no Android build, does not open on /, or lacks the baked lab flag, backend and agent
                          hosts and backend token, or when EAS does not serve its group to an Android device (the manifest is asked
                          when the pointer saw no 200), or when a tailnet name it baked in is no longer what `wf vm net resolve`
@@ -8577,9 +9818,13 @@ Actions:
                          --logpoint file:line[:condition], which is browser only: an Android run refuses it);
                          WF_TEST_PUBLISH=1 publishes each run as a bundle. Prints one line per run and then the summary;
                          exit 0 only when every run passed.
+  deployed [<package>...] [--sha S]
+                         build the tests that look at what is deployed (a saved build is replayed) and run them against the live
+                         services, every time. Each is told in WF_EXPECTED_REVISIONS which commit its service should run. By hand
+                         only: hosted CI cannot reach the services.
   prepare --web [--force]
-                         build the web export the browser e2e tests run against, from the tree as it is: `pnpm --filter
-                         mla-tamagui run export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
+                         build the web export the browser e2e tests run against, from the tree as it is: `wf run
+                         mla-tamagui:export:web` in frontend/mla-tamagui/dist with source maps (the debugger's logpoints and stacks
                          resolve to original lines) and the EXPO_PUBLIC_* values of the environment baked in (CI sets the backend hosts and
                          token), stamped with a hash of the app inputs it was built from: the app, its libraries and
                          every workspace package the lockfile links it to, tests and docs aside (wf-export.json). An export in place with
@@ -8588,43 +9833,32 @@ Actions:
                          plain URLs and flags as they are and anything else as set:<8 hex of its hash>, memory is the build's largest
                          process; or {ok: false, error, next}. `wf test run` refuses
                          an export whose inputs differ from the tree's; a run's result names the baked keys and a digest, never the values.
-  backends up [--only stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>]
+  backends up [--only traces,stt,rca-service,rca-exec,leetcode-backend,agent-desktop] [--no-build] [--wait <s>] [--dir <dir>] [--rca-port <n>] [--leetcode-port <n>] [--stt-port <n>] [--traces-port <n>]
   backends down [--dir <dir>]
                          the services the e2e tests need, on this machine, so no test reaches a deployed one. up builds rca-service
-                         and leetcode-backend-rs (`cargo build --locked` into <CARGO_TARGET_DIR or target>/<name>-build; RCA_SERVICE_BIN or
-                         LEETCODE_BACKEND_BIN names a prebuilt one, --no-build refuses to build), starts each detached in its own process group
+                         and leetcode-backend-rs the way `wf run` does, so a build of the same sources is restored (RCA_SERVICE_BIN or
+                         LEETCODE_BACKEND_BIN names a prebuilt one, --no-build takes what is there), starts each detached in its own process group
                          on a free loopback port (or --rca-port / --leetcode-port) with secrets made for this run, waits up to --wait (default 60) s for
-                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: stt, rca-service, rca-exec, leetcode-backend); env is
+                         its GET /health, and prints {ok, dir, backends:[{name, url, host, port, pid, health, bin, log, env}]} (start order: traces, stt, rca-service, rca-exec, leetcode-backend); env is
                          what a test or an app export is pointed at it with (RCA_HOST, RCA_PORT, CHAT_AGENT_API_SECRET, WF_TAILNET_SOCKS, SECRETS_BACKEND,
-                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts neither of the two below; --only
-                         names them. rca-exec is `rca-exec serve` (RCA_EXEC_BIN, else the one beside wf, else built) attached to the rca-service started before it as workspace e2e,
+                         EXPO_PUBLIC_AGENT_BASE_URL; EXPO_PUBLIC_LEETCODE_BACKEND_BASE_URL and _TOKEN; E2E_LEETCODE_BEARER names the token instead of a random one, for an update baked before the backend started). rca-service answers asks and runs opencode only through an executor (RCA_ASK_EXECUTOR=e2e): a bare up starts none of those below; --only
+                         names them. traces is the span receiver of `wf --performance`: every backend started after it sends its spans there, an app built with
+                         its EXPO_PUBLIC_TRACE_LOOPBACK_URL does too, and they are in <dir>/traces.sqlite (its entry's db; `wf ci db traces` counts them) once down ran. rca-exec is `rca-exec serve` (RCA_EXEC_BIN names a prebuilt one) attached to the rca-service started before it as workspace e2e,
                          rooted at that service's home, with OPENCODE_GO_API_KEY of the caller's environment as its only key (given to the child alone, never printed or written; a missing one fails
                          naming it), ready when it prints attached; stt is the faster-whisper sidecar (STT_SERVER names the script, STT_PYTHON the python that has its
                          requirements, STT_MODEL the model, default tiny.en), started before rca-service, which gets its STT_URL. agent-desktop is a desktop a phone pairs with: the chain of clis/t3-serve/examples/chain.rs
                          (t3-serve over an rca service and executor of its own, AGENT_DESKTOP_BIN names a built one), whose Claude answers every
-                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (it builds what
-                         T3_SERVE_BIN, RCA_SERVICE_BIN, RCA_EXEC_BIN and EXEC_TESTKIT_CLI do not name; t3-serve and rca-exec are taken from beside wf,
-                         the rca service from the one started before it), gets 900 s for that first start, and its entry adds mint (the command that
+                         message with one fixed text, so a chat needs no model. It picks its port, keeps the caller's environment (up builds what
+                         T3_SERVE_BIN, RCA_SERVICE_BIN and RCA_EXEC_BIN do not name), and its entry adds mint (the command that
                          mints a pairing link: add --base-url <url>) and reply (the text its agent answers). The same
                          JSON is the state file <dir>/backends.json (default .agents/tmp/e2e-backends, mode 0600: it holds the secrets) with each log
                          beside it. A backend that ends or does not answer stops the ones already started and prints {ok: false, error, next}, exit 1; a second
                          up while they run is refused. down stops each recorded process that is still the program that was started (SIGTERM to its group,
                          SIGKILL after 5 s) and prints {ok, dir, stopped:[{name, pid, how: term|kill|gone}]}; with nothing running it is ok and stops none
-  drift [--save <file> | --against <file> | --pins] [--targets t,t] [--projects p,p]
-                         the Nx task hashes of this checkout, which decide whether a sandbox pass replays on CI; runs nothing.
-                         Bare: {ok, tasks, runtime, hashes}. --save writes this side's table ({runtime, tasks: {<project>:<target>:
-                         {hash, inputs}}}); --against compares it with a table the other side saved and prints {ok, compared, same,
-                         drifted:[{task, inputs[]}], causes: {<input>: {kind: runtime|platform|files|env|config|dependencies, mine, theirs,
-                         tasks}}, onlyHere[], onlyThere[], next}, exit 1 on any difference. Checkout path, HOME, PATH and the browsers'
-                         directory never enter a hash; the platform only the tasks of a crate in the platform tier (below), the Node, pnpm and
-                         Rust versions only the tasks that run them, the Chromium build only a browser test. A platform tier crate
-                         (`[package.metadata.flow] platform = true`, or CPU-dependent code found by the scan; `platform = false` overrides it) hashes
-                         its own cargo tasks on the platform alone, a dependent never inherits it. --pins checks node,
-                         pnpm and rustc against what mise.toml pins, and every `node-version:` of .github/workflows and
-                         .github/actions and the root packageManager against the same pins: {ok, pins:[{tool, pinned, actual, ok}],
-                         declared:{checked, off:[{file, line, tool, version, pinned}]}, next}; the weekly audit runs it
   publish <dir>          write one run as a run bundle to <out>/<runId>/ (--out, else WF_TEST_RUNS_DIR, else $RUNNER_TEMP/test-runs;
                          CI uploads it as an Actions artifact) and post its test_runs row with the bundle's report as report_path:
+                         Recorded Reader, RCA and CMLA scripts also get rca.html with synchronized video and timings.
+                         Add rca.json for service spans. Open <out>/rca.html to switch between replays.
                          <dir> is a harness run's test output dir (report.json), a flow report dir (.flow-report) or an e2e run dir
                          (result.json). bundle.json (schema 1) lists every file's path in the bundle, report {html,json},
                          screenshots[], recordings[], debug, timing, traces[] (the method-hit traces, trace.json, of an
@@ -8674,8 +9908,7 @@ An e2e test is a Lua file whose first lines are a header:
 A Lua file without one is a helper. Focus alone decides what CI runs: every focused test runs on every push (--changed),
 and only focused tests run at all (--all, or by name); focus the tests you work on and unfocus the rest.
 
-JSON: plan {"sha","tests":[{"name","script","platform","against","focus","selected"}]};
-run: one {"unit","verdict","durationS","bundle","note"} per run, then {"ok","sha","out","units":[{test, args, verdict,
+JSON: run: one {"unit","verdict","durationS","bundle","note"} per run, then {"ok","sha","out","units":[{test, args, verdict,
 note, next?, durationS, timing {wallS, byVerb}, report, recording[], bundle, base,
 updateGroup, updateCommit (update units), export {dir, sha, inputs, builtAt, buildS, baked} (browser units), attempt, dir,
 logTail}], "warms":[{the cold starts, one run each, with the same target fields}]}

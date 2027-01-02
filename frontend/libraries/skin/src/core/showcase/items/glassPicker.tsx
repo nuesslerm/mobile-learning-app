@@ -71,17 +71,6 @@ export function GlassPickerItem() {
           <skin.Icon name="chevron-down" size={16} tone="muted" />
         </View>
       </Pressable>
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.preview}
-      >
-        <View style={styles.previewBand} />
-        <View style={styles.previewMiddleBand} />
-        <View style={styles.previewLowerBand} />
-        <View style={styles.previewAccent} />
-      </View>
       <AppearancePreferenceContextProvider value={DARK_APPEARANCE}>
         <SkinThemeBoundary>
           <skin.Sheet
@@ -185,43 +174,6 @@ const styles = StyleSheet.create({
   },
   triggerValue: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   triggerLabel: { color: '#9A9AA0', fontSize: 15 },
-  preview: { height: 458, marginTop: 16, position: 'relative' },
-  previewBand: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 91,
-    height: 62,
-    borderRadius: 24,
-    backgroundColor: '#3A3A3A',
-  },
-  previewMiddleBand: {
-    position: 'absolute',
-    left: 6,
-    right: 5,
-    top: 190,
-    height: 42,
-    borderRadius: 22,
-    backgroundColor: '#272727',
-  },
-  previewLowerBand: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 348,
-    height: 83,
-    borderRadius: 24,
-    backgroundColor: '#252525',
-  },
-  previewAccent: {
-    position: 'absolute',
-    right: 6,
-    top: 381,
-    height: 42,
-    width: 34,
-    borderRadius: 12,
-    backgroundColor: '#3053AD',
-  },
   indicator: {
     width: 58,
     height: 3,

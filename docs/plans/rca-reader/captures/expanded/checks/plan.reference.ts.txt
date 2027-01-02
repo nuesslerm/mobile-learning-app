@@ -1,0 +1,26 @@
+function waves(jobs: readonly Job[]) {
+  const edges = new Map(jobs.map(job => [job.id, [] as number[]]));
+  if (edges.size !== jobs.length) throw new Error("duplicate");
+  const ready: number[] = [];
+  const depth = jobs.map(() => 0);
+  const remaining = jobs.map((job, i) => {
+    const needs = new Set(job.needs);
+    if (!needs.size) ready.push(i);
+    for (const id of needs) {
+      const after = edges.get(id);
+      if (!after) throw new Error("missing");
+      after.push(i);
+    }
+    return needs.size;
+  });
+  for (const i of ready) {
+    for (const j of edges.get(jobs[i].id)!) {
+      depth[j] = Math.max(depth[j], depth[i] + 1);
+      if (--remaining[j] === 0) ready.push(j);
+    }
+  }
+  if (ready.length !== jobs.length) throw new Error("cycle");
+  const result: string[][] = [];
+  jobs.forEach((job, i) => (result[depth[i]] ??= []).push(job.id));
+  return result;
+}

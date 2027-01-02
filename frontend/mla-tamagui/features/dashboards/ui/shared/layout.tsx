@@ -8,6 +8,11 @@ export function PageColumn({ children }: { children: ReactNode }) {
   return <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' }}>{children}</View>;
 }
 
+/** A column of a table row: a fixed width, its figure at the end when it is a number. */
+export function Cell({ width, children, end }: { width: number; children: ReactNode; end?: boolean }) {
+  return <View style={{ width, alignItems: end ? 'flex-end' : 'flex-start' }}>{children}</View>;
+}
+
 /** Two columns side by side on a wide screen, one under the other otherwise. */
 export function Columns({ wide, children }: { wide: boolean; children: [ReactNode, ReactNode] }) {
   return (

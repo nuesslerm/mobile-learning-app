@@ -1,0 +1,18 @@
+{"t":1797731933,"cpu":10,"memUsedMb":1235,"memTotalMb":15983,"load1":2.13,"iowaitPct":5,"swapUsedMb":0,"procsRunning":1,"readBytes":34848768,"writeBytes":161886208,"psiCpu":3.08,"psiMem":0.00,"psiIo":17.77,"cores":4,"runner":"GitHub Actions 1000127860","job":"setup"}
+{"t":1797731938,"cpu":9,"memUsedMb":1137,"memTotalMb":15983,"load1":2.04,"iowaitPct":3,"swapUsedMb":0,"procsRunning":1,"readBytes":9572352,"writeBytes":464478208,"psiCpu":1.69,"psiMem":0.00,"psiIo":9.76}
+{"t":1797731943,"cpu":20,"memUsedMb":1280,"memTotalMb":15983,"load1":2.12,"iowaitPct":43,"swapUsedMb":0,"procsRunning":3,"readBytes":33656832,"writeBytes":959676416,"psiCpu":0.92,"psiMem":0.00,"psiIo":25.67}
+{"t":1797731948,"cpu":26,"memUsedMb":1341,"memTotalMb":15983,"load1":2.03,"iowaitPct":3,"swapUsedMb":0,"procsRunning":2,"readBytes":3739648,"writeBytes":44736512,"psiCpu":0.62,"psiMem":0.00,"psiIo":18.84}
+{"t":1797731953,"cpu":18,"memUsedMb":1374,"memTotalMb":15983,"load1":1.94,"iowaitPct":0,"swapUsedMb":0,"procsRunning":2,"readBytes":4096,"writeBytes":3915776,"psiCpu":0.34,"psiMem":0.00,"psiIo":11.19}
+{"t":1797731958,"cpu":54,"memUsedMb":1902,"memTotalMb":15983,"load1":2.03,"iowaitPct":0,"swapUsedMb":0,"procsRunning":16,"readBytes":114688,"writeBytes":28872704,"psiCpu":5.84,"psiMem":0.00,"psiIo":7.50}
+{"t":1797731963,"cpu":97,"memUsedMb":2401,"memTotalMb":15983,"load1":2.51,"iowaitPct":0,"swapUsedMb":0,"procsRunning":4,"readBytes":0,"writeBytes":10829824,"psiCpu":32.31,"psiMem":0.00,"psiIo":4.12}
+{"t":1797731968,"cpu":80,"memUsedMb":2173,"memTotalMb":15983,"load1":2.87,"iowaitPct":0,"swapUsedMb":0,"procsRunning":2,"readBytes":0,"writeBytes":71921664,"psiCpu":37.00,"psiMem":0.00,"psiIo":3.35}
+{"t":1797731973,"cpu":14,"memUsedMb":1541,"memTotalMb":15983,"load1":2.64,"iowaitPct":1,"swapUsedMb":0,"procsRunning":3,"readBytes":1093632,"writeBytes":73105408,"psiCpu":21.89,"psiMem":0.00,"psiIo":2.20}
+{"t":1797731978,"cpu":81,"memUsedMb":1884,"memTotalMb":15983,"load1":3.95,"iowaitPct":0,"swapUsedMb":0,"procsRunning":10,"readBytes":12288,"writeBytes":662470656,"psiCpu":30.22,"psiMem":0.00,"psiIo":7.01}
+{"t":1797731983,"cpu":94,"memUsedMb":2671,"memTotalMb":15983,"load1":4.59,"iowaitPct":0,"swapUsedMb":0,"procsRunning":16,"readBytes":0,"writeBytes":159887360,"psiCpu":42.66,"psiMem":0.00,"psiIo":5.48}
+{"t":1797731988,"cpu":84,"memUsedMb":2024,"memTotalMb":15983,"load1":4.63,"iowaitPct":0,"swapUsedMb":0,"procsRunning":10,"readBytes":8192,"writeBytes":84578304,"psiCpu":39.48,"psiMem":0.00,"psiIo":4.86}
+{"t":1797731993,"cpu":96,"memUsedMb":2355,"memTotalMb":15983,"load1":5.38,"iowaitPct":0,"swapUsedMb":0,"procsRunning":12,"readBytes":0,"writeBytes":700416,"psiCpu":52.61,"psiMem":0.00,"psiIo":2.67}
+{"t":1797731998,"cpu":77,"memUsedMb":2159,"memTotalMb":15983,"load1":5.83,"iowaitPct":0,"swapUsedMb":0,"procsRunning":1,"readBytes":442368,"writeBytes":11231232,"psiCpu":50.40,"psiMem":0.00,"psiIo":1.79}
+{"t":1797732003,"cpu":19,"memUsedMb":1898,"memTotalMb":15983,"load1":5.36,"iowaitPct":0,"swapUsedMb":0,"procsRunning":1,"readBytes":45056,"writeBytes":17559552,"psiCpu":29.55,"psiMem":0.00,"psiIo":0.98}
+{"t":1797732008,"cpu":11,"memUsedMb":1523,"memTotalMb":15983,"load1":5.01,"iowaitPct":7,"swapUsedMb":0,"procsRunning":2,"readBytes":11202560,"writeBytes":222720000,"psiCpu":19.81,"psiMem":0.00,"psiIo":4.62}
+{"t":1797732013,"cpu":20,"memUsedMb":1272,"memTotalMb":15983,"load1":4.69,"iowaitPct":0,"swapUsedMb":0,"procsRunning":2,"readBytes":0,"writeBytes":22818816,"psiCpu":10.87,"psiMem":0.00,"psiIo":3.81}
+{"t":1797732018,"cpu":11,"memUsedMb":1407,"memTotalMb":15983,"load1":4.47,"iowaitPct":0,"swapUsedMb":0,"procsRunning":1,"readBytes":0,"writeBytes":55209984,"psiCpu":7.29,"psiMem":0.00,"psiIo":2.70}

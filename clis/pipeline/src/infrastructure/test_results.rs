@@ -299,7 +299,7 @@ pub fn run(query: &str, as_json: bool) -> i32 {
             return 2;
         }
     };
-    let (index, index_status) = match wf_bucket::artifacts::existing_index() {
+    let (index, index_status) = match ci_database::artifacts::existing_index() {
         Ok(Some(t)) => (serde_json::from_str::<Value>(&t).ok().and_then(|v| v["runs"].as_array().cloned()).unwrap_or_default(), "ok".to_string()),
         Ok(None) => (Vec::new(), "absent".to_string()),
         Err(e) => (Vec::new(), format!("failed: {e}")),

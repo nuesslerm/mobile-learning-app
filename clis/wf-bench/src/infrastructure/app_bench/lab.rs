@@ -159,12 +159,9 @@ fn ensure_harness_ui() -> Result<(), String> {
     if index.exists() {
         return Ok(());
     }
-    let built = Command::new("pnpm")
-        .args(["--config.verify-deps-before-run=false", "--filter", "@tooling/browser-harness", "run", "build"])
-        .current_dir(&root)
+    let built = waits::status(toolchain::packages::script_as_installed(&root, "@tooling/browser-harness", "build")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+        .stderr(Stdio::null()), waits::TOOL_DEADLINE)
         .map(|s| s.success())
         .unwrap_or(false);
     if built && index.exists() {
@@ -190,7 +187,7 @@ impl Lab {
         let registry = tmp.join(format!("daemon-{}", std::process::id()));
         fs::create_dir_all(&registry).map_err(|e| e.to_string())?;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let mut daemon = Command::new(exe)
+        let mut daemon = waits::spawn(Command::new(exe)
             .args(["browser-daemon", "--port", "0", "--headless", "--screenshot-dir"])
             .arg(registry.join("shots"))
             .env("WF_BROWSER_SLOT", format!("bench/{}", std::process::id()))
@@ -198,8 +195,7 @@ impl Lab {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .process_group(0)
-            .spawn()
+            .process_group(0))
             .map_err(|e| format!("cannot start the browser daemon: {e}"))?;
         let mut first = String::new();
         let stdout = daemon.stdout.take().ok_or("no daemon stdout")?;

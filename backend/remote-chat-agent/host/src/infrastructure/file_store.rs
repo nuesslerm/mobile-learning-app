@@ -2,8 +2,9 @@
 //! `<root>/index.json` with the summaries (`data/fileThreadStore.ts`). A half-written last line, what a crash mid-append leaves, is
 //! dropped on read; a corrupt earlier line is an error.
 
-use remote_chat_agent_core::application::store::Store;
+use remote_chat_agent_core::application::ports::store::Store;
 use remote_chat_agent_core::domain::types::{Event, Summary, Thread};
+use service_kit::trace::db_span;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -84,6 +85,7 @@ fn heal_tail(path: &std::path::Path) -> Result<(), String> {
 
 impl Store for FileStore {
     fn append(&self, thread_id: &str, events: &[Event]) -> Result<(), String> {
+        let _span = db_span("threads", "append").entered();
         let dir = self.dir(thread_id)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let mut payload = String::new();
@@ -98,6 +100,7 @@ impl Store for FileStore {
     }
 
     fn read_events(&self, thread_id: &str, after: Option<i64>) -> Result<Vec<Event>, String> {
+        let _span = db_span("threads", "read_events").entered();
         match std::fs::read_to_string(self.dir(thread_id)?.join("events.ndjson")) {
             Ok(contents) => parse_events(&contents, after),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
@@ -106,10 +109,12 @@ impl Store for FileStore {
     }
 
     fn list_summaries(&self) -> Result<Vec<Summary>, String> {
+        let _span = db_span("threads", "list_summaries").entered();
         self.read_index()
     }
 
     fn list_thread_ids(&self) -> Result<Vec<String>, String> {
+        let _span = db_span("threads", "list_thread_ids").entered();
         match std::fs::read_dir(self.root.join("threads")) {
             Ok(entries) => {
                 let mut ids: Vec<String> = entries.filter_map(Result::ok).filter(|e| e.path().join("events.ndjson").exists()).filter_map(|e| e.file_name().into_string().ok()).collect();
@@ -122,6 +127,7 @@ impl Store for FileStore {
     }
 
     fn read_snapshot(&self, thread_id: &str) -> Result<Option<Thread>, String> {
+        let _span = db_span("threads", "read_snapshot").entered();
         match std::fs::read_to_string(self.dir(thread_id)?.join("snapshot.json")) {
             Ok(text) => serde_json::from_str(&text).map(Some).map_err(|e| e.to_string()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),

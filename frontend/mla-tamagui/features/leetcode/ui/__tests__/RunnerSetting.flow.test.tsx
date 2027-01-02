@@ -2,7 +2,8 @@ import { screen, userEvent, waitFor } from '@lib/flow-test-harness';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 
 afterEach(() => useRunnerSettingStore.setState({ runner: DEFAULT_RUNNER }));
 
@@ -14,15 +15,15 @@ describe('the runner setting on the problem list', () => {
     expect(useRunnerSettingStore.getState().runner).toBe('device');
 
     // When they pick Server
-    await userEvent.click(screen.getByTestId('LeetcodeListRunnerBackend'));
+    await userEvent.click(screen.getByTestId('LeetcodeListRunner-backend'));
 
     // Then the setting is the backend, and tapping it again does not clear it
     await waitFor(() => expect(useRunnerSettingStore.getState().runner).toBe('backend'));
-    await userEvent.click(screen.getByTestId('LeetcodeListRunnerBackend'));
+    await userEvent.click(screen.getByTestId('LeetcodeListRunner-backend'));
     expect(useRunnerSettingStore.getState().runner).toBe('backend');
 
     // When they pick This device again
-    await userEvent.click(screen.getByTestId('LeetcodeListRunnerDevice'));
+    await userEvent.click(screen.getByTestId('LeetcodeListRunner-device'));
     await waitFor(() => expect(useRunnerSettingStore.getState().runner).toBe('device'));
   });
 });

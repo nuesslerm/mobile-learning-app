@@ -1,6 +1,6 @@
-//! The parallelism telemetry through the built binary: `wf ci resources` (runner samples and Nx task intervals), the run profile and the steps `wf ci timings`
+//! The parallelism telemetry through the built binary: `wf ci resources` (runner samples and target intervals), the run profile and the steps `wf ci timings`
 //! keeps, and `wf ci concurrency`, against a loopback fake of the Actions API and job-local databases merged into a sealed file.
-use crate::ci_timings::{job, line, served, step, wf};
+use crate::ci_timings::{job, line, served, step, wf, wf_in};
 use crate::support::otlp::gauges;
 use crate::support::{run_wf, MockReply, MockServer, RunOpts};
 use serde_json::{json, Value};
@@ -23,14 +23,14 @@ fn query(local: &Path, sql: &str) -> Value {
     let dir = local.parent().unwrap();
     let sealed = dir.join("ci.sealed").display().to_string();
     let opts = RunOpts::default().env("CI_DB_KEY", KEY);
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &opts);
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &opts);
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = run_wf(&["ci", "db", "query", "--sealed-file", &sealed, sql], &opts);
+    let q = run_wf(&["ci", "db", "query", "--db-file", &sealed, sql], &opts);
     line(&q)["rows"].clone()
 }
 
 fn seed_tasks(path: &Path, tasks: &[(&str, &str, i64, i64, f64)]) {
-    let conn = wf_bucket::ci_db::open_ledger(path).unwrap();
+    let conn = ci_database::ci_db::open_ledger(path).unwrap();
     for (task, outcome, from, to, cpu) in tasks {
         conn.execute(
             "INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('9','abc',1,'core-tests',?1,?1,?2,?3,1,?4,?5,?6)",
@@ -123,6 +123,76 @@ fn given_a_run_of_jobs_in_a_chain_and_two_shards_when_its_timings_are_read_then_
     // and the sealed database has the same row, keyed by the run
     let rows = query(&local, "SELECT RUN_ID, WORKFLOW, PEAK_JOBS, CRITICAL_PATH_S FROM CI_RUN");
     assert_eq!(rows, json!([{"run_id": "90", "workflow": "CI core", "peak_jobs": 2, "critical_path_s": 805.0}]));
+}
+
+const WORKFLOW: &str = "jobs:
+  setup:
+    runs-on: linux
+  build:
+    name: Expo deploy · web export
+    runs-on: linux
+  tests:
+    name: ${{ matrix.job || 'tests' }}
+    needs: setup
+    runs-on: linux
+  browser:
+    name: ${{ matrix.job || 'browser' }}
+    needs: setup
+    uses: ./.github/workflows/e2e.yml
+  gate:
+    needs: [setup, build, tests, browser]
+    runs-on: linux
+";
+
+const CALLED: &str = "jobs:
+  e2e:
+    steps:
+      - uses: ./.github/actions/await-artifact
+        with: { name: android, from: setup }
+      - uses: ./.github/actions/await-artifact
+        with: { name: export, from: Expo deploy · web export }
+";
+
+#[test]
+fn given_a_browser_job_that_stood_waiting_for_a_build_when_the_timings_are_read_then_the_critical_path_follows_what_each_job_waited_for() {
+    // Given a run whose browser job started after setup and then waited for the build, while a test job that nothing waited for ended just before it started testing
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join(".github/workflows")).unwrap();
+    std::fs::write(dir.path().join(".github/workflows/ci.yml"), WORKFLOW).unwrap();
+    std::fs::write(dir.path().join(".github/workflows/e2e.yml"), CALLED).unwrap();
+    let run = |id: i64| json!({"id": id, "name": "CI", "path": ".github/workflows/ci.yml", "status": "in_progress", "created_at": "2026-11-19T10:00:00Z", "run_started_at": "2026-11-19T10:00:00Z", "head_sha": "abc", "workflow_id": 5, "head_branch": "dev"});
+    let awaiting = |from: &str, to: &str| {
+        let mut skipped = step("Run ./.github/actions/await-artifact", from, from);
+        skipped["conclusion"] = json!("skipped");
+        vec![skipped, step("Run ./.github/actions/await-artifact", from, to)]
+    };
+    let jobs = |built: &str, wait: (&str, &str)| {
+        json!({"total_count": 5, "jobs": [
+            timed("setup", "10:00:00", "10:00:02", "10:02:00"),
+            timed("Expo deploy · web export", "10:00:00", "10:00:02", built),
+            timed("tests 1/1", "10:02:01", "10:02:02", "10:04:59"),
+            job("browser 1/1 / browser 1/1", "10:02:01", "10:02:03", "10:08:00", awaiting(wait.0, wait.1)),
+            timed("gate", "10:08:01", "10:08:02", "10:08:05"),
+        ]})
+    };
+    // and a second run in which the build was done before the browser job looked for it
+    let server = served(&[
+        ("/repos/o/r/actions/runs/91", run(91)),
+        ("/repos/o/r/actions/runs/91/jobs?per_page=100&page=1", jobs("10:05:00", ("10:03:00", "10:05:03"))),
+        ("/repos/o/r/actions/runs/92", run(92)),
+        ("/repos/o/r/actions/runs/92/jobs?per_page=100&page=1", jobs("10:02:30", ("10:03:00", "10:03:01"))),
+    ]);
+
+    // When the timings of both are read in a checkout with that workflow
+    let path = |id: &str| {
+        let r = wf_in(dir.path(), &server, &["timings", "--run", id], &[("WF_CI_DB", "off")]);
+        assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
+        line(&r)["profile"]["critical_path_job"].clone()
+    };
+
+    // Then the first run's finish was decided by the build, the second one's by setup, and by the test job in neither
+    assert_eq!(path("91"), json!("Expo deploy · web export > browser 1/1 > gate"));
+    assert_eq!(path("92"), json!("setup > browser 1/1 > gate"));
 }
 
 #[test]
@@ -228,11 +298,13 @@ fn kept_steps(dir: &Path) -> std::path::PathBuf {
 
 #[test]
 fn given_a_jobs_samples_and_its_kept_steps_when_the_resources_are_read_then_each_step_has_its_idle_and_saturated_seconds_and_the_merge_keeps_each_row_once() {
-    // Given the steps of a job kept in its database and its samples every 5 s: idle through setup and install (I/O wait 10% during the install), busy through the test step
+    // Given the steps of a job kept in its database and its samples every 5 s, the first naming the job: idle through setup and install (I/O wait 10% during the
+    // install), busy through the test step
     let dir = tempfile::tempdir().unwrap();
     let stats = dir.path().join("runner-stats");
     let t0 = 1_795_082_400;
-    let rows: Vec<String> = (1..=16).map(|i| plain_sample(t0 + i * 5, if i <= 10 { 5 } else { 95 }, if (3..=10).contains(&i) { 10 } else { 0 })).collect();
+    let mut rows: Vec<String> = (1..=16).map(|i| plain_sample(t0 + i * 5, if i <= 10 { 5 } else { 95 }, if (3..=10).contains(&i) { 10 } else { 0 })).collect();
+    rows[0] = rows[0].replace('}', r#","job":"core-tests (1/3)"}"#);
     write_stats(&stats, "core-tests-1", &rows);
     let local = kept_steps(dir.path());
     let stats_arg = stats.display().to_string();
@@ -279,6 +351,61 @@ fn given_a_job_with_no_kept_steps_or_no_samples_when_the_resources_are_read_then
     assert_eq!(query(&local, "SELECT COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL"), json!([{"n": 0}]));
 }
 
+/// A file of run 50567644107 as recorded: its run and jobs as the Actions API listed them (four of them), and the runner samples three of them uploaded.
+fn recorded(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/flow/fixtures/ci_run").join(name)
+}
+
+#[test]
+fn given_a_recorded_run_when_the_report_keeps_its_timings_and_then_its_resources_then_each_job_is_one_row_its_steps_carry_the_machine_and_every_reading_is_a_sample() {
+    // Given run 50567644107 as the API listed it (setup, two group shards named `<group> i/n`, and a group skipped before its matrix expanded), and the samples
+    // of its three jobs: setup and rust-flow 16/29 name their job on the first line, node-checks 1/1 only its runner (a sampler from before the name)
+    let read = |name: &str| serde_json::from_str::<Value>(&std::fs::read_to_string(recorded(name)).unwrap()).unwrap();
+    let server = served(&[("/repos/o/r/actions/runs/50567644107", read("run.json")), ("/repos/o/r/actions/runs/50567644107/jobs?per_page=100&page=1", read("jobs.json"))]);
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path().join("rows.sqlite");
+    let local_arg = local.display().to_string();
+
+    // When the report job keeps the timings, and once they are written reads the resources
+    let timings = wf(&server, &["timings", "--run", "50567644107"], &[("WF_CI_DB", &local_arg)]);
+    let resources = run_wf(&["ci", "resources", "--stats", &recorded("stats").display().to_string(), "--run", "50567644107"], &RunOpts::default().env("WF_CI_DB", &local_arg));
+
+    // Then each sampler file joined its API job, by the name it carries or else by its runner
+    assert_eq!((timings.exit_code, resources.exit_code), (0, 0), "{}{}{}{}", timings.stdout, timings.stderr, resources.stdout, resources.stderr);
+    assert_eq!(
+        line(&resources)["joined"],
+        json!([{"file": "node-checks-1", "job": "node-checks 1/1", "by": "runner"}, {"file": "rust-flow-16", "job": "rust-flow 16/29", "by": "name"}, {"file": "setup", "job": "setup", "by": "name"}])
+    );
+    // And CI_JOB holds one row per job, its kind the group, the skipped group under its name and never its expression, the samplers' columns on the API's row
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, KIND AS kind, COUNT(*) AS n, MIN(SHA) AS sha, MAX(SAMPLES) AS samples FROM CI_JOB GROUP BY JOB ORDER BY JOB"),
+        json!([
+            {"job": "integration", "kind": "integration", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": null},
+            {"job": "node-checks 1/1", "kind": "node-checks", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 44},
+            {"job": "rust-flow 16/29", "kind": "rust-flow", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 16},
+            {"job": "setup", "kind": "setup", "n": 1, "sha": "e1d0b976d9eb2b18c1f022bfab0a8debe7c7ad76", "samples": 18}
+        ])
+    );
+    // And every step the samples cover has its idle and saturated seconds: the shard's setup mostly idle, its test step busy
+    assert_eq!(
+        query(&local, "SELECT STEP_NO AS step_no, IDLE_S AS idle_s, SATURATED_S AS saturated_s FROM CI_STEP WHERE JOB = 'rust-flow 16/29' AND IDLE_S IS NOT NULL ORDER BY STEP_NO"),
+        json!([{"step_no": 3, "idle_s": 20.0, "saturated_s": 0.0}, {"step_no": 6, "idle_s": 0.0, "saturated_s": 0.0}, {"step_no": 7, "idle_s": 22.0, "saturated_s": 0.0}, {"step_no": 8, "idle_s": 3.0, "saturated_s": 5.0}])
+    );
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, COUNT(*) AS n FROM CI_STEP WHERE IDLE_S IS NOT NULL AND SATURATED_S IS NOT NULL GROUP BY JOB ORDER BY JOB"),
+        json!([{"job": "node-checks 1/1", "n": 6}, {"job": "rust-flow 16/29", "n": 4}, {"job": "setup", "n": 9}])
+    );
+    // And CI_SAMPLE has every reading under the API's job name, its disk traffic in KiB
+    assert_eq!(
+        query(&local, "SELECT JOB AS job, COUNT(*) AS n, MIN(T) AS first_t, SUM(READ_KB) AS read_kb, SUM(WRITE_KB) AS write_kb FROM CI_SAMPLE WHERE RUN_ID = '50567644107' GROUP BY JOB ORDER BY JOB"),
+        json!([
+            {"job": "node-checks 1/1", "n": 44, "first_t": 1797732054, "read_kb": 760008, "write_kb": 7770040},
+            {"job": "rust-flow 16/29", "n": 16, "first_t": 1797732054, "read_kb": 587436, "write_kb": 6781796},
+            {"job": "setup", "n": 18, "first_t": 1797731933, "read_kb": 92520, "write_kb": 2984960}
+        ])
+    );
+}
+
 #[test]
 fn given_an_api_call_log_when_a_ci_command_reads_a_stand_in_server_then_the_log_stays_empty() {
     // Given a stand-in API that refuses the run listing (as a job's flow tests run it), and the job's log for GitHub calls
@@ -288,7 +415,7 @@ fn given_an_api_call_log_when_a_ci_command_reads_a_stand_in_server_then_the_log_
     let log = dir.path().join("api-calls.tsv");
 
     // When the concurrency is read from it
-    let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_GITHUB_API_LOG", &log.display().to_string())]);
+    let r = wf(&server, &["concurrency", "--run", "7"], &[("WF_CI_API_LOG", &log.display().to_string())]);
 
     // Then no line is written: only calls to the real API spend the installation's budget
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);

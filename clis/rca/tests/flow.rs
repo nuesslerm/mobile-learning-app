@@ -19,3 +19,12 @@ mod mcp;
 
 #[path = "flow/local_services.rs"]
 mod local_services;
+
+#[path = "flow/capture.rs"]
+mod capture;
+
+#[path = "flow/models.rs"]
+mod models;
+
+#[path = "flow/experiment.rs"]
+mod experiment;

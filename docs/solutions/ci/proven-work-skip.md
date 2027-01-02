@@ -13,6 +13,8 @@ applies_when:
 tags: [ci, queueing, proven-work, head-only, cache, runners]
 ---
 
+> Historical design. CI now leaves out every target with an earlier pass on the same inputs when it plans (`ci-pipeline.md`). The owner dropped predicted-hit shards in [issue #131](https://github.com/nuesslerm/mobile-learning-app/issues/131).
+
 ## Decisions
 
 Written before the code (issue #83, Q4 (4)); the verbs and the workflow edits follow it.
@@ -32,7 +34,7 @@ Written before the code (issue #83, Q4 (4)); the verbs and the workflow edits fo
 | --- | --- | --- |
 | `nx-<stage>-<shard>of<n>-...-<run>-<attempt>` | its shard | its shard (the run and attempt make it unique) |
 | `sccache-<stage>-s<shard>-...-<week>-<locks>` | its shard (the stage's own entry when the stage is not sharded) | its shard: the weighted split deals the same crates to the same shard every run, so each shard keeps the compiles of its own crates and no key has two writers (`shard:` input of `sccache-cache`; it was shard 1 alone, and the other shards missed the compiles of the crates only they build) |
-| `playwright-<version>-<image>-<arch>` | every job that installs Chromium | the first job that missed it; the browser e2e job saves from shard 1 only (`playwright-cache`: Chromium and the .deb files of its system packages, installed with dpkg from disk) |
+| `playwright-<version>-<image>-<arch>` | every job that installs Chromium | the first job that missed it (`playwright-cache`: Chromium and the .deb files of its system packages, installed with dpkg from disk) |
 | `metro-export-all-...` | `eas-update`, `eas-update-e2e` | `eas-update` on a green publish |
 | `metro-export-web-...` | the browser e2e shards | browser shard 1 (it used to share the key of `eas-update`, so two writers raced for it and the web and native transform caches overwrote each other's slot) |
 | `proven-<stage>-<fingerprint>` | `wf ci proven` (a listing, not a restore) | the shard that passed |
@@ -46,7 +48,7 @@ Each job restores each layer once.
 
 ## Proof
 
-`clis/pipeline/tests/flow/ci_proven.rs` (the verb against a fake Actions cache API), `ci_setup_cost.rs` and `pipeline.rs` (the workflow's structure), `ci_plan.rs` (the union of shards equals the plan's unit list). Hosted proof, over several pushes in a row: `CI_RUN` runner seconds per push before and after, and the `proven` list of `wf ci proven` in the plan job's log.
+The original flow tests covered a fake Actions cache API, the workflow structure and the complete set of sharded units. Hosted proof compared `CI_RUN` runner seconds per push and the `proven` list from the plan job logs.
 
 ## What only a hosted run proves
 

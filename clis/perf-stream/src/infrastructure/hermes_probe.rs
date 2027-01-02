@@ -23,7 +23,7 @@ fn connect(metro: &str) -> Result<cdp::Cdp, String> {
 fn window(cdp: &cdp::Cdp) -> Result<FunctionWindow, String> {
     let from_ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
     cdp.call("Profiler.start", serde_json::json!({}))?;
-    std::thread::sleep(WINDOW);
+    waits::pace("Hermes CPU profile sampling window", WINDOW);
     let stopped = cdp.call("Profiler.stop", serde_json::json!({}))?;
     let profile: CpuProfile = serde_json::from_value(stopped["profile"].clone()).map_err(|e| e.to_string())?;
     Ok(FunctionWindow { from_ms, top: top_functions(&profile, TOP_FUNCTIONS) })
@@ -34,15 +34,14 @@ impl HermesProbe {
         let latest = Arc::new(Mutex::new(None));
         let (shared, metro) = (Arc::clone(&latest), metro.to_string());
         std::thread::spawn(move || loop {
-            match connect(&metro) {
+            match waits::retry("Hermes inspector connection", waits::Backoff { first: RETRY, longest: RETRY, attempts: u32::MAX }, || connect(&metro)) {
                 Ok(cdp) => while let Ok(done) = window(&cdp) {
                     if let Ok(mut slot) = shared.lock() {
                         *slot = Some(done);
                     }
                 },
-                Err(error) => eprintln!("{}", serde_json::json!({ "warn": "hermes profiler not connected", "error": error })),
+                Err(error) => eprintln!("{}", serde_json::json!({ "warn": "hermes profiler not connected", "error": error.to_string() })),
             }
-            std::thread::sleep(RETRY);
         });
         Self { latest }
     }

@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+
+// Given independent tenants, when denied partway through refill, then the remaining wait is exact.
+const g = new Gate(3, 100);
+const ok = { ok: true, retryMs: 0 };
+assert.deepEqual(g.admit("a", 2, 0), ok);
+assert.deepEqual(g.admit("b", 3, 5), ok);
+assert.deepEqual(g.admit("a", 2, 70), { ok: false, retryMs: 30 });
+assert.deepEqual(g.admit("a", 2, 110), ok);
+assert.deepEqual(g.admit("a", 1, 200), ok);
+assert.deepEqual(g.admit("a", 2, 201), { ok: false, retryMs: 199 });
+
+// Given a long idle period, when the full bucket is spent, then surplus time and backwards calls grant no credit.
+assert.deepEqual(g.admit("a", 3, 1050), ok);
+assert.throws(() => g.admit("a", 2, 1040), RangeError);
+assert.deepEqual(g.admit("a", 1, 1100), { ok: false, retryMs: 50 });
+assert.deepEqual(g.admit("a", 4, 1150), { ok: false, retryMs: null });
+assert.deepEqual(g.admit("a", 1, 1150), ok);

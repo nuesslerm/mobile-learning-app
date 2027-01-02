@@ -2,7 +2,7 @@ import { createFixturePorts } from '@feature/coding-agent/testing';
 import { screen, waitFor } from '@lib/flow-test-harness';
 import { describe, expect, it } from 'vitest';
 
-import { app } from '../../__tests__/flowApp';
+import { app } from '../../testing/flowApp';
 
 function renderRun(
   runId: string

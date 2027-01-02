@@ -5,8 +5,9 @@ import { app } from '../../../../tests/flow/app';
 import { forgetLoggedLines, loggedLines } from '../../../../tests/flow/loggedLines';
 import { CHIP_WIDTH, chipOrigin, depthX, gapY, PALETTE_HEIGHT } from '../../domain/blocks/blockLayout';
 import { PYTHON_PALETTE, type PaletteItem } from '../../domain/blocks/palette';
-import { DEFAULT_BLOCK_VIEW, useBlockViewSettingStore } from '../../state/blockViewSettingStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useBlockViewSettingStore } from '../../state/blockViewSettingStore';
+import { DEFAULT_BLOCK_VIEW, DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
 import { recordingEditorBridge, type RecordingEditorBridge } from '../../testing';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 

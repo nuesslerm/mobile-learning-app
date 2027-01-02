@@ -1,67 +1,11 @@
-//! The shard runner's per-unit rows (`CI_UNIT`) through the built binary: a stage run in a job with a local database leaves a span per unit, the report job's
-//! merge folds it into the sealed database, and `wf ci progress` on that runner names the unit a job is in. Nx, pnpm and the Actions API are stubs.
-use crate::pipeline::Workspace;
-use crate::support::otlp::gauges;
+//! The rows of what a job runs (`CI_UNIT`): `wf ci progress` on that runner names the target a job is in, and a cargo timing page becomes a row per crate.
+//! The Actions API is a stub.
+use crate::support::workspace::Workspace;
 use crate::support::{last_json, MockReply, MockServer};
 use serde_json::{json, Value};
 
-const KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
-
 fn rows(db: &std::path::Path, sql: &str) -> Vec<Value> {
-    wf_bucket::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
-}
-
-#[test]
-fn a_stage_run_in_a_job_leaves_one_span_per_unit_the_merge_carries_into_the_sealed_database_and_a_gauge_per_slow_unit() {
-    // Given a planned typecheck stage whose Nx run leaves one task of the unit `app` (2 s), a job-local database and a stand-in metrics source
-    let w = Workspace::new("wf-flow-units-");
-    w.plan("HEAD~1");
-    let dir = tempfile::tempdir().unwrap();
-    let (local, sealed) = (dir.path().join("rows.sqlite"), dir.path().join("ci.sealed"));
-    let source = MockServer::start(None);
-    // its own HOME: the flow binary's shared one holds the run.json other tests' stubs write, which a parallel stage would count again
-    let home = dir.path().join("home").display().to_string();
-    let env = |extra: &[(&'static str, String)]| {
-        let mut all = vec![("HOME", home.clone()), ("WF_CI_DB", local.display().to_string()), ("CI_DB_KEY", KEY.to_string()), ("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string()), ("GITHUB_JOB", "typecheck-lint-unit-tests".to_string()), ("WF_CI_METRICS_BASE", format!("http://127.0.0.1:{}", source.port))];
-        all.extend(extra.iter().cloned());
-        all
-    };
-
-    // When the stage runs
-    let r = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &env(&[]));
-    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-
-    // Then the unit has one row: ran, its 2 s, its interval, and no unit is left running (`lib` was started and ran no task)
-    let units = rows(&local, "SELECT STAGE, UNIT, OUTCOME, MS, STARTED_MS, ENDED_MS FROM CI_UNIT ORDER BY UNIT");
-    assert_eq!(units.iter().filter(|u| u["outcome"] == "running").count(), 0, "{units:?}");
-    let app = units.iter().find(|u| u["unit"] == "app").unwrap_or_else(|| panic!("no span for app: {units:?}"));
-    assert_eq!((app["stage"].clone(), app["outcome"].clone(), app["ms"].clone()), (json!("typecheck-lint-unit-tests"), json!("ran"), json!(2000)));
-    assert_eq!(app["ended_ms"].as_i64().unwrap() - app["started_ms"].as_i64().unwrap(), 2000);
-
-    // And the source received the unit's seconds, and the same reading is a row of CI_METRIC
-    let seen = gauges(&source.requests());
-    assert!(seen.iter().any(|g| g.metric == "ci.unit.duration_s" && g.scope == "typecheck-lint-unit-tests" && g.name == "app" && g.value == 2.0), "{seen:?}");
-    assert_eq!(rows(&local, "SELECT COUNT(*) AS n FROM CI_METRIC WHERE METRIC = 'ci.unit.duration_s'")[0]["n"], json!(1));
-
-    // And the report job's merge folds the rows into the sealed database, where a query reads them
-    let merged = w.wf(&["ci", "db", "merge", "--sealed-file", &sealed.display().to_string(), &local.display().to_string()], &env(&[]));
-    assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
-    let q = w.wf(&["ci", "db", "query", "--sealed-file", &sealed.display().to_string(), "SELECT UNIT, OUTCOME, MS FROM CI_UNIT WHERE UNIT = 'app'"], &env(&[]));
-    assert_eq!(last_json(&q)["rows"], json!([{"unit": "app", "outcome": "ran", "ms": 2000}]), "{}{}", q.stdout, q.stderr);
-}
-
-#[test]
-fn a_stage_run_outside_a_job_with_a_database_writes_no_unit_rows_and_does_not_fail() {
-    // Given the same planned stage and no local database (the kit sets WF_CI_DB=off)
-    let w = Workspace::new("wf-flow-units-off-");
-    w.plan("HEAD~1");
-
-    // When the stage runs
-    let r = w.wf(&["test", "run", "--stage", "typecheck-lint-unit-tests", "--plan", &w.path("plan.json")], &[("GITHUB_RUN_ID", "777".to_string()), ("GITHUB_SHA", "abc1234".to_string())]);
-
-    // Then it fails only for the lint the stub fails, and says nothing about unit rows
-    assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
-    assert!(!r.stderr.contains("ci units not recorded"), "{}", r.stderr);
+    ci_database::ci_db::Connection::open(db).unwrap().query(sql).unwrap()
 }
 
 #[test]
@@ -78,7 +22,7 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
     ]);
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("rows.sqlite");
-    let conn = wf_bucket::ci_db::open_ledger(&db).unwrap();
+    let conn = ci_database::ci_db::open_ledger(&db).unwrap();
     let at = 1_795_082_400_000i64;
     let started = at + 8 * 60_000 - 90_000;
     conn.execute_batch(&format!(
@@ -117,7 +61,7 @@ fn a_run_that_is_going_names_the_unit_its_job_is_in_when_asked_on_that_runner() 
 #[test]
 fn a_cargo_timing_page_becomes_one_unit_per_crate_under_the_build_job() {
     // Given cargo's timing page of a build that began at 1 000 000 ms, with a crate of 30 s and one of a tenth of a second, and a job-local database
-    let w = Workspace::new("wf-flow-cargo-timings-");
+    let w = Workspace::new("wf-flow-compile-timings-", vec![]);
     let dir = tempfile::tempdir().unwrap();
     let local = dir.path().join("rows.sqlite");
     let page = dir.path().join("cargo-timing.html");
@@ -125,7 +69,7 @@ fn a_cargo_timing_page_becomes_one_unit_per_crate_under_the_build_job() {
     let env = vec![("WF_CI_DB", local.display().to_string()), ("GITHUB_RUN_ID", "778".to_string()), ("WF_CI_JOB_NAME", "wf-build (arm64)".to_string())];
 
     // When the page is recorded
-    let r = w.wf(&["ci", "cargo-timings", &page.display().to_string(), "--started-ms", "1000000"], &env);
+    let r = w.wf(&["ci", "compile-timings", &page.display().to_string(), "--started-ms", "1000000"], &env);
 
     // Then the 30 s crate is one span of the build job and stage at its place in time, and the tiny crate is left out
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);

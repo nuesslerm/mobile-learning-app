@@ -6,11 +6,11 @@ import { Platform, Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CODING_AGENT_OVERRIDES } from '../../di/CodingAgentContainer';
-import { agentDock } from '../../state/agentDock';
-import { DOCK_PLACEMENT_KEY, dockPlacement } from '../../state/dockPlacement';
-import { reportChatActivity } from '../../state/dockActivity';
+import { useAgentDock } from '../../state/agentDock';
+import { useDockPlacement } from '../../state/dockPlacement';
+import { useChatActivity } from '../../state/dockActivity';
 import { useThreadShellStore } from '../../state/threadShellStore';
-import { setDockPoseTiming } from '../../state/useDockPose';
+import { useDockPose } from '../../state/useDockPose';
 import { SkinHarness } from '../../testing/SkinHarness';
 import { createFixturePorts } from '../../testing/fixturePorts';
 import { CodingAgentContainer } from '../../di/CodingAgentContainer';
@@ -45,17 +45,17 @@ beforeEach(() => setWindow(393, 852));
 
 afterEach(async () => {
   setWindow();
-  await AsyncStorage.removeItem(DOCK_PLACEMENT_KEY);
+  await AsyncStorage.removeItem('coding-agent.dock.placement');
 });
 
 afterEach(() =>
   act(() => {
-    agentDock.reset();
-    dockPlacement.reset();
+    useAgentDock.reset();
+    useDockPlacement.reset();
     resetMascotChoice();
-    reportChatActivity('chat-1', null);
+    useChatActivity.report('chat-1', null);
     useThreadShellStore.setState({ threads: [] });
-    setDockPoseTiming();
+    useDockPose.setTiming();
   })
 );
 
@@ -87,7 +87,7 @@ describe('The agent dock', () => {
     await userEvent.click(screen.getByTestId('AgentMascot'));
     await screen.findByTestId('AgentLayer');
     await userEvent.click(screen.getByTestId('AgentMascot'));
-    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+    await waitFor(() => expect(useAgentDock.getState().open).toBe(false));
   });
 
   it('Given the open layer, when the scrim is tapped, then the dock closes but the layer stays mounted to keep its state', async () => {
@@ -96,7 +96,7 @@ describe('The agent dock', () => {
     await screen.findByTestId('AgentLayer');
     const scrim = screen.getAllByLabelText(/Close the agent/).find((el) => el.getAttribute('data-testid') !== 'AgentMascot')!;
     await userEvent.click(scrim);
-    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+    await waitFor(() => expect(useAgentDock.getState().open).toBe(false));
     expect(screen.getByTestId('AgentLayer')).toBeTruthy();
   });
 
@@ -107,7 +107,7 @@ describe('The agent dock', () => {
     fireEvent.pointerDown(handle, { clientX: 100, clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientX: 100, clientY: 160, pointerId: 1 });
     fireEvent.pointerUp(handle, { clientX: 100, clientY: 160, pointerId: 1 });
-    await waitFor(() => expect(agentDock.getState().open).toBe(false));
+    await waitFor(() => expect(useAgentDock.getState().open).toBe(false));
   });
 
   it('Given iOS with native headers on and the open layer, when Chat UI settings open in it, then its own Back control shows and goes back', async () => {
@@ -157,14 +157,14 @@ describe('The agent dock', () => {
 
   it('Given a desktop chat that waits on an approval, when the dock shows, then the mascot reads Needs you with no glow', async () => {
     await render();
-    act(() => reportChatActivity('chat-1', { title: 'Deploy', needsYou: true }));
+    act(() => useChatActivity.report('chat-1', { title: 'Deploy', needsYou: true }));
     await waitFor(() => expect(label()).toBe('Open the agent. Needs you: Deploy'));
     expect(screen.queryByTestId('AgentGlow')).toBeNull();
   });
 
   it('Given a desktop chat that is mid-turn, when the dock shows, then the mascot reads its title and the glow is drawn', async () => {
     await render();
-    act(() => reportChatActivity('chat-1', { title: 'New thread', needsYou: false }));
+    act(() => useChatActivity.report('chat-1', { title: 'New thread', needsYou: false }));
     await waitFor(() => expect(label()).toBe('Open the agent. Working on New thread'));
     expect(screen.getByTestId('AgentGlow')).toBeTruthy();
   });
@@ -185,7 +185,7 @@ describe('The agent dock', () => {
   });
 
   it('Given a running thread, when it finishes, then the mascot celebrates and then rests', async () => {
-    setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 60_000 });
+    useDockPose.setTiming({ celebrateMs: 300, sleepAfterMs: 60_000 });
     await render();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
@@ -200,7 +200,7 @@ describe('The agent dock', () => {
   });
 
   it('Given an idle dock, when nothing runs for a long while, then the mascot falls asleep and a new run wakes it', async () => {
-    setDockPoseTiming({ celebrateMs: 300, sleepAfterMs: 300 });
+    useDockPose.setTiming({ celebrateMs: 300, sleepAfterMs: 300 });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
       await render();
@@ -225,7 +225,7 @@ describe('The agent dock', () => {
     await render();
     dragMascot({ x: 80, y: 420 });
     await waitFor(() => expect(edge()).toBe('left'));
-    expect(agentDock.getState().open).toBe(false);
+    expect(useAgentDock.getState().open).toBe(false);
     expect(screen.queryByTestId('AgentLayer')).toBeNull();
   });
 
@@ -249,9 +249,9 @@ describe('The agent dock', () => {
     dragMascot({ x: 80, y: 420 });
     await waitFor(() => expect(edge()).toBe('left'));
     const movedTo = mascot().style.transform;
-    expect(dockPlacement.get().side).toBe('left');
+    expect(useDockPlacement.get().side).toBe('left');
     first.unmount();
-    act(() => dockPlacement.reset());
+    act(() => useDockPlacement.reset());
 
     await render();
     await waitFor(() => expect(edge()).toBe('left'));
@@ -272,6 +272,6 @@ describe('The agent dock', () => {
     fireEvent.pointerDown(zone, { clientX: 196, clientY: 2, pointerId: 1 });
     fireEvent.pointerMove(zone, { clientX: 196, clientY: 60, pointerId: 1 });
     fireEvent.pointerUp(zone, { clientX: 196, clientY: 60, pointerId: 1 });
-    await waitFor(() => expect(agentDock.getState().open).toBe(true));
+    await waitFor(() => expect(useAgentDock.getState().open).toBe(true));
   });
 });

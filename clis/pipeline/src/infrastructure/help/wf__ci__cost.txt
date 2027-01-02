@@ -1,19 +1,38 @@
-Usage: wf ci cost
+Usage: wf ci cost [--publish <SECRET>]
 
-What the three build-cache providers cost this month, as one JSON line:
-{ok, schemaVersion, generatedAt, providers: [{provider, ok, source, currency,
-spend, storedBytes, egressBytes, freeTier}]}. The CI dashboard publishes it
-beside metrics.v1.json.
+Blob billing/usage evidence as one costs.v1.json line:
+{ok, schemaVersion: 1, generatedAt, providers, placement}.
 
-  azure   the billed amount of Cost Management for the cache's resource group
-          (needs `az` signed in with Cost Management Reader), and the storage
-          account's egress and size.
-  r2      Cloudflare's own usage (GraphQL analytics) priced at list price above
-          the free tier (10 GB, 1M Class A, 10M Class B). Needs
-          CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
-  b2      the bucket's size priced at $6 a TB-month above 10 GB; Backblaze has no
-          billing API, so the source says `estimate`. Needs
-          BLOB_S3_READ_CREDENTIAL_B2.
+Each provider has scope, period, currency, collected timestamp and components
+(compute/storage/egress for databases; storage/requests/egress for blobs).
+Components distinguish actual billing, estimates and unavailable cost. Measured
+usage has its own source timestamp. Missing amounts remain null. Snapshot-based
+monthly run rates are not added to month-to-date costs or actual billed totals.
 
-A provider that cannot be read reports ok false with its reason. The exit code is
-always 0.
+  azure     Cost Management ActualCost for the exact cache storage account;
+            Monitor supplies storage, requests and egress independently.
+            Needs az login; billing also needs Cost Management Reader.
+  r2        Cloudflare GraphQL usage, priced from the shared versioned catalog.
+            Needs CLOUDFLARE_COST_READ_TOKEN (Account Analytics Read).
+            Storage is a monthly run-rate projection; bandwidth excludes small
+            transfers. Contract rates and other storage classes may differ.
+  b2        Live objects in the cache bucket, from BLOB_S3_READ_CREDENTIAL_B2.
+            Snapshot excludes versions/multipart uploads and shared allowances.
+            Account egress needs access to Backblaze usage reports.
+            Interactive management credentials are not used in CI.
+
+The placement object is a separate, legacy-compatible cache-usage snapshot.
+It preserves observed usage and treats unmeasured free allowances as consumed;
+assumedFields and basis identify assumptions, never billing observations.
+Pin .placement as WF_CACHE_USAGE for the same provider weights in every job.
+
+Partial or unavailable providers report their reasons without failing collection.
+The exit code is 0 when a report is produced; usage errors return 2.
+
+--publish also writes which providers reached their hard stop (billed
+month-to-date spend at or over the cap in blob-cache's store-prices.json) to the
+CACHE_BUDGET table of the shared CI database, and adds {budget: {published,
+over}} to the line. A hosted run reads that table when it opens the build cache; when a provider in
+its store list is over, the whole shared cache is off for the run (nothing moves to
+the other providers); a list older than three days, or an unreachable database,
+stops nothing. The CI Observatory workflow publishes it, because only it can read billing.

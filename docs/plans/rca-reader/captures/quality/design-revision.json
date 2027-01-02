@@ -1,0 +1,312 @@
+[
+  {
+    "trial": "cuelive",
+    "client": "ios",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      12192,
+      13780
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "8ba20ac49d88760e3d25c3a34a06932dc20e74810043f45f92692ed5a4e5fdba",
+      "c551dc3bc869edd0bcc0772580f751ebf8c1d48793fec98c66f4eaea6cf6b225"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-1f49b3a0bc6375ea"
+  },
+  {
+    "trial": "cuelive",
+    "client": "ios",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      19506,
+      14383
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "cfc8c2a0e1b8756857536089bf557e0f29086fbe2f830c776b39485ceeebb101",
+      "d4aa6ba7b90563de4160e763c42f51cf193f8a41b60750e0b172cac5571ffd85"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [],
+    "revised": true,
+    "run": "run-5a8db90d356de494"
+  },
+  {
+    "trial": "cuelive",
+    "client": "web",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      27587,
+      21978
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "dae35abe52ada4a8b7639f9863733bc3585852d7afeb69c07911780616c1659c",
+      "37233c78a0166d49e8ccb6aeb92545ffe23090567ce44d67d6cef3957d9d068d"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-d868dfd32f7cea1c"
+  },
+  {
+    "trial": "cuelive",
+    "client": "web",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      17331,
+      10676
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "ba5b20fc45573c6e6647f4c1bf2080c9df38979c3b14d2d3c40750d7d193da82",
+      "78ca307ba8c09f6961128663c60289e68ddb3e4a8d9b5ca681ae1df2fdd81c07"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": false,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": false,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true,
+    "run": "run-39e5e30c3f0fe805"
+  },
+  {
+    "trial": "splitdeclarations",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "failed"
+    ],
+    "ms": [
+      13233,
+      30857
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "5119fea4c44b13909c6d5ce9762f478555444ed6b320e168324fb635c77f34e4",
+      "d3228220eebc11996e6b185216e23ab8a2aa514cdf29d073b057f77d03c22746"
+    ],
+    "checks": null,
+    "executionExit": null,
+    "firstLiteralTypes": [
+      "Literal['module']"
+    ],
+    "revised": true
+  },
+  {
+    "trial": "splitdeclarations",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      13065,
+      12915
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "d1d30125f4feae3300cff9be4ca55f4ac8a116ac2005c0e60d453b08fdb51d54",
+      "7672b3a64ca0b3f7c8fc9a7ec1aa21a22f3599367f9c401ffd5061a35bb20d4a"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['classic', 'module']"
+    ],
+    "revised": true
+  },
+  {
+    "trial": "callscreen",
+    "client": "local-api",
+    "browser": "chrome",
+    "mode": "hybrid",
+    "source": [
+      "59778ee7-7131-4c51-89a7-595050b548de",
+      "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      13027,
+      16767
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "1bde8f4ee1783090d74af38b949314ffebd3aaa54f8b88cf6bc6deeda55117a4",
+      "c4410231818965b057a27783962ff1d556fda5dc5b5c3da861b7cdbbecb61116"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [],
+    "revised": true
+  },
+  {
+    "trial": "callscreen",
+    "client": "local-api",
+    "browser": "firefox",
+    "mode": "screenshot",
+    "source": [
+      "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe"
+    ],
+    "status": [
+      "complete",
+      "complete"
+    ],
+    "ms": [
+      18248,
+      16637
+    ],
+    "firstCodeParsed": true,
+    "firstTypeDefaults": [],
+    "digest": [
+      "7cc6d963adb53e32c7b63a21674cba64e2454ea6d14bc5c0cbeeaf7d7f56cd45",
+      "847ed49fa75ad6e5d5e7fe8a2c11039c127a4650ee011e6f6ad0a126678b667f"
+    ],
+    "checks": {
+      "classic": true,
+      "unnamed": true,
+      "same-origin": true,
+      "explicit-module": true,
+      "options": true,
+      "string-syntax": true,
+      "usable-example": true,
+      "credential-choices": true,
+      "worker-types": true
+    },
+    "executionExit": 0,
+    "firstLiteralTypes": [
+      "Literal['classic', 'module']"
+    ],
+    "revised": true
+  }
+]

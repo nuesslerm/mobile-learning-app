@@ -1,0 +1,48 @@
+[package]
+name = "wf-design"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The design library: `wf design`, which draws the showcase on a canvas (Figma today) and checks what was drawn against the app"
+
+[package.metadata.e2e]
+tools = ["browser"]
+prerequisites = ["@tooling/browser-harness:build"]
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "wf-design"
+path = "src/bin/wf-design.rs"
+test = false
+
+[features]
+# The canvas double, for the tests of every crate that draws on a canvas.
+testing = []
+
+[dependencies]
+cdp = { path = "../cdp" }
+harness-browser = { path = "../harness-browser" }
+harness-core = { path = "../harness-core" }
+wf-kit = { path = "../wf-kit" }
+wf-login = { path = "../wf-login" }
+use-case = { version = "0.2", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+sha2 = "0.10"
+base64 = "0.22"
+
+[dev-dependencies]
+use-case = { version = "0.2", registry = "mla", features = ["testing"] }
+wf-design = { path = ".", features = ["testing"] }
+wf-testkit = { path = "../wf-testkit" }
+harness-browser = { path = "../harness-browser", features = ["testing"] }
+tempfile = "3"
+ureq = { version = "3", default-features = false }
+
+[package.metadata.arch]
+type = "rust-cli"
+dirs = ["api", "di"]
+useCases = true

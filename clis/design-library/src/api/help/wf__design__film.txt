@@ -1,0 +1,12 @@
+Usage: wf design film --nodes <id>,<id> --record <file.mp4> [--file <key>] [--profile <name>]
+
+Records the canvas showing each node in turn, in the container's browser that `wf design publish` uses, with no window
+on the screen. The picture holds the editor's panels and the account, so crop it before it goes anywhere public.
+
+  --nodes         node ids to show, in order, for example 23:1030,34:944
+  --record        where the video is written (needs ffmpeg)
+  --file          the file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the library file
+
+Result: {filmed, recording, pass}.

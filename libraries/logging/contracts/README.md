@@ -1,0 +1,9 @@
+# Model observations
+
+The logging family exposes a new module in the existing Rust package. Its [generated field reference](reference.md) describes the wire contract independently of the crate version. Each saved result carries its own `contract`. Version 1.0.0 is a minimal compatibility fixture. Version 1.1.0 adds optional timing, usage and correlation. Legacy Reader logs remain unversioned.
+
+From `libraries/logging/model-rust`, run `WRITE_CONTRACTS=1 cargo test --test contracts` after adding a schema or a case. Run `cargo test --locked --all-features` in both `model-rust` and `rust` without that variable to check generated files, compatibility, the shared cases and OTLP export. Preserve released schemas. A minor release can add optional fields. Changes to required fields, types, units, privacy or mappings require a new major. Register each pin in the generator and decoder.
+
+Use `model::Progress` with monotonic millisecond timestamps from the same origin. On a service invocation enter `Invocation::span()` at dispatch and call `record()` on the completed observation in that span. With a metrics sink, call `metrics()` with the observation time. First activity includes non-text provider output. First text is the first nonempty answer delta. Validate the order of these timestamps separately from structural schema validation. An interrupted attempt still has an observed duration, excluded from completed-duration statistics.
+
+Supply only opaque IDs, controlled labels and measurements. Resolve requests by ID in private storage. Reject unknown keys, non-identifier strings and values changed by the application's redactor. Use the existing subscriber for final sink scrubbing. Use `app.usage.input` and `app.usage.output` for counts because credential filtering masks keys containing “token”. No payload, free-form error, trace body or credential belongs in an observation.

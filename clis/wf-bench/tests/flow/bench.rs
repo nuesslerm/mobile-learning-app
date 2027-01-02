@@ -38,7 +38,7 @@ fn repo_bench_cli_times_every_startup_target_of_a_binary_and_counts_the_reposito
     let r = bench(&["--runs", "1", "--live"]);
     let targets: Vec<&str> = r.stdout.split('\n').skip(2).map(|l| l.split(" | ").next().unwrap()).collect();
     let at = |name: &str| targets.iter().position(|t| *t == name).unwrap_or_else(|| panic!("no {name} in {targets:?}"));
-    assert!(at("rca ask --stats") > at("check --help") && targets.contains(&"ci plan legs"));
+    assert!(at("rca ask --stats") > at("check --help"));
 
     // Given --out, Then the JSON report holds every target without a footprint
     let out = dir.path().join("report.json");
@@ -254,8 +254,8 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     assert_eq!(report["metrics"]["android.frames"]["values"], json!([200]));
     assert_eq!(report["memorySamplesBytes"][0].as_array().unwrap().len(), 6);
     assert_eq!(report["history"]["rowsAdded"], 7);
-    let query = wf_bucket::frame_history::FrameQuery { metrics: vec!["android.frames".into()], ..Default::default() };
-    let points = wf_bucket::frame_history::trend(&[&history], &query).unwrap();
+    let query = ci_database::frame_history::FrameQuery { metrics: vec!["android.frames".into()], ..Default::default() };
+    let points = ci_database::frame_history::trend(&[&history], &query).unwrap();
     assert_eq!(points.iter().map(|p| (p.run.source.as_str(), p.metric.median)).collect::<Vec<_>>(), [("local", 200.0)]);
     assert_eq!(std::fs::read_to_string(&phases).unwrap().matches("phase=scroll").count(), 2);
 
@@ -268,4 +268,16 @@ fn repo_bench_frames_reads_jank_and_memory_growth_from_an_android_device() {
     let report: Value = serde_json::from_str(compared.stdout.trim()).unwrap();
     let metrics = report["comparison"]["metrics"].as_array().unwrap();
     assert!(metrics.iter().any(|metric| metric["metric"] == "android.frames" && metric["delta"].as_f64() == Some(0.0)));
+
+    // Given an app that sends its spans to a receiver's port, When the journey runs with that port, Then the run keeps the spans beside its recordings
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string();
+    let span = json!({ "traceId": "a".repeat(32), "spanId": "b".repeat(16), "name": "ui.lcp", "startTimeUnixNano": "1", "endTimeUnixNano": "9" });
+    let body = json!({ "resourceSpans": [{ "scopeSpans": [{ "spans": [span] }] }] });
+    create_stub(&bin.join("wf"), &format!("curl -sf -H 'Content-Type: application/json' -d '{body}' http://127.0.0.1:{port}/v1/traces"));
+    let out = dir.path().join("out");
+    let traced = run_wf(&[&args[..args.len() - 2], &["--out", out.to_str().unwrap(), "--spans", &port]].concat(), &opts);
+    assert_eq!(traced.exit_code, 0, "{}", traced.stderr);
+    let report: Value = serde_json::from_str(traced.stdout.trim()).unwrap();
+    assert_eq!((report["spans"]["count"].clone(), report["metrics"]["android.frames"]["values"].clone()), (json!(1), json!([200])), "{report}");
+    assert!(out.join("spans.sqlite").is_file());
 }

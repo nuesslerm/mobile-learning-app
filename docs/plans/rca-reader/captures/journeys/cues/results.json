@@ -1,0 +1,180 @@
+{
+  "revision": "aa88f34a1ff3b7e1e3b4c38214163f8266a7413d",
+  "local": [
+    {
+      "name": "brief-chrome-flight-hybrid-1",
+      "runId": "run-588e51c928aabc1d",
+      "verdict": "pass",
+      "video": "91712432b6f1018d8cf573b9d7869892ccb53be820f0b566b116f56a783a5511",
+      "report": "448b989d0e6dfa6294c05fcf7615f29ca1bd630534afa2137bd22b1a48bec175",
+      "metricsPosted": true
+    },
+    {
+      "name": "brief-chrome-flight-hybrid-2",
+      "runId": "run-4c1ba8dc26672813",
+      "verdict": "pass",
+      "video": "f6832081c7e8b8f873cb1ffa2e440fa9eda1fac74e7e2bc6a2d58991d66923d8",
+      "report": "ea6c478bd953152a9877cdea17535fceb56a5e1f15b8632b44f7b3615eca5c7e",
+      "metricsPosted": true
+    },
+    {
+      "name": "briefax-firefox-flight-ax-1",
+      "runId": "run-f9bb3ade8606df28",
+      "verdict": "pass",
+      "video": "2b549686b32d06dc2a32dabf16c29e43fe6eac14e1ca460737483b241f45a4fa",
+      "report": "cc768ccecf555d85340c31a91fdaf6e08b33da035362f23444d3ca0186982125",
+      "metricsPosted": true
+    },
+    {
+      "name": "briefax-firefox-flight-ax-2",
+      "runId": "run-3da3f47558ed5fe1",
+      "verdict": "pass",
+      "video": "6690fb6e43824dc6e48351e67f09e86fa7a3255de42eb3a6e1b7fa5023577929",
+      "report": "14f58a5a36d10fe0794c1d5f0badf308618f27f3c13fd4254b8fff0aea338e61",
+      "metricsPosted": true
+    },
+    {
+      "name": "local-brief",
+      "runId": "run-f366332688e832fe",
+      "verdict": "pass",
+      "video": "3302fb560cb5113d08fb066468a51ad7465c5de8f16a35d04c77f1c6bbeeeb32",
+      "report": "b439538919f6b4f997bc83a96c734c55992af0d8b9d3b7a750708d662c65cb35",
+      "metricsPosted": true
+    },
+    {
+      "name": "local-math",
+      "runId": "run-d7cdf67a3ebafadc",
+      "verdict": "pass",
+      "video": "994a5ca4b994cadb231646ec6e3bbf0958e66a138f4220426972caa3d8ee3b62",
+      "report": "d704314dd004a2604fc6cb728a07777f7a4b8773e0d873cfe8ba9cbdbc670e3c",
+      "metricsPosted": true
+    },
+    {
+      "name": "local-table",
+      "runId": "run-ab5bc9bf551c4014",
+      "verdict": "pass",
+      "video": "ff4333ec6207bac28f1074377575dfeac10d339bd59c66ae51cc6a85f4eab0f2",
+      "report": "00b9797d0a6a4d24d6ce46e6da33b414a37acee8be43e8185b5c710744ed551c",
+      "metricsPosted": true
+    }
+  ],
+  "hosted": [
+    {
+      "name": "hosted-math",
+      "runId": "run-3fed4b640c095488",
+      "verdict": "pass",
+      "video": "61164ee8d9b69070aca69946ea8551cd4d39c012a91f113f5a45661113bf32db",
+      "report": "ea007771f7e60e49ceb001bbdc31b6d1bd01d3e9da7962ed932c0b49302090a7",
+      "metricsPosted": true
+    },
+    {
+      "name": "firefox-flight",
+      "runId": "run-c0ffaf850dc80828",
+      "verdict": "pass",
+      "video": "d13d3fa0b9031ddd1ac844ff047b6d041d847a040d1633ee8bcc9f2e2496bcdf",
+      "report": "d20aa8a83adb1f636c2af8c3be3efbd2dfc3d8a6e4725810fd16cf7bae27a434",
+      "metricsPosted": false,
+      "evidence": [
+        {
+          "press": "0559186E-2B7F-4407-8DD8-B5A9A1AFB8ED",
+          "acquired": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "receipt": "0559186E-2B7F-4407-8DD8-B5A9A1AFB8ED",
+          "mode": "ax",
+          "status": "failed",
+          "commandMs": 903,
+          "settledMs": 30315
+        },
+        {
+          "press": "34D2B0CC-3FD4-4B57-AA36-2DC90D644BD6",
+          "acquired": "22369a7a-df56-4557-84bf-55b2f19f9031",
+          "receipt": "0559186E-2B7F-4407-8DD8-B5A9A1AFB8ED",
+          "mode": "ax",
+          "status": "failed",
+          "commandMs": 929,
+          "settledMs": 1013
+        }
+      ],
+      "checks": [
+        {
+          "press": "0559186E-2B7F-4407-8DD8-B5A9A1AFB8ED",
+          "status": "failed",
+          "answerSha256": "0421bb88237fe525ff060901d95bc908b3293eaa28825715829722aeadf805ab",
+          "programSha256": null,
+          "vectors": 0,
+          "passes": 0
+        },
+        {
+          "press": "34D2B0CC-3FD4-4B57-AA36-2DC90D644BD6",
+          "status": "failed",
+          "answerSha256": "0421bb88237fe525ff060901d95bc908b3293eaa28825715829722aeadf805ab",
+          "programSha256": null,
+          "vectors": 0,
+          "passes": 0
+        }
+      ]
+    },
+    {
+      "name": "chrome-flight",
+      "runId": "run-bb4992eea23a85f3",
+      "verdict": "pass",
+      "video": "bb41c5d41b494560a54a7c1aa96fc02e109b4d846289d0499a3fdc4c022deee3",
+      "report": "d75c66493904fa374895859edc12a5d0b59093a23c39130b409d604aca183ced",
+      "metricsPosted": false,
+      "evidence": [
+        {
+          "press": "73FAD1E7-E476-40DB-8414-74C295178926",
+          "acquired": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "receipt": "73FAD1E7-E476-40DB-8414-74C295178926",
+          "mode": "hybrid",
+          "status": "complete",
+          "commandMs": 614,
+          "settledMs": 29770
+        },
+        {
+          "press": "DE949CF0-1641-4A50-A683-53936DEEF674",
+          "acquired": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+          "receipt": "73FAD1E7-E476-40DB-8414-74C295178926",
+          "mode": "hybrid",
+          "status": "complete",
+          "commandMs": 5128,
+          "settledMs": 5211
+        }
+      ],
+      "checks": [
+        {
+          "press": "73FAD1E7-E476-40DB-8414-74C295178926",
+          "status": "complete",
+          "answerSha256": "1902b9f025c0cc6c0f5530357a992791e54faa0546dd63f720c2e55c66a18f2e",
+          "programSha256": "c894d7f96bba4740b274b90206dd66cd9e8698399a2dbc9b7fd1086d297ff0c6",
+          "vectors": 4,
+          "passes": 4
+        },
+        {
+          "press": "DE949CF0-1641-4A50-A683-53936DEEF674",
+          "status": "complete",
+          "answerSha256": "1902b9f025c0cc6c0f5530357a992791e54faa0546dd63f720c2e55c66a18f2e",
+          "programSha256": "c894d7f96bba4740b274b90206dd66cd9e8698399a2dbc9b7fd1086d297ff0c6",
+          "vectors": 4,
+          "passes": 4
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "iphone.mp4": "e7e273fb5a22878bc92bf0f42c6f3ad5d7dac278e0f7df97316d84f337be7d16",
+    "web.mp4": "46c96d75fcd46f5a11abfabbcad1116d97f4dec95617b084e72adfd2b9150812",
+    "iphone-chat.mp4": "4ee1f3f273e5fda9b3a73723b4ad1d2b8ba8f7217ccee46cdf35ba3045897897"
+  },
+  "startup": {
+    "runId": "run-58de5db09c8aaaaa",
+    "verdict": "fail",
+    "video": "0c3de2dc02748863309fb4cfca804fb4e8c5c597590e86c73ec9fe3c943289e2",
+    "report": "3464f81620cd34dea1c138078a3e4a6156ef417d98959e191184d34a3f53d345",
+    "metricsPosted": false
+  },
+  "chat": {
+    "history": "1902b9f025c0cc6c0f5530357a992791e54faa0546dd63f720c2e55c66a18f2e",
+    "reader": "1902b9f025c0cc6c0f5530357a992791e54faa0546dd63f720c2e55c66a18f2e",
+    "frame": "d1fa0747114fceae3ee51a8b490550eeac552643faf9ce5b30d9d6790e4b56a0"
+  }
+}

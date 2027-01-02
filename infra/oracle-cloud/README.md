@@ -625,8 +625,8 @@ bearer token (`VM_OPS_API_AUTH_TOKEN`, constant-time-compared in `auth.rs` (remo
 same posture as any other public API secured by a credential rather than a
 network boundary.
 
-**How code changes reach the VM without SSH.** CI (`.github/workflows/pipeline.yml`)
-ships vm-ops-api as its first deploy leg: the job builds and pushes `vm-ops-api-rs` and the
+**How code changes reach the VM without SSH.** CI
+shipped vm-ops-api as its first deploy leg: the job builds and pushes `vm-ops-api-rs` and the
 watchdog as `sha-<short>` on the hosted runner, then
 `wf ship vm-ops-api --ref <sha> --redeploy-only --tag sha-<short> --wait-serving`
 calls `POST /redeploy?ref=<sha>&tag=sha-<short>`; vm-ops-api (the Rust service, image

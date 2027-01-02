@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-export type AgentParams = Record<string, string | undefined>;
+import { AGENT_HOME, parseAgentPath, type AgentParams } from '../domain/agentPath';
 
 /** Where the agent UI goes next: the app's router on a route, a stack of its own inside the dock. */
 export interface AgentNav {
@@ -47,26 +47,8 @@ export function useAgentFocusOverride(): boolean | undefined {
   return memory ? memory.focused : undefined;
 }
 
-const STATIC_SEGMENTS = new Set(['settings', 'native-chat-settings', 'about', 'appearance-settings', 'notifications', 'troubleshoot', 'source-control', 'runs']);
-
-export function parseAgentPath(path: string): { pathname: string; params: AgentParams } {
-  const [pathname = '', query = ''] = path.split('?');
-  const params: AgentParams = {};
-  const [, , first, second] = pathname.split('/');
-  if (first === 'runs' && second) params.runId = decodeURIComponent(second);
-  else if (first && !STATIC_SEGMENTS.has(first)) params.threadId = decodeURIComponent(first);
-  for (const pair of query.split('&')) {
-    if (!pair) continue;
-    const [key = '', value = ''] = pair.split('=');
-    params[decodeURIComponent(key)] = decodeURIComponent(value);
-  }
-  return { pathname, params };
-}
-
-export const AGENT_HOME = '/coding-agent';
-
-export function MemoryAgentNavProvider({ focused, children }: { focused: boolean; children: ReactNode }) {
-  const [stack, setStack] = useState<string[]>([AGENT_HOME]);
+export function MemoryAgentNavProvider({ focused, children, thread }: { focused: boolean; children: ReactNode; thread?: string }) {
+  const [stack, setStack] = useState<string[]>(() => thread ? [AGENT_HOME, AGENT_HOME + '/' + encodeURIComponent(thread)] : [AGENT_HOME]);
   const nav = useMemo<MemoryAgentNav>(() => {
     const path = stack[stack.length - 1] ?? AGENT_HOME;
     const { pathname, params } = parseAgentPath(path);

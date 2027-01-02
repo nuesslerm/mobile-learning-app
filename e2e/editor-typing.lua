@@ -4,12 +4,14 @@ against: browser=export
 timeout: 180
 units: problem=valid-palindrome part=1; problem=valid-palindrome part=2; problem=valid-palindrome part=3; problem=two-sum part=1; problem=two-sum part=2
 focus: true
+deal: units
 features: leetcode
 ---]]
 -- device-lab editor typing: two solutions typed into the CodeMirror editor key by key, soft keyboard up, rail above it.
 -- wf android test e2e/editor-typing.lua --env out=<dir> --env base=exp://u.expo.dev/<projectId>/group/<group>/-- [--env golden=off: no result golden]
 -- Gates: keyboard shown, EditorHelperRails fully above the keyboard, every typed line present, Run Local passes,
 -- zero JS warnings per problem. The run itself is recorded by the harness runner.
+local switch = dofile("e2e/support/switch.lua")
 local android = device.platform == "android"
 local focus_editor = dofile("e2e/support/focus-editor.lua")
 local out = env.out or (".agents/tmp/runs/editor-typing-" .. device.platform)
@@ -25,11 +27,11 @@ local function choose_autocomplete_off()
   device:extended_wait_until{condition=function()
     for _, l in ipairs(device:get_logs{level='info'}) do if l:find('route.change', 1, true) then return true end end
   end, timeout=60000, interval=250, label='the page hydrated'}
-  device:scroll_until_visible{element={id='LeetcodeListAutocompleteOff'}, direction='DOWN', timeout=30000}
+  device:scroll_until_visible{element={id='LeetcodeListAutocomplete'}, direction='DOWN', timeout=30000}
   device:clear_logs()
   -- a tap before the page's scripts have hydrated its buttons is lost: it is repeated until the screen logs it
   for _ = 1, 10 do
-    device:tap_on({id='LeetcodeListAutocompleteOff'})
+    device:tap_on(switch(device, 'LeetcodeListAutocomplete'))
     if device:extended_wait_until{condition=function() for _, l in ipairs(device:get_logs{level='info'}) do if l:find('leetcode.list.autocomplete_tap', 1, true) then return true end end end, timeout=2000, interval=250, optional=true} then return end
   end
   error("the suggestions choice never reached the screen")

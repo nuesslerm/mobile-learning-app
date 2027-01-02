@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type PairingScreenProps } from '@lib/skin';
 import { PairingScreen } from '@lib/skin/ui';
 import { usePairingCamera } from '../state/usePairingCamera';
-import { useCodingAgentPorts } from '../state/ports';
+import { useCodingAgent } from '../state/useCases';
 import { parseT3PairingInvite } from '../domain/t3PairingInvite';
 
 interface Props {
@@ -16,8 +16,8 @@ interface Props {
 }
 
 export function T3PairingScreen({ onBack, onPair }: Props) {
-  const { pairingCamera } = useCodingAgentPorts();
-  const { permission, request } = usePairingCamera(pairingCamera);
+  const { run, pastesPairingLink } = useCodingAgent();
+  const { permission, request } = usePairingCamera();
 
   const [pasteVisible, setPasteVisible] = useState(false);
   const [status, setStatus] =
@@ -110,6 +110,14 @@ export function T3PairingScreen({ onBack, onPair }: Props) {
         }}
         onPaste={() => {
           setStatus('scanning');
+          if (pastesPairingLink) {
+            void run({ kind: 'PastePairingLink' }).then((text) => submit(text, 'paste')).catch((cause) => {
+              setError(cause instanceof Error ? cause.message : 'Could not paste the pairing link.');
+              setRetryWithPaste(true);
+              setStatus('error');
+            });
+            return;
+          }
           setPasteVisible(true);
         }}
         onCancel={() => setPasteVisible(false)}

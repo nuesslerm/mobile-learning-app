@@ -4,7 +4,7 @@ pub use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
-pub use t3_core::usecases::pairing::PairingRequest;
+pub use t3_core::application::access::pairing::PairingRequest;
 use tungstenite::{Error, Message, WebSocket};
 pub use t3_serve::testing::{Harness, ENVIRONMENT_ID, START_MS};
 

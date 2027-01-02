@@ -13,6 +13,7 @@ features: leetcode
 -- reaches the backend (a stub counts the requests). The Android unit is the reduced one (open, chip, Run, result) and is proved only by the CI job.
 -- wf test run --platform browser console-run   (wf browser test e2e/console-run.lua --env base=http://127.0.0.1:8800/mla-tamagui)
 -- wf android test e2e/console-run.lua --env base=exp://u.expo.dev/<projectId>/group/<group>/--
+local choose_runner = dofile("e2e/support/choose-runner.lua")
 local android = device.platform == "android"
 local focus_editor_with = dofile("e2e/support/focus-editor.lua")
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
@@ -87,24 +88,14 @@ end
 local function focus_editor(dev, selector) return focus_editor_with(dev, selector, {blur=tap_outside_editor}) end
 
 local function lower_keyboard()
-  if android then
-    if device:get_device_state('keyboard').visible then
-      device:scroll_until_visible{element={id='EditorAction-Done'}, direction='RIGHT', from={id='EditorActionToolbar'}}
-      device:tap_on({id='EditorAction-Done'})
-    end
-    return
-  end
-  if device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} then
-    local row, rail = bounds('ProblemEditorDiffRow'), bounds('EditorHelperRails')
-    local point = ('%d,%d'):format((row.left + row.right) // 2, (row.top + math.min(row.bottom, rail.top - 4)) // 2)
-    -- A blur tap that lands while the editor is still settling is lost, as the focus tap is (focus-editor.lua).
-    for _ = 1, 2 do
-      device:tap_on({point=point})
-      if device:extended_wait_until{not_visible={id='EditorHelperRails'}, timeout=3000, optional=true} then return end
-    end
-    device:tap_on({point=point})
-    device:assert_not_visible({id='EditorHelperRails'})
-  end
+  local up
+  if android then up = device:get_device_state('keyboard').visible
+  else up = device:extended_wait_until{visible={id='EditorHelperRails'}, timeout=3000, optional=true} end
+  if not up then return end
+  -- Done, not a tap beside the editor: code longer than the screen leaves no spot beside it to tap
+  device:scroll_until_visible{element={id='EditorAction-Done'}, direction='RIGHT', from={id='EditorActionToolbar'}}
+  device:tap_on({id='EditorAction-Done'})
+  if not android then device:assert_not_visible({id='EditorHelperRails'}) end
 end
 
 local function open_editor(code)
@@ -123,16 +114,12 @@ end
 local function choose_device()
   open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
-    device:tap_on({id='LeetcodeListRunnerDevice'})
+    device:tap_on({id='LeetcodeListRunner-device'})
     return
   end
   hydrated()
   device:clear_logs()
-  for _ = 1, 10 do
-    device:tap_on({id='LeetcodeListRunnerDevice'})
-    if device:extended_wait_until{condition=function() return logged('leetcode.list.runner_tap') end, timeout=2000, interval=250, optional=true} then return end
-  end
-  error("the runner choice never reached the screen")
+  choose_runner(device, 'device')
 end
 
 local function open_sheet()

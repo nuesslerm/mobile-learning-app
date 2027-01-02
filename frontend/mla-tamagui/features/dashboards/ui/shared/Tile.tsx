@@ -8,7 +8,7 @@ export function Tile({ label, value, testID, minWidth = 96, grow = 1, strong }: 
   return (
     <View style={{ flexGrow: grow, flexBasis: 0, minWidth, padding: 12, gap: 4, borderRadius: 12, backgroundColor: colors.bgGroup }} testID={testID}>
       <Text variant="muted" numberOfLines={1}>{label}</Text>
-      <Text variant={strong ? 'strong' : 'heading'} numberOfLines={1} testID={`${testID}-Value`}>{value}</Text>
+      <Text variant={strong ? 'strong' : 'heading'} numberOfLines={strong ? 2 : 1} testID={`${testID}-Value`}>{value}</Text>
     </View>
   );
 }

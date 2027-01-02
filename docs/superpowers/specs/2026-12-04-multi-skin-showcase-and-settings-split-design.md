@@ -212,7 +212,7 @@ frontend/mla-tamagui/
 
 1. `wf check --layout --strict` and `pnpm run sync:check` + depcruise + oxlint across `mla-tamagui`, `@lib/skin`, `@lib/tamagui-skin`, `@lib/orca-skin`, `@feature/shell`, and all 5 new `features/*` projects.
 2. Unit tests: `@lib/skin` (`showcase`, `skinSelection`, `gallery`), `mla-tamagui:test:unit`, `test:layer-coverage`, and all 5 split settings features' unit tests; plus Rust `cargo test -p wf --test flow surface` and `cargo test -p pipeline`.
-3. Flow tests (`pnpm --filter mla-tamagui run test:flow` + `FLOW_SKIN=orca` + multi-skin flow tests for `/showcase` skin switching, `/ds-golden-tests` + drawer navigation, and `/settings/appearance` persisting chosen skin + invoking app restart).
+3. Flow tests (the generated Nx skin flow targets for `/showcase` skin switching, `/ds-golden-tests` + drawer navigation, and `/settings/appearance` persisting chosen skin + invoking app restart).
 4. Live visual verification via `EXPO_PUBLIC_DEVICE_LAB=1 pnpm exec expo export --platform web` + `wf browser` screenshots of:
    - Drawer showing `DS golden tests`
    - `/ds-golden-tests`

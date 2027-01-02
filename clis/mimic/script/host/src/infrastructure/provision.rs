@@ -12,7 +12,7 @@ pub struct CurlGet;
 
 impl Get for CurlGet {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let out = crate::infrastructure::child_env::command("curl").args(["-fsSL", "--retry", "3", url]).output().map_err(|e| format!("curl: {e}"))?;
+        let out = waits::output(crate::infrastructure::child_env::command("curl").args(["-fsSL", "--retry", "3", url]), waits::TOOL_DEADLINE).map_err(|e| format!("curl: {e}"))?;
         if out.status.success() { Ok(out.stdout) } else { Err(format!("GET {url}: {}", String::from_utf8_lossy(&out.stderr).trim())) }
     }
 }
@@ -46,7 +46,7 @@ pub fn ensure_runtime(pin: &Pin, platform: &str, cache: &Path, get: &dyn Get) ->
     let dir = cache.join(format!("runtime-{}-{platform}", pin.version));
     if !dir.exists() {
         let scratch = tempfile_in(cache)?;
-        let status = crate::infrastructure::child_env::command("tar").arg("xzf").arg(&tarball).arg("-C").arg(&scratch).arg("--strip-components=1").output().map_err(|e| format!("tar: {e}"))?;
+        let status = waits::output(crate::infrastructure::child_env::command("tar").arg("xzf").arg(&tarball).arg("-C").arg(&scratch).arg("--strip-components=1"), waits::TOOL_DEADLINE).map_err(|e| format!("tar: {e}"))?;
         if !status.status.success() {
             let _ = std::fs::remove_dir_all(&scratch);
             return Err(format!("tar failed: {}", String::from_utf8_lossy(&status.stderr).trim()));

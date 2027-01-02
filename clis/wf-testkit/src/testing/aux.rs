@@ -12,7 +12,7 @@ pub struct Aux {
 
 impl Aux {
     pub fn spawn(script: &str) -> Self {
-        let mut child = node_script(script).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let mut child = waits::spawn(node_script(script).stdout(Stdio::piped()).stderr(Stdio::null())).unwrap();
         let mut reader = BufReader::new(child.stdout.take().unwrap());
         let mut first = String::new();
         reader.read_line(&mut first).unwrap();

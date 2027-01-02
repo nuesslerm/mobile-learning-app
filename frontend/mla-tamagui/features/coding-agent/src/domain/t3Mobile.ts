@@ -69,7 +69,7 @@ export function heldTurns(snapshot: T3Snapshot): HeldTurn[] {
   return held.map(run => ({ run, message: run.userMessageId ? messages.get(run.userMessageId) : undefined }));
 }
 
-export type SessionContext = { workspace: string | null; sessions: { id: string; title: string; needsProjection?: boolean }[] };
+export type SessionContext = { workspace: string | null; sessions: { id: string; title: string; needsProjection?: boolean; reader?: boolean }[] };
 export type T3Shell = {
   projects: { id: string; title: string }[];
   threads: T3Thread[];

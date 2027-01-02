@@ -3,8 +3,8 @@ import type { DocumentHost } from '../ports/host';
 import { pace } from '@lib/waits';
 import {
   API_VERSION, CORE_REQUEST_NAMES,
-  type ApplyValue, type Change, type EditorError, type EditorEvent, type EventType, type Hello, type HistoryValue, type LoadValue, type Mark, type MarkSpec, type Origin, type Range,
-  type ReadValue, type Reply, type Requests, type RequestName, type Revision, type Selection, type SelRange, type Step, type TreeValue, type ViewValue,
+  type ApplyParams, type ApplyValue, type Change, type EditorError, type EditorEvent, type EventType, type Hello, type HistoryValue, type LoadValue, type Mark, type MarkSpec, type Origin, type Range,
+  type ReadValue, type Reply, type Requests, type RequestName, type Revision, type Selection, type SelRange, type SemanticStep, type Step, type TreeValue, type ViewValue,
 } from '../ports/protocol';
 import { applyChanges, excerpt, lengthDelta, mapSelRange, normalizeText } from './changes';
 import { clearMarks, mapMarks, MAX_MARKS, setMarks } from './marks';
@@ -32,6 +32,8 @@ export type HostUpdate = {
   readonly label?: string;
   readonly length: number; // the document length after the transaction: how the log restarts after a gap
 };
+type EditStep = Extract<Step, { readonly op: 'replace' | 'move' }>;
+type LiveStep = Extract<Step, { readonly op: 'type' | 'complete' }>;
 type Deferred = { readonly deferred: Promise<Reply<unknown>> };
 
 export type EngineCore = EditorEngine & {
@@ -81,7 +83,13 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
   const success = <V>(value: V, base: Revision = log.head()): Reply<V> => ({ ok: true, revision: log.head(), base, value });
   const invalid = (path: string, message: string) => failure({ code: 'invalid', message, path });
   const unsupportedView = (what: 'marks' | 'reveal') => failure({ code: 'unsupported', message: `this editor cannot draw ${what}`, what: `view:${what}` });
-  const unsupportedStep = (op: string) => failure({ code: 'unsupported', message: `this editor has no step ${op}`, what: `step:${op}` });
+  const noStep = (op: string): EditorError => ({ code: 'unsupported', message: `this editor has no step ${op}`, what: `step:${op}` });
+  const unsupportedStep = (op: string) => failure(noStep(op));
+  const wrongInstance = (instance: string | undefined) =>
+    instance === undefined || instance === options.instance
+      ? null
+      : failure({ code: 'instance-mismatch', message: 'these revisions belong to another editor instance', expected: options.instance, actual: instance });
+  const stale = (at: Revision | undefined) => failure({ code: 'stale', message: `the call was made at revision ${at}, the head is ${log.head()}`, head: log.head(), floor: log.floor() });
   const mainRange = (selection: Selection): Range => {
     const range = selection.ranges[selection.main] ?? { anchor: 0, head: 0 };
     return { from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head) };
@@ -157,79 +165,81 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
     return { deferred };
   };
 
-  const apply = (params: unknown): Reply<ApplyValue> | Deferred => {
-    const parsed = parseApply(params);
-    if (!parsed.ok) return failure(parsed.error);
-    const { steps, at, stale = 'reject', instance, label, preview, budgetMs } = parsed.value;
-    const reveal = steps.some((step) => step.op === 'select' && step.reveal === true);
-    if (reveal && !host.reveal) return unsupportedView('reveal');
-    if (instance !== undefined && instance !== options.instance) {
-      return failure({ code: 'instance-mismatch', message: 'these revisions belong to another editor instance', expected: options.instance, actual: instance });
-    }
-    const head = log.head();
-    if (at !== undefined && at > head) return invalid('at', `at ${at} is ahead of the head ${head}`);
-    const behind = at !== undefined && at < head;
-    const staleFailure = () => failure({ code: 'stale', message: `the call was made at revision ${at}, the head is ${head}`, head, floor: log.floor() });
-    const semantic = steps.find(isSemanticStep);
-    if (semantic) {
-      // node boundaries depend on the exact text: a call is planned against the head or it is stale, whatever `stale` says
-      if (!canParse(host)) return unsupportedStep(semantic.op);
-      const unplanned = steps.find((step) => isSemanticStep(step) && !plannerFor(step));
-      if (unplanned) return unsupportedStep(unplanned.op);
-      if (behind) return staleFailure();
-      return semanticApply(host, steps, head, { ...(label ? { label } : {}), ...(preview === undefined ? {} : { preview }), ...(budgetMs === undefined ? {} : { budgetMs }), ...(reveal ? { reveal } : {}) });
-    }
-    if (behind && (stale === 'reject' || at < log.floor())) return staleFailure();
-    const sole = steps[0];
-    if (sole?.op === 'type' || sole?.op === 'complete') {
-      // a keystroke, or the acceptance of a completion, acts on what is selected now, so there is nothing to map: a call made at another revision is stale
-      if (sole.op === 'type' ? !host.type : !host.complete) return failure({ code: 'unsupported', message: `this editor has no ${sole.op} step`, what: `step:${sole.op}` });
-      if (behind) return staleFailure();
-      delivered = null;
-      if (sole.op === 'type') host.type?.(sole.text, label);
-      else host.complete?.(label);
-      host.sync();
-      const update = delivered as HostUpdate | null;
-      return success({ changes: update?.changes ?? [], selection: host.selection(), landed: [null] }, head);
-    }
-    const from = at ?? head;
+  // node boundaries depend on the exact text: a call is planned against the head or it is stale, whatever `stale` says
+  const applyNodeSteps = (call: ApplyParams, semantic: SemanticStep, head: Revision, reveal: boolean): Reply<ApplyValue> | Deferred => {
+    if (!canParse(host)) return unsupportedStep(semantic.op);
+    const unplanned = call.steps.find((step) => isSemanticStep(step) && !plannerFor(step));
+    if (unplanned) return unsupportedStep(unplanned.op);
+    if (call.at !== undefined && call.at < head) return stale(call.at);
+    const { label, preview, budgetMs } = call;
+    return semanticApply(host, call.steps, head, { ...(label ? { label } : {}), ...(preview === undefined ? {} : { preview }), ...(budgetMs === undefined ? {} : { budgetMs }), ...(reveal ? { reveal } : {}) });
+  };
+
+  // a keystroke, or the acceptance of a completion, acts on what is selected now, so there is nothing to map: a call made at another revision is stale
+  const applyLive = (step: LiveStep, { at, label }: ApplyParams, head: Revision): Reply<ApplyValue> => {
+    if (step.op === 'type' ? !host.type : !host.complete) return failure({ code: 'unsupported', message: `this editor has no ${step.op} step`, what: `step:${step.op}` });
+    if (at !== undefined && at < head) return stale(at);
+    delivered = null;
+    if (step.op === 'type') host.type?.(step.text, label);
+    else host.complete?.(label);
+    host.sync();
+    const update = delivered as HostUpdate | null;
+    return success({ changes: update?.changes ?? [], selection: host.selection(), landed: [null] }, head);
+  };
+
+  // The steps of a batch in the coordinates of the head, moved there from the revision `from` the call names.
+  const resolveSteps = (steps: readonly Step[], from: Revision, behind: boolean): { readonly ok: true; readonly resolved: ResolvedStep[] } | { readonly ok: false; readonly error: EditorError } => {
     const lengthThen = behind ? (log.lengthAt(from) ?? 0) : host.doc.length;
     const live = mainRange(host.selection());
     const outOf = (step: number): EditorError => ({ code: 'out-of-range', message: `step ${step} names text outside revision ${from} (length ${lengthThen})`, length: lengthThen, step });
     const rebasePos = (pos: number, assoc: 1 | -1) => (behind ? log.mapPos(pos, from, assoc) : pos);
-    const resolved: ResolvedStep[] = [];
-    for (const [index, step] of steps.entries()) {
-      if (step.op === 'type' || step.op === 'complete') return invalid(`steps[${index}]`, `a ${step.op} step is the only step of its call`);
-      if (isSemanticStep(step)) return unsupportedStep(step.op);
-      if (step.op === 'select') {
-        const select = rebaseSelect(step, lengthThen, rebasePos, () => outOf(index));
-        if ('code' in select) return failure(select);
-        resolved.push(select);
-        continue;
-      }
-      let range: Range;
-      if (step.range === 'selection') range = live;
-      else if (!behind) range = step.range;
-      else {
-        if (step.range.to > lengthThen) return failure(outOf(index));
-        range = log.mapRange(step.range, from);
-        if (step.range.from < step.range.to && range.from === range.to) {
-          return failure({ code: 'range-lost', message: `the text step ${index} named is gone from the head`, step: index });
-        }
-      }
+    const rebaseRange = (range: Range | 'selection', index: number): Range | EditorError => {
+      if (range === 'selection') return live;
+      if (!behind) return range;
+      if (range.to > lengthThen) return outOf(index);
+      const mapped = log.mapRange(range, from);
+      return range.from < range.to && mapped.from === mapped.to ? { code: 'range-lost', message: `the text step ${index} named is gone from the head`, step: index } : mapped;
+    };
+    const resolveEdit = (step: EditStep, index: number): ResolvedStep | EditorError => {
+      const range = rebaseRange(step.range, index);
+      if ('code' in range) return range;
       if (step.expect !== undefined && range.to <= host.doc.length) {
         const actual = host.doc.slice(range.from, range.to);
-        if (actual !== step.expect) {
-          return failure({ code: 'text-mismatch', message: `step ${index} expected other text`, step: index, expected: excerpt(step.expect), actual: excerpt(actual) });
-        }
+        if (actual !== step.expect) return { code: 'text-mismatch', message: `step ${index} expected other text`, step: index, expected: excerpt(step.expect), actual: excerpt(actual) };
       }
-      if (step.op === 'replace') resolved.push({ op: 'replace', range, text: step.text });
-      else {
-        if (behind && step.to > lengthThen) return failure(outOf(index));
-        resolved.push({ op: 'move', range, to: rebasePos(step.to, 1) });
-      }
+      if (step.op === 'replace') return { op: 'replace', range, text: step.text };
+      return behind && step.to > lengthThen ? outOf(index) : { op: 'move', range, to: rebasePos(step.to, 1) };
+    };
+    const resolved: ResolvedStep[] = [];
+    for (const [index, step] of steps.entries()) {
+      if (step.op === 'type' || step.op === 'complete') return { ok: false, error: { code: 'invalid', message: `a ${step.op} step is the only step of its call`, path: `steps[${index}]` } };
+      if (isSemanticStep(step)) return { ok: false, error: noStep(step.op) };
+      const result = step.op === 'select' ? rebaseSelect(step, lengthThen, rebasePos, () => outOf(index)) : resolveEdit(step, index);
+      if ('code' in result) return { ok: false, error: result };
+      resolved.push(result);
     }
-    const planned = planBatch(host.doc, resolved);
+    return { ok: true, resolved };
+  };
+
+  const apply = (params: unknown): Reply<ApplyValue> | Deferred => {
+    const parsed = parseApply(params);
+    if (!parsed.ok) return failure(parsed.error);
+    const { steps, at, label, preview } = parsed.value;
+    const reveal = steps.some((step) => step.op === 'select' && step.reveal === true);
+    if (reveal && !host.reveal) return unsupportedView('reveal');
+    const mismatch = wrongInstance(parsed.value.instance);
+    if (mismatch) return mismatch;
+    const head = log.head();
+    if (at !== undefined && at > head) return invalid('at', `at ${at} is ahead of the head ${head}`);
+    const semantic = steps.find(isSemanticStep);
+    if (semantic) return applyNodeSteps(parsed.value, semantic, head, reveal);
+    const behind = at !== undefined && at < head;
+    if (behind && (parsed.value.stale !== 'map' || at < log.floor())) return stale(at);
+    const sole = steps[0];
+    if (sole?.op === 'type' || sole?.op === 'complete') return applyLive(sole, parsed.value, head);
+    const moved = resolveSteps(steps, at ?? head, behind);
+    if (!moved.ok) return failure(moved.error);
+    const planned = planBatch(host.doc, moved.resolved);
     if (!planned.ok) return failure(planned.error);
     return land(planned.plan, head, label, preview, reveal);
   };
@@ -287,20 +297,8 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
     return result.ok ? success(result.config) : failure(result.error);
   };
 
-  // Everything is checked before anything is applied: a call that fails leaves no mark, no reveal and no focus change behind.
-  const view = (params: unknown): Reply<ViewValue> => {
-    const parsed = parseView(params);
-    if (!parsed.ok) return failure(parsed.error);
-    const { focus, at, instance, marks: change, reveal } = parsed.value;
-    if (change && !host.marks) return unsupportedView('marks');
-    if (reveal && !host.reveal) return unsupportedView('reveal');
-    if (instance !== undefined && instance !== options.instance) {
-      return failure({ code: 'instance-mismatch', message: 'these revisions belong to another editor instance', expected: options.instance, actual: instance });
-    }
-    const head = log.head();
-    const from = at ?? head;
-    if (from > head) return invalid('at', `at ${from} is ahead of the head ${head}`);
-    if (from < log.floor()) return failure({ code: 'stale', message: `the call was made at revision ${from}, the head is ${head}`, head, floor: log.floor() });
+  // The ranges of a view call at the head, moved there from the revision `from` it names.
+  const rebaseView = (from: Revision, head: Revision, set: readonly MarkSpec[], reveal: Range | undefined): { readonly specs: MarkSpec[]; readonly target: Range | null } | EditorError => {
     const lengthThen = from < head ? (log.lengthAt(from) ?? 0) : host.doc.length;
     const rebase = (range: Range, step: number): Range | EditorError => {
       if (range.to > lengthThen) return { code: 'out-of-range', message: `the range ends past the document at revision ${from} (length ${lengthThen})`, length: lengthThen, step };
@@ -308,14 +306,34 @@ export function createEditorEngine(host: DocumentHost, options: EngineOptions): 
       return range.from < range.to && mapped.from === mapped.to ? { code: 'range-lost', message: 'the text the range named is gone from the head', step } : mapped;
     };
     const specs: MarkSpec[] = [];
-    for (const [index, spec] of (change?.set ?? []).entries()) {
+    for (const [index, spec] of set.entries()) {
       const range = rebase(spec.range, index);
-      if ('code' in range) return failure(range);
+      if ('code' in range) return range;
       specs.push({ ...spec, range });
     }
     const target = reveal ? rebase(reveal, -1) : null;
-    if (target && 'code' in target) return failure(target);
-    const next = change ? setMarks(change.clear === undefined ? marks : clearMarks(marks, change.clear), specs) : marks;
+    return target && 'code' in target ? target : { specs, target };
+  };
+
+  const keptMarks = (clear: readonly string[] | 'all' | undefined) => (clear === undefined ? marks : clearMarks(marks, clear));
+
+  // Everything is checked before anything is applied: a call that fails leaves no mark, no reveal and no focus change behind.
+  const view = (params: unknown): Reply<ViewValue> => {
+    const parsed = parseView(params);
+    if (!parsed.ok) return failure(parsed.error);
+    const { focus, at, instance, marks: change, reveal } = parsed.value;
+    if (change && !host.marks) return unsupportedView('marks');
+    if (reveal && !host.reveal) return unsupportedView('reveal');
+    const mismatch = wrongInstance(instance);
+    if (mismatch) return mismatch;
+    const head = log.head();
+    const from = at ?? head;
+    if (from > head) return invalid('at', `at ${from} is ahead of the head ${head}`);
+    if (from < log.floor()) return stale(from);
+    const moved = rebaseView(from, head, change?.set ?? [], reveal);
+    if ('code' in moved) return failure(moved);
+    const { specs, target } = moved;
+    const next = change ? setMarks(keptMarks(change.clear), specs) : marks;
     if (next.length > MAX_MARKS) return invalid('marks.set', `a document holds at most ${MAX_MARKS} marks`);
 
     if (focus !== undefined) host.setFocus(focus);

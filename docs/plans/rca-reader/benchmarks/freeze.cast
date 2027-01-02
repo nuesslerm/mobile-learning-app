@@ -1,0 +1,13 @@
+{"version": 2, "width": 132, "height": 36, "timestamp": 1798876540, "title": "Reader benchmark verification"}
+[0, "o", "$ set -o pipefail; clis/target/debug/wf rca experiment register .context/148-inputs | jq -e --slurpfile pin docs/plans/rca-reader/benchmarks/finalist.json \"select(.digest==\\$pin[0].registration and .renderer==\\$pin[0].renderer and .checks==\\$pin[0].checks) | {digest,calls,validatedInputs}\"; shasum -a 256 docs/plans/rca-reader/benchmarks/finalist.json\r\n"]
+[0.38686, "o", "{\r\n"]
+[0.38717, "o", "  \"digest\": \"80f69c1d8b5f15ff29e9aa0461b0dec1fc57635e007524da0729ce8c2c84d2b9\",\r\n"]
+[0.38734, "o", "  \"calls\": {\r\n"]
+[0.38749, "o", "    \"architecture\": 20,\r\n"]
+[0.38764, "o", "    \"reserved\": 19,\r\n"]
+[0.38779, "o", "    \"reviews\": 9,\r\n"]
+[0.38793, "o", "    \"tuning\": 12\r\n"]
+[0.38807, "o", "  },\r\n"]
+[0.38822, "o", "  \"validatedInputs\": 12\r\n"]
+[0.38836, "o", "}\r\n"]
+[0.43035, "o", "40dd0dd13c9910a16b7b39fea5babc924537b11c68e3c9ed9e6e42e1bed52e91  docs/plans/rca-reader/benchmarks/finalist.json\r\n"]

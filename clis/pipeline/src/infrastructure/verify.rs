@@ -1,5 +1,6 @@
 //! `wf check --budget [--strict]` (the simplicity budget) and `wf check --staged [--files ...]` (the pre-commit gate), and the
 //! pnpm workspace graph and the app paths that tier 3 (`wf check <sha>`, in `wf`) plans by.
+use crate::hook_launcher;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use wf_kit::root::repo_root;
 use wf_kit::time::now_ms;
@@ -8,7 +9,6 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use yaml_rust2::{Yaml, YamlLoader};
 
 struct Budget {
     name: &'static str,
@@ -24,6 +24,22 @@ fn byte_count(path: &Path) -> Option<usize> {
         Err(_) if !path.exists() => Some(0),
         Err(_) => None,
     }
+}
+
+/// The bytes of the longest rule file but the root's (`.agents/instructions/<folder>.md`).
+fn longest_area_rules(root: &Path) -> usize {
+    let mut folders = vec![root.join(".agents/instructions")];
+    let mut longest = 0;
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                folders.push(path);
+            } else if !path.ends_with("instructions/root.md") {
+                longest = longest.max(byte_count(&path).unwrap_or(usize::MAX));
+            }
+        }
+    }
+    longest
 }
 
 fn line_count(path: &Path) -> Option<usize> {
@@ -55,15 +71,6 @@ fn rust_lines(dir: &Path) -> usize {
 
 fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
-}
-
-fn pre_commit_jobs(root: &Path) -> Option<usize> {
-    let docs = YamlLoader::load_from_str(&std::fs::read_to_string(root.join("lefthook.yml")).ok()?).ok()?;
-    let jobs = &docs.first()?["pre-commit"]["jobs"];
-    Some(match jobs {
-        Yaml::Array(a) => a.len(),
-        _ => 0,
-    })
 }
 
 fn agent_hooks(root: &Path) -> Option<usize> {
@@ -158,9 +165,17 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &library_versions {
         wf_kit::wf_err!("wf: library version rule broken ({found})");
     }
-    let db_drift = crate::db_drift::check(root, false, false).findings;
+    let db_drift = crate::db_drift::check(root, false, None).findings;
     for found in &db_drift {
         wf_kit::wf_err!("wf: database package drift ({found})");
+    }
+    let complexity = crate::complexity::check(root).findings;
+    for found in &complexity {
+        wf_kit::wf_err!("wf: {found}");
+    }
+    let tool_names = crate::tool_names::check(root).findings;
+    for found in &tool_names {
+        wf_kit::wf_err!("wf: {found}");
     }
     let waits = crate::waits::check(root).findings;
     for found in &waits {
@@ -170,17 +185,17 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
     for found in &unbounded {
         wf_kit::wf_err!("wf: {found}");
     }
-    let ci_graph = super::ci_graph_gate::check(root, false).findings;
-    for found in &ci_graph {
-        wf_kit::wf_err!("wf: ci graph ({found})");
+    let workflow_lint = super::workflow_hygiene::lint(root);
+    for found in &workflow_lint {
+        wf_kit::wf_err!("wf: {found}");
     }
-    let hook_launcher = crate::hook_launcher::check(root).findings;
-    for found in &hook_launcher {
+    let bare_launches = hook_launcher::check(root).findings;
+    for found in &bare_launches {
         wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
     }
-    let cargo_inputs = crate::cargo_inputs::check(root).findings;
-    for found in &cargo_inputs {
-        wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
+    let build_cache = crate::build_cache::check(root).findings;
+    for found in &build_cache {
+        wf_kit::wf_err!("wf: build cache rule broken ({found})");
     }
     let scope_check = secrets::scope_violations(&root.join(".github/workflows")).unwrap_or_else(|e| vec![e]);
     for found in &scope_check {
@@ -203,8 +218,10 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         wf_kit::wf_err!("wf: `secrets: inherit` ({found}): pass each secret the called workflow reads by name");
     }
     Some(vec![
-        Budget { name: "pre-commit-jobs", value: pre_commit_jobs(root)?, limit: 5, gated: true },
+        Budget { name: "pre-commit-jobs", value: hook_launcher::pre_commit_jobs(root)?, limit: 5, gated: true },
         Budget { name: "root-claude-md-bytes", value: byte_count(&root.join("CLAUDE.md"))?, limit: 9216, gated: true },
+        // Each folder's rules load whenever an agent works there, so the longest one is held short too.
+        Budget { name: "area-rules-bytes", value: longest_area_rules(root), limit: 4096, gated: true },
         Budget { name: "known-gaps-lines", value: line_count(&root.join("docs/known-gaps.md"))?, limit: 200, gated: true },
         Budget { name: "concepts-dangling-links", value: dangling_links(root, "CONCEPTS.md")?, limit: 0, gated: true },
         // A core does no I/O: no I/O crate, and no tokio I/O feature, in its manifest or in the workspace tokio it inherits.
@@ -228,15 +245,19 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
         // A reference is recorded by `wf mimic`: no generate/record script into a fixtures path, no cassette without provenance, no RECORD_* test switch.
         Budget { name: "handrolled-recorder-violations", value: recorders.len(), limit: 0, gated: true },
         // A git hook runs the checkout's own `wf-lazy`, never the stale `wf` on PATH; a deliberate exception is recorded with its reason (`hook_launcher`).
-        Budget { name: "hook-launcher-violations", value: hook_launcher.len(), limit: 0, gated: true },
+        Budget { name: "hook-launcher-violations", value: bare_launches.len(), limit: 0, gated: true },
+        // No Rust compile or target runs without its cache: the root cargo config names the compiler cache and nothing turns a cache off (`build_cache`).
+        Budget { name: "build-cache-violations", value: build_cache.len(), limit: 0, gated: true },
+        // A build, test or CI tool is named only by its adapter and by what configures it (`tool_names`).
+        Budget { name: "tool-name-violations", value: tool_names.len(), limit: 0, gated: true },
+        // No Rust function has more ways through it than the limit (`complexity`); the linter holds the TypeScript code to its own.
+        Budget { name: "complexity-violations", value: complexity.len(), limit: 0, gated: true },
         // No arbitrary waits: a sleep or literal test timeout outside the helpers fails (issue 128; no allowance list).
         Budget { name: "arbitrary-waits", value: waits.len(), limit: 0, gated: true },
         // No unbounded calls: a client, fetch, curl or child without a deadline fails unless recorded in the shrink-only unbounded-known.json (issue 128).
         Budget { name: "unbounded-calls", value: unbounded.len(), limit: 0, gated: true },
-        // The compiled CI areas equal their spec, pass actionlint and keep their simulated critical path inside the budget (`ci_graph_gate`).
-        Budget { name: "ci-graph-violations", value: ci_graph.len(), limit: 0, gated: true },
-        // Nx hashes the installed npm layout into a cargo-only task unless it pins `externalDependencies: []`, and the layout differs by CPU (`cargo_inputs`).
-        Budget { name: "cargo-task-npm-inputs", value: cargo_inputs.len(), limit: 0, gated: true },
+        // Every workflow passes actionlint.
+        Budget { name: "workflow-lint-violations", value: workflow_lint.len(), limit: 0, gated: true },
         // A library is taken from its registry at a pinned version: a path dependency would put its source back into every consumer's inputs.
         Budget { name: "versioned-library-path-deps", value: library_paths.len(), limit: 0, gated: true },
         // Every library is registered and released one step at a time, or private-internal at 0.0.0; the known list only shrinks (`library_versions`).
@@ -252,7 +273,7 @@ fn measure(root: &Path) -> Option<Vec<Budget>> {
 
 /// Why `measure` could not run: the first input it reads that is missing or unreadable, in Node's words.
 fn unreadable_input(root: &Path) -> String {
-    for rel in ["package.json", "lefthook.yml", ".agents/config/hooks.json", "CONCEPTS.md"] {
+    for rel in ["package.json", hook_launcher::CONFIG, ".agents/config/hooks.json", "CONCEPTS.md"] {
         if std::fs::read_to_string(root.join(rel)).is_err() {
             return format!("ENOENT: no such file or directory, open '{}'", root.join(rel).display());
         }
@@ -297,133 +318,9 @@ fn is_lintable(f: &str) -> bool {
     [".js", ".jsx", ".ts", ".tsx", ".cjs", ".mjs", ".cts", ".mts"].iter().any(|e| f.ends_with(e))
 }
 
-pub fn is_code(f: &str) -> bool {
-    is_lintable(f) || f.ends_with(".json")
-}
-
-pub struct Package {
-    pub name: String,
-    pub(crate) dir: String,
-    pub(crate) deps: Vec<String>,
-}
-
-pub fn workspace_packages(root: &Path) -> Result<Vec<Package>, String> {
-    let out = Command::new("pnpm")
-        .args(["ls", "-r", "--depth", "-1", "--json"])
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .stderr(Stdio::inherit())
-        .output()
-        .map_err(|e| format!("cannot run pnpm: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("pnpm ls -r failed with exit {}", out.status.code().unwrap_or(1)));
-    }
-    let listed: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("pnpm ls printed unreadable JSON: {e}"))?;
-    let listed = listed.as_array().cloned().unwrap_or_default();
-    let names: HashSet<String> = listed.iter().filter_map(|p| p["name"].as_str().map(str::to_string)).collect();
-    let mut packages = Vec::new();
-    for p in &listed {
-        let (Some(name), Some(path)) = (p["name"].as_str(), p["path"].as_str()) else { continue };
-        let rel = Path::new(path).strip_prefix(root).ok().map(Path::to_path_buf).or_else(|| {
-            let canonical_root = std::fs::canonicalize(root).ok()?;
-            let canonical_path = std::fs::canonicalize(path).ok()?;
-            canonical_path.strip_prefix(canonical_root).ok().map(Path::to_path_buf)
-        });
-        let Some(rel) = rel else { continue };
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        let manifest = read_json(&Path::new(path).join("package.json")).ok_or_else(|| format!("cannot read {path}/package.json"))?;
-        let mut deps: Vec<String> = Vec::new();
-        for key in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
-            for dep in manifest[key].as_object().map(|m| m.keys()).into_iter().flatten() {
-                if dep != name && names.contains(dep) && !deps.contains(dep) {
-                    deps.push(dep.clone());
-                }
-            }
-        }
-        packages.push(Package { name: name.to_string(), dir: rel.to_string_lossy().into_owned(), deps });
-    }
-    Ok(packages)
-}
-
-/// The packages with the Nx graph's edges added, for the plan of what a change reaches (a stage run or a gate needs no graph).
-pub fn planned_packages(root: &Path) -> Result<Vec<Package>, String> {
-    let mut packages = workspace_packages(root)?;
-    merge_edges(&mut packages, &nx_edges(root).map_err(|why| format!("the Nx graph is unreadable: {why}"))?);
-    Ok(packages)
-}
-
-/// The project edges of the Nx graph as (dependent root, dependency root): it follows imports no `package.json` declares, which the manifests miss.
-pub(crate) fn nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
-    static EDGES: std::sync::OnceLock<Result<Vec<(String, String)>, String>> = std::sync::OnceLock::new();
-    EDGES.get_or_init(|| read_nx_edges(root)).clone()
-}
-
-/// `WF_NX_GRAPH_FILE` names a file holding `nx graph --print` made elsewhere (the CI plan job has the workspace installed, the job that sizes the lanes does not); without it Nx prints the graph.
-fn read_nx_edges(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let printed = match std::env::var("WF_NX_GRAPH_FILE") {
-        Ok(file) => std::fs::read(&file).map_err(|e| format!("cannot read WF_NX_GRAPH_FILE {file}: {e}"))?,
-        Err(_) => {
-            let nx = crate::infrastructure::nx::bin(root)?;
-            let out = Command::new(nx).args(["graph", "--print"]).current_dir(root).stdin(Stdio::null()).stderr(Stdio::null()).output().map_err(|e| format!("cannot run nx: {e}"))?;
-            if !out.status.success() {
-                return Err(format!("nx graph exited {}", out.status.code().unwrap_or(1)));
-            }
-            out.stdout
-        }
-    };
-    let graph: Value = serde_json::from_slice(&printed).map_err(|e| format!("nx graph printed unreadable JSON: {e}"))?;
-    let roots: std::collections::HashMap<&str, &str> = graph["graph"]["nodes"].as_object().into_iter().flatten().filter_map(|(n, v)| Some((n.as_str(), v["data"]["root"].as_str()?))).collect();
-    Ok(graph["graph"]["dependencies"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .flat_map(|(from, deps)| deps.as_array().into_iter().flatten().filter_map(|d| Some((roots.get(from.as_str())?.to_string(), roots.get(d["target"].as_str()?)?.to_string()))).collect::<Vec<_>>())
-        .collect())
-}
-
-/// Adds the edges between two workspace packages that the manifests do not state: a package whose dependency is imported, not declared, is affected with it.
-fn merge_edges(packages: &mut [Package], edges: &[(String, String)]) {
-    let names: std::collections::HashMap<String, String> = packages.iter().map(|p| (p.dir.clone(), p.name.clone())).collect();
-    for (from, to) in edges {
-        let (Some(dep), Some(_)) = (names.get(to), names.get(from)) else { continue };
-        if let Some(p) = packages.iter_mut().find(|p| &p.dir == from) {
-            if &p.name != dep && !p.deps.contains(dep) {
-                p.deps.push(dep.clone());
-            }
-        }
-    }
-}
-
-pub(crate) fn owning_dir<'a>(file: &str, dirs: &[&'a str]) -> &'a str {
-    let normalized = file.replace('\\', "/");
-    let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
-    dirs.iter().filter(|d| normalized.starts_with(&format!("{d}/"))).max_by_key(|d| d.len()).copied().unwrap_or("")
-}
-
-pub fn affected(files: &[String], packages: &[Package]) -> Vec<String> {
-    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
-    let owned: HashSet<&str> = files.iter().map(|f| owning_dir(f, &dirs)).collect();
-    let mut set: HashSet<&str> = packages.iter().filter(|p| owned.contains(p.dir.as_str())).map(|p| p.name.as_str()).collect();
-    loop {
-        let grown: Vec<&str> =
-            packages.iter().filter(|p| !set.contains(p.name.as_str()) && p.deps.iter().any(|d| set.contains(d.as_str()))).map(|p| p.name.as_str()).collect();
-        if grown.is_empty() {
-            break;
-        }
-        set.extend(grown);
-    }
-    packages.iter().filter(|p| set.contains(p.name.as_str())).map(|p| p.name.clone()).collect()
-}
-
-pub fn filters(packages: &[String]) -> String {
-    packages.iter().map(|n| format!("--filter {n}")).collect::<Vec<_>>().join(" ")
-}
-
 /// `sh -c command`, its output shown only when it fails.
 fn exec(command: &str) -> i32 {
-    match Command::new("sh").args(["-c", command]).stdin(Stdio::null()).output() {
+    match waits::output(Command::new("sh").args(["-c", command]).stdin(Stdio::null()), waits::TOOL_DEADLINE) {
         Ok(o) => {
             let code = o.status.code().unwrap_or(1);
             if code != 0 {
@@ -437,98 +334,11 @@ fn exec(command: &str) -> i32 {
     }
 }
 
-/// `nx run-many -t <targets> -p <projects>`: a task whose inputs hash like an earlier pass (this checkout's, a sandbox's, CI's)
-/// is replayed from the cache, the rest run; the first failure stops the call and its output is shown.
-fn run_nx(nx: &Path, root: &Path, targets: &str, projects: &[String], env: &[(&str, String)]) -> i32 {
-    let ran = crate::infrastructure::nx::run_gate(nx, root, targets, projects, 4, env);
-    if ran.code == 0 {
-        println!("verify: nx {targets} over {} projects: {} of {} tasks replayed from the cache", projects.len(), ran.replayed, ran.tasks);
-    }
-    ran.code
-}
-
-/// The projects that own a staged file: a file's lint is its own project's, not its dependents'. A file no package owns belongs
-/// to the workspace root's project.
-fn lint_projects(root: &Path, files: &[String], packages: &[Package]) -> Vec<String> {
-    let dirs: Vec<&str> = packages.iter().map(|p| p.dir.as_str()).collect();
-    let mut names: Vec<String> = Vec::new();
-    for f in files {
-        let owner = owning_dir(f, &dirs);
-        let name = if owner.is_empty() { read_json(&root.join("package.json")).and_then(|m| m["name"].as_str().map(str::to_string)) } else { packages.iter().find(|p| p.dir == owner).map(|p| p.name.clone()) };
-        if let Some(name) = name.filter(|n| !names.contains(n)) {
-            names.push(name);
-        }
-    }
-    names
-}
-
-fn run_project_checks(gate: &NxGate, root: &Path, tasks: &[crate::infrastructure::check_projects::CheckTask<'_>], scripts: &[&str]) -> i32 {
-    let mut projects_by_target = std::collections::BTreeMap::<&str, Vec<String>>::new();
-    for task in tasks.iter().filter(|task| scripts.contains(&task.script)) {
-        projects_by_target.entry(task.target).or_default().push(task.project.name.clone());
-    }
-    let mut targets_by_projects = std::collections::BTreeMap::<Vec<String>, Vec<&str>>::new();
-    for (target, projects) in projects_by_target {
-        targets_by_projects.entry(projects).or_default().push(target);
-    }
-    for (projects, targets) in targets_by_projects {
-        let code = run_nx(&gate.nx, root, &targets.join(","), &projects, &gate.env());
-        if code != 0 {
-            return code;
-        }
-    }
-    0
-}
-
-fn run_package_lint(gate: &NxGate, root: &Path, files: &[String]) -> i32 {
-    let projects = lint_projects(root, files, &gate.packages);
-    let (scoped, full): (Vec<_>, _) = projects.into_iter().partition(|name| gate.packages.iter().find(|package| &package.name == name)
-        .and_then(|package| read_json(&root.join(&package.dir).join("package.json")))
-        .is_some_and(|package| package["scripts"]["lint:affected"].is_string()));
-    let mut code = 0;
-    for (target, names) in [("lint", full), ("lint:affected", scoped)] {
-        if !names.is_empty() {
-            code = run_nx(&gate.nx, root, target, &names, &gate.env());
-            if code != 0 { break; }
-        }
-    }
-    code
-}
-
-/// What the gate runs Nx with: the workspace's `nx`, the packages (pnpm's graph), and the shim that serves the shared build cache
-/// (none when its links do not resolve), kept up until the gate is done.
-struct NxGate {
-    nx: PathBuf,
-    packages: Vec<Package>,
-    reached: Vec<String>,
-    shim: Option<wf_bucket::cache::Shim>,
-}
-
-impl NxGate {
-    fn env(&self) -> Vec<(&'static str, String)> {
-        wf_bucket::cache::env_of(&self.shim)
-    }
-}
-
-fn nx_gate(root: &Path, code_files: &[String], other_checks: bool) -> Result<Option<NxGate>, String> {
-    let packages = workspace_packages(root)?;
-    let reached = affected(code_files, &packages);
-    if reached.is_empty() && !code_files.is_empty() {
-        println!("verify: no workspace package affected");
-    }
-    if reached.is_empty() && !other_checks {
-        return Ok(None);
-    }
-    let nx = crate::infrastructure::nx::bin(root)?;
-    Ok(Some(NxGate { nx, packages, reached, shim: wf_bucket::cache::Shim::start(root, wf_bucket::cache::Scope::Staged) }))
-}
-
 fn staged_names(root: &Path) -> Result<Vec<String>, String> {
-    let out = Command::new("git")
+    let out = waits::output(Command::new("git")
         .args(["diff", "--cached", "--name-only", "--no-renames", "-z"])
         .current_dir(root)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), waits::TOOL_DEADLINE)
         .map_err(|e| format!("cannot read the Git index: {e}"))?;
     if !out.status.success() {
         return Err(format!("cannot read the Git index: {}", String::from_utf8_lossy(&out.stderr).trim()));
@@ -586,7 +396,7 @@ fn crawl_gate(root: &Path, files: &[String]) -> i32 {
 /// Each set that pins a directory of the reference's own code (`pin_tree` in its mimic.toml), with that directory: an edit under it is
 /// an edit to what the set was recorded from.
 fn pinned_trees(root: &Path) -> Vec<(PathBuf, PathBuf)> {
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "mimic.toml", "**/mimic.toml"]).current_dir(root).stdin(Stdio::null()).output();
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "mimic.toml", "**/mimic.toml"]).current_dir(root).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let Ok(listed) = listed else { return vec![] };
     String::from_utf8_lossy(&listed.stdout)
         .split('\0')
@@ -630,7 +440,7 @@ fn mimic_gate(root: &Path, files: &[String]) -> i32 {
 /// `wf mimic verify --fixtures <dir>` for each fixture tree (a directory with a `fixture-provenance.json`) a staged file lies under, or
 /// all of them when the harness changed: every fixture file must be classified by provenance.
 fn fixture_gate(root: &Path, files: &[String]) -> i32 {
-    let listed = Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "fixture-provenance.json", "**/fixture-provenance.json"]).current_dir(root).stdin(Stdio::null()).output();
+    let listed = waits::output(Command::new("git").args(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "fixture-provenance.json", "**/fixture-provenance.json"]).current_dir(root).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let listed = match listed {
         Ok(l) if l.status.success() => l,
         Ok(l) => {
@@ -672,33 +482,6 @@ pub fn staged(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     code
 }
 
-/// A staged `.rs` file in a crate's `domain/` or `application/` ring runs that crate's unit tests for the touched rings only
-/// (`cargo test --lib -- domain:: application::`): the outer rings are tested at push and in CI, as the doc's table says.
-fn rust_ring_gate(root: &Path, files: &[String]) -> i32 {
-    let mut crates: std::collections::BTreeMap<String, std::collections::BTreeSet<&str>> = std::collections::BTreeMap::new();
-    for file in files {
-        let Some((dir, rest)) = file.split_once("/src/") else { continue };
-        let Some(ring) = ["domain", "application"].into_iter().find(|ring| rest.starts_with(&format!("{ring}/")) && rest.ends_with(".rs")) else { continue };
-        if root.join(dir).join("Cargo.toml").is_file() {
-            crates.entry(dir.to_string()).or_default().insert(ring);
-        }
-    }
-    for (dir, rings) in crates {
-        let filters: Vec<String> = rings.iter().map(|ring| format!("{ring}::")).collect();
-        println!("verify: cargo test --lib {dir} {}", filters.join(" "));
-        let status = Command::new("cargo").args(["test", "--quiet", "--manifest-path"]).arg(root.join(&dir).join("Cargo.toml")).args(["--lib", "--"]).args(&filters).current_dir(root).status();
-        match status {
-            Ok(status) if status.success() => {}
-            Ok(status) => return status.code().unwrap_or(1),
-            Err(error) => {
-                wf_kit::wf_err!("wf: cargo test {dir}: {error}");
-                return 1;
-            }
-        }
-    }
-    0
-}
-
 fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     let p = parse_spec(args, &STAGED)?;
     let files_arg: Option<Vec<String>> = p.flag("files").then(|| p.values("files").into_iter().map(str::to_string).collect());
@@ -710,12 +493,6 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
             return Some(1);
         }
     };
-    if root.join("nx.json").is_file() && files.iter().any(|file| crate::infrastructure::task_config::relevant(file)) {
-        let code = crate::infrastructure::task_config::run(&root);
-        if code != 0 {
-            return Some(code);
-        }
-    }
     let budgets = if files.is_empty() || files.iter().any(|file| budget_relevant(file)) {
         let Some(budgets) = measure(&root) else {
             wf_kit::wf_err!("wf: {}", unreadable_input(&root));
@@ -725,34 +502,6 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     } else {
         Vec::new()
     };
-    let projects = match crate::infrastructure::check_projects::discover(&root) {
-        Ok(projects) => projects,
-        Err(error) => {
-            wf_kit::wf_err!("wf: {error}");
-            return Some(1);
-        }
-    };
-    let lintable: Vec<String> = files.iter().filter(|f| is_lintable(f)).cloned().collect();
-    let code_files: Vec<String> = files.iter().filter(|f| is_code(f)).cloned().collect();
-    let other_checks = !lintable.is_empty() || crate::infrastructure::check_projects::touches_layers(&files, &projects);
-    let gate = if code_files.is_empty() && !other_checks {
-        None
-    } else {
-        match nx_gate(&root, &code_files, other_checks) {
-            Ok(gate) => gate,
-            Err(message) => {
-                wf_kit::wf_err!("wf: {message}");
-                return Some(1);
-            }
-        }
-    };
-    let checks = gate.as_ref().map(|g| crate::infrastructure::check_projects::select(Some(&files), &g.packages, &projects)).unwrap_or_default();
-    let lint_code = gate.as_ref().map_or(0, |g| {
-        let lintable = crate::infrastructure::check_projects::package_lint_files(&lintable, &projects);
-        let package_code = run_package_lint(g, &root, &lintable);
-        let project_code = run_project_checks(g, &root, &checks, &["lint"]);
-        if package_code != 0 { package_code } else { project_code }
-    });
     let budget_code = report(&budgets, false);
     if budget_code != 0 {
         return Some(budget_code);
@@ -770,25 +519,28 @@ fn staged_gate(args: &[String], dead_refs: DeadRefs) -> Option<i32> {
     if fixtures != 0 {
         return Some(fixtures);
     }
-    let rust = rust_ring_gate(&root, &files);
-    if rust != 0 {
-        return Some(rust);
+    Some(target_gate(&root, &files))
+}
+
+/// The checks, unit tests and type checks a commit of these files waits for. Prose has none.
+fn target_gate(root: &Path, files: &[String]) -> i32 {
+    if files.iter().all(|file| file.ends_with(".md")) {
+        return 0;
     }
-    if let Some(g) = &gate {
-        let bundle_code = run_project_checks(g, &root, &checks, &["check:bundle"]);
-        if bundle_code != 0 {
-            return Some(if lint_code != 0 { lint_code } else { bundle_code });
+    let outcomes = match wf_run::before_commit(root, files) {
+        Ok(outcomes) => outcomes,
+        Err(message) => {
+            wf_kit::wf_err!("wf: {message}");
+            return 1;
         }
-    }
-    let tested = match &gate {
-        Some(g) => {
-            let code = if g.reached.is_empty() { 0 } else { run_nx(&g.nx, &root, "typecheck,test:unit", &g.reached, &g.env()) };
-            if code != 0 { return Some(if lint_code != 0 { lint_code } else { code }); }
-            run_project_checks(g, &root, &checks, &["typecheck", "test:unit"])
-        }
-        _ => 0,
     };
-    Some(if lint_code != 0 { lint_code } else { tested })
+    let failed: Vec<&str> = outcomes.iter().filter(|outcome| !outcome.passed).map(|outcome| outcome.id.as_str()).collect();
+    if !failed.is_empty() {
+        wf_kit::wf_err!("wf: {} failed; run one again with wf run <target>", failed.join(", "));
+        return 1;
+    }
+    println!("verify: {} targets, {} replayed", outcomes.len(), outcomes.iter().filter(|outcome| outcome.outcome == "replayed").count());
+    0
 }
 
 /* ---------- the apps a path reaches ---------- */
@@ -807,11 +559,24 @@ pub const HTTP_HEALTH_APPS: [&str; 5] = ["leetcode-backend", "remote-chat-agent"
 pub const FRONTEND_APP: &str = "mla-tamagui";
 pub const GATE_STEPS: [&str; 2] = ["typecheck", "test:unit + test:flow"];
 
+/// What the desktop's image is built from besides its own package: the directories of its listener's cargo closure (the path dependencies of
+/// `clis/vnc-auth-capture/listener/Cargo.toml`, transitively) and the registry the secrets crate embeds.
+const DESKTOP_IMAGE_PATHS: [&str; 8] = [
+    "clis/cdp",
+    "clis/http",
+    "clis/wf-kit",
+    "clis/wf-login",
+    "clis/secrets",
+    "clis/wf-testkit",
+    "clis/wf-tailnet",
+    "clis/secrets/src/data/registry.json",
+];
+
 /// The app a path belongs to, one per path: its own package directory, else a directory the desktop's image is built from.
 fn app_of(path: &str) -> Option<&'static str> {
     let under = |dir: &str| path == dir || path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'));
     let own = APP_PATHS.iter().find(|(dir, _)| under(dir)).map(|(_, app)| *app);
-    own.or_else(|| crate::infrastructure::legs::DESKTOP_IMAGE_PATHS.iter().any(|dir| under(dir)).then_some("vnc-auth-session"))
+    own.or_else(|| DESKTOP_IMAGE_PATHS.iter().any(|dir| under(dir)).then_some("vnc-auth-session"))
 }
 
 pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
@@ -824,7 +589,23 @@ pub fn apps_for_paths(paths: &[String]) -> Vec<&'static str> {
     apps
 }
 
-pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "waits", "unbounded", "ci-graph", "graph-parity", "db-drift", "write", "bindings", "write-known", "cargo-inputs", "task-config"], positional: Positional::None, values: &["nx-graph"], ..Spec::NONE };
+pub const BUDGET: Spec = Spec { flags: &["budget", "strict", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "hook-launcher", "build-cache", "waits", "unbounded", "db-drift", "tool-names", "complexity", "write", "bindings", "write-known"], positional: Positional::None, ..Spec::NONE };
+
+/// The options that each ask for one of these reports.
+const REPORTS: [&str; 13] = ["budget", "unused-workspace-deps", "unused-deps", "workspace-crossings", "ts-packages", "library-versions", "db-drift", "hook-launcher", "build-cache", "waits", "unbounded", "tool-names", "complexity"];
+
+pub fn asks_for_a_report(modes: &wf_kit::args::Parsed) -> bool {
+    REPORTS.iter().any(|report| modes.flag(report))
+}
+
+/// Prints a rule's report and its findings. The exit code is 1 when there are any.
+fn answered(json: &serde_json::Value, findings: &[String], rule: &str) -> Option<i32> {
+    println!("{json}");
+    for found in findings {
+        wf_kit::wf_err!("wf: {rule}{found}");
+    }
+    Some(i32::from(!findings.is_empty()))
+}
 
 /// `check --budget [--strict]`.
 pub fn budget(args: &[String]) -> Option<i32> {
@@ -841,96 +622,72 @@ pub fn budget(args: &[String]) -> Option<i32> {
     }
     if p.flag("workspace-crossings") {
         let report = crate::workspace_crossings::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: workspace crossing rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "workspace crossing rule broken (: ");
     }
     if p.flag("ts-packages") {
         let report = crate::ts_packages::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: ts package rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "ts package rule broken (: ");
     }
     if p.flag("waits") {
         let report = crate::waits::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: {found}");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("unbounded") {
         if p.flag("write-known") {
             crate::unbounded::write_known(&root);
         }
         let report = crate::unbounded::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: {found}");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
-    }
-    if p.flag("graph-parity") {
-        let given = p.val("nx-graph").map(std::path::PathBuf::from);
-        let report = pipeline_architecture::graph_parity::check(&root, given.as_deref());
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: graph parity ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
-    }
-    if p.flag("ci-graph") {
-        let report = super::ci_graph_gate::check(&root, p.flag("write"));
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: ci graph ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("hook-launcher") {
         if p.flag("write-known") {
-            crate::hook_launcher::write_known(&root);
+            hook_launcher::write_known(&root);
         }
-        let report = crate::hook_launcher::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: hook launcher rule broken ({found})");
+        let report = hook_launcher::check(&root);
+        return answered(&report.json, &report.findings, "hook launcher rule broken (: ");
+    }
+    if p.flag("build-cache") {
+        if p.flag("write-known") {
+            crate::build_cache::write_known(&root);
         }
-        return Some(i32::from(!report.findings.is_empty()));
+        let report = crate::build_cache::check(&root);
+        return answered(&report.json, &report.findings, "build cache rule broken (: ");
+    }
+    if p.flag("complexity") {
+        let report = crate::complexity::check(&root);
+        return answered(&report.json, &report.findings, "");
+    }
+    if p.flag("tool-names") {
+        let report = crate::tool_names::check(&root);
+        return answered(&report.json, &report.findings, "");
     }
     if p.flag("db-drift") {
-        let report = crate::db_drift::check(&root, p.flag("write"), p.flag("bindings"));
+        let bindings = p.flag("bindings");
+        let shim = if bindings {
+            match build_cache::cache::Shim::start_with(&root, build_cache::cache::Scope::Tree, build_cache::cache::Layers { targets: false, compiler: true }) {
+                Ok(shim) => shim,
+                Err(error) => {
+                    wf_kit::wf_err!("wf: {error}");
+                    return Some(1);
+                }
+            }
+        } else {
+            None
+        };
+        let env = build_cache::cache::env_of(&shim);
+        let report = crate::db_drift::check(&root, p.flag("write"), bindings.then_some(env.as_slice()));
         println!("{}", report.json);
         for found in &report.findings {
             wf_kit::wf_err!("wf: database package drift ({found})");
         }
-        return Some(i32::from(!report.findings.is_empty()));
+        return Some(build_cache::cache::finish(shim, i32::from(!report.findings.is_empty())));
     }
     if p.flag("library-versions") {
         if p.flag("write-known") {
             crate::library_versions::write_known(&root);
         }
         let report = crate::library_versions::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: library version rule broken ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
-    }
-    if p.flag("task-config") {
-        return Some(crate::infrastructure::task_config::run(&root));
-    }
-    if p.flag("cargo-inputs") {
-        let report = crate::cargo_inputs::check(&root);
-        println!("{}", report.json);
-        for found in &report.findings {
-            wf_kit::wf_err!("wf: cargo task hashes npm packages ({found})");
-        }
-        return Some(i32::from(!report.findings.is_empty()));
+        return answered(&report.json, &report.findings, "library version rule broken (: ");
     }
     if p.flag("unused-deps") {
         let found = crate::workspace_deps::unused_dependencies(&root);
@@ -943,29 +700,5 @@ pub fn budget(args: &[String]) -> Option<i32> {
             wf_kit::wf_err!("wf: {}", unreadable_input(&root));
             Some(1)
         }
-    }
-}
-
-#[cfg(test)]
-mod nx_edge_tests {
-    use super::*;
-
-    fn pkg(name: &str, dir: &str, deps: &[&str]) -> Package {
-        Package { name: name.into(), dir: dir.into(), deps: deps.iter().map(|d| d.to_string()).collect() }
-    }
-
-    #[test]
-    fn given_an_import_the_manifests_do_not_declare_when_the_nx_edges_are_merged_then_the_importer_is_affected_with_its_dependency() {
-        // Given a feature that imports a database package without declaring it
-        let mut packages = vec![pkg("@feature/dashboards", "features/dashboards", &[]), pkg("@db/ci-store", "dbs/ci-store", &[]), pkg("@lib/logging", "libs/logging", &[])];
-        let edges = vec![("features/dashboards".to_string(), "dbs/ci-store".to_string()), ("features/dashboards".to_string(), "crates/not-a-package".to_string())];
-
-        // When the Nx edges are merged and the database package changes
-        merge_edges(&mut packages, &edges);
-        let affected = affected(&["dbs/ci-store/bindings/CiJob.ts".to_string()], &packages);
-
-        // Then the feature is affected, and the edge to a project that is no package is ignored
-        assert_eq!(packages[0].deps, vec!["@db/ci-store".to_string()]);
-        assert_eq!(affected, vec!["@feature/dashboards".to_string(), "@db/ci-store".to_string()]);
     }
 }

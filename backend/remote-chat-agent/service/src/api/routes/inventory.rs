@@ -5,7 +5,7 @@ use super::{respond, Call, Req};
 use crate::api::app::App;
 use rca_service_core::domain::clis;
 use remote_chat_agent_core::domain::mcp::{parse_mcp_map, parse_toggle};
-use rca_service_core::application::opencode_client::FetchError;
+use rca_service_core::application::ports::opencode_client::FetchError;
 use rca_service_core::domain::util::encode_uri_component;
 use axum::extract::{Path, State};
 use axum::response::Response;
@@ -77,7 +77,7 @@ pub async fn mcp_list(Call { app, req, .. }: Call) -> Response {
 }
 
 fn unexpected_mcp_reply(call: &str, reason: &str) -> Response {
-    rca_service_core::application::log::warn!("mcp.reply.unexpected", call = call, reason = reason);
+    rca_service_log::warn!("mcp.reply.unexpected", call = call, reason = reason);
     respond(502, &json!({ "error": "unexpected_mcp_reply" }))
 }
 

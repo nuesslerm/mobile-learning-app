@@ -8,6 +8,7 @@ use super::breakdown::{CiChildAggregate, CiReportChild};
 use super::compiler_report::CiCompilerPoint;
 use super::records::{CiJobHitRate, CiRun};
 use super::tests_report::CiTestsReport;
+use super::traces::CiTracesReport;
 
 /// Points of a step's trend, the newest kept.
 pub const TREND_POINTS: usize = 50;
@@ -141,6 +142,10 @@ pub struct CiReportDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub compiler: Option<Vec<CiCompilerPoint>>,
+    /// Use cases and screens of the newest runs that kept traces; absent when none did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub traces: Option<CiTracesReport>,
 }
 
 /// Nearest-rank percentile of sorted values: the smallest value with at least `q` of the values at or below it.

@@ -42,7 +42,7 @@ export function OptionSheet(props: OptionSheetProps) {
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textSecondary }]}>
             {props.title}
           </Text>
-          <View style={{ borderRadius: 16, backgroundColor: colors.bgGroup, overflow: 'hidden' }}>
+          <View testID={props.testID} style={{ borderRadius: 16, backgroundColor: colors.bgGroup, overflow: 'hidden' }}>
             {props.options.map((option, i) => (
               <Pressable
                 key={option.id}

@@ -4,7 +4,7 @@ status: open
 area: ci
 paths:
   - .github/workflows
-  - clis/pipeline/src/infrastructure/test_plan.rs
+  - clis/pipeline/src/infrastructure/ci_jobs.rs
 opened: 2026-11-23
 last_verified: 2026-11-23
 links:

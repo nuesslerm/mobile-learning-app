@@ -80,8 +80,8 @@ export function ChatMessageMeta({ time, accessibleTime, onCopy }: ChatMessageMet
 }
 
 /** What the agent did between two messages: one line that opens into its steps, each of which opens into its input and output. */
-export function ChatToolActivity({ summary, working, rows, children }: ChatToolActivityProps) {
-  const [open, setOpen] = useState(false);
+export function ChatToolActivity({ summary, working, rows, defaultOpen = false, children }: ChatToolActivityProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const [detail, setDetail] = useState<string | null>(null);
   return (
     <YStack gap="2" mt="1">

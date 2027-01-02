@@ -123,6 +123,55 @@ function userList(ids: { mobile: boolean; cli: boolean }): User[] {
 
 type CatalogRow = { id: string; phone: boolean }
 
+/** Everything the contracts declare that can be sent: the RPCs, the commands and mutations inside them, and the HTTP routes. */
+function wireOf(r: Resolver, texts: string[], names: Map<string, string>): Wire[] {
+  const wire: Wire[] = []
+  const golden = goldenPayloads()
+  for (const rpc of rpcs(texts, names)) {
+    if (wire.some((w) => w.id === `rpc:${rpc.tag}`)) continue
+    const shape = rpc.payload ? r.resolve(rpc.payload).shape : ({ k: 'obj', f: {} } as Shape)
+    wire.push({ id: `rpc:${rpc.tag}`, kind: 'rpc', name: rpc.tag, transport: rpc.stream ? 'stream' : 'rpc', shape, golden: golden.byTag.get(rpc.tag) })
+    const kind = rpc.tag.endsWith('.dispatchCommand') ? 'command' : rpc.tag.endsWith('.mutate') ? 'mutation' : null
+    if (!kind || !rpc.payload) continue
+    for (const v of variants(r, rpc.payload)) wire.push({ id: `${kind}:${v.type}`, kind, name: v.type, transport: 'rpc', shape: v.shape, golden: golden.byType.get(v.type), via: rpc.tag })
+  }
+  for (const route of routes(texts, r)) {
+    wire.push({ id: `http:${route.group}.${route.name}`, kind: 'http', name: `${route.group}.${route.name}`, transport: 'http', method: route.method, path: route.path, shape: route.payload ? r.resolve(route.payload).shape : null })
+  }
+  return wire
+}
+
+/** What a directory captured from a running server adds: its help texts and whether it described itself. */
+function runtimeSources(runtime: string | undefined, commands: Report['cli_commands']): { sources: Report['sources']; described: boolean } {
+  if (!runtime) {
+    return { described: false, sources: [
+      { name: 'cli-help', available: false, found: 0, note: 'needs the release binary: `t3 --help` of every subcommand, captured on the VM' },
+      { name: 'runtime', available: false, found: 0, note: 'needs a running server' }
+    ] }
+  }
+  const files = existsSync(runtime) ? readdirSync(runtime).filter((f) => /^help.*\.txt$/.test(f)) : []
+  const fromHelp = files.flatMap((f) => helpCommands(readFileSync(join(runtime, f), 'utf8')))
+  for (const name of fromHelp) if (!commands.some((c) => c.path[0] === name)) commands.push({ path: [name], source: 'cli-help' })
+  const described = existsSync(join(runtime, 'descriptor.json'))
+  return { described, sources: [
+    { name: 'cli-help', available: files.length > 0, found: new Set(fromHelp).size, note: runtime },
+    { name: 'runtime', available: described, found: 0 }
+  ] }
+}
+
+function wireEndpoint(w: Wire, row: CatalogRow | undefined, mentioned: { mobile: boolean; cli: boolean }): Endpoint {
+  const users = userList({ mobile: Boolean(row?.phone) || mentioned.mobile, cli: mentioned.cli })
+  const sources: Source[] = ['schema', ...(row ? ['catalog' as Source] : []), ...(mentioned.mobile ? ['mobile-calls' as Source] : []), ...(users.includes('cli') ? ['cli-source' as Source] : [])]
+  return { id: w.id, kind: w.kind, name: w.name, transport: w.transport, ...(w.method && w.kind === 'http' ? { method: w.method, path: w.path } : {}), streaming: w.transport === 'stream', users, sources, input: 'empty', classes: {} }
+}
+
+/** What to send for `w`: the recorded payload as the valid one where there is one, beside the inputs its shape gives. */
+function wireInputs(w: Wire): { input: Endpoint['input']; list: Input[] } {
+  const derived = w.shape ? inputs(w.shape) : opaque()
+  if (w.golden !== undefined) return { input: 'golden', list: [{ class: 'valid', name: 'golden', payload: w.golden }, ...derived.filter((i) => i.class !== 'valid')] }
+  return { input: w.shape && w.shape.k !== 'any' ? 'schema' : 'empty', list: derived }
+}
+
 export function t3Crawl(options: { runtime?: string } = {}): Report {
   const root = t3Root()
   const contractsDir = join(root, 'packages/contracts/src')
@@ -130,21 +179,7 @@ export function t3Crawl(options: { runtime?: string } = {}): Report {
   const texts = readContracts(contractsDir)
   const r = new Resolver(indexSource(texts))
   const names = methodMaps(r, texts)
-  const wire: Wire[] = []
-  const golden = goldenPayloads()
-
-  for (const rpc of rpcs(texts, names)) {
-    if (wire.some((w) => w.id === `rpc:${rpc.tag}`)) continue
-    const shape = rpc.payload ? r.resolve(rpc.payload).shape : ({ k: 'obj', f: {} } as Shape)
-    wire.push({ id: `rpc:${rpc.tag}`, kind: 'rpc', name: rpc.tag, transport: rpc.stream ? 'stream' : 'rpc', shape, golden: golden.byTag.get(rpc.tag) })
-    const kind = rpc.tag.endsWith('.dispatchCommand') ? 'command' : rpc.tag.endsWith('.mutate') ? 'mutation' : null
-    if (kind && rpc.payload) {
-        for (const v of variants(r, rpc.payload)) wire.push({ id: `${kind}:${v.type}`, kind, name: v.type, transport: 'rpc', shape: v.shape, golden: golden.byType.get(v.type), via: rpc.tag })
-    }
-  }
-  for (const route of routes(texts, r)) {
-    wire.push({ id: `http:${route.group}.${route.name}`, kind: 'http', name: `${route.group}.${route.name}`, transport: 'http', method: route.method, path: route.path, shape: route.payload ? r.resolve(route.payload).shape : null })
-  }
+  const wire = wireOf(r, texts, names)
 
   const cliTexts = [...sources(join(root, 'apps/server/src/cli')), ...walk(join(root, 'apps/server/src')).filter((f) => /\/(bin|binCli|cli[A-Za-z]*)\.ts$/.test(f)).map((f) => readFileSync(f, 'utf8'))]
   const cliBody = cliTexts.join('\n')
@@ -162,18 +197,9 @@ export function t3Crawl(options: { runtime?: string } = {}): Report {
     { class: 'handlers registered without a schema', missing_source: 'a running t3 server (RPC introspection is not exposed)', detail: 'a method the server implements that no contract declares cannot be seen from the source' },
     { class: 'runtime self-description', missing_source: 'a running t3 server', detail: '/.well-known/t3/environment answers only on a live server: capture it on the VM with `wf mimic crawl t3 --runtime <dir>`' }
   ]
-  if (options.runtime) {
-    const files = existsSync(options.runtime) ? readdirSync(options.runtime).filter((f) => /^help.*\.txt$/.test(f)) : []
-    const fromHelp = files.flatMap((f) => helpCommands(readFileSync(join(options.runtime!, f), 'utf8')))
-    for (const name of fromHelp) if (!cliCommands.some((c) => c.path[0] === name)) cliCommands.push({ path: [name], source: 'cli-help' })
-    notes.push({ name: 'cli-help', available: files.length > 0, found: new Set(fromHelp).size, note: options.runtime })
-    const described = existsSync(join(options.runtime, 'descriptor.json'))
-    notes.push({ name: 'runtime', available: described, found: 0 })
-    if (described) blind.splice(1, 1)
-  } else {
-    notes.push({ name: 'cli-help', available: false, found: 0, note: 'needs the release binary: `t3 --help` of every subcommand, captured on the VM' })
-    notes.push({ name: 'runtime', available: false, found: 0, note: 'needs a running server' })
-  }
+  const runtime = runtimeSources(options.runtime, cliCommands)
+  notes.push(...runtime.sources)
+  if (runtime.described) blind.splice(1, 1)
 
   const endpoints: Endpoint[] = []
   const cases: CrawlCase[] = []
@@ -181,21 +207,16 @@ export function t3Crawl(options: { runtime?: string } = {}): Report {
     const tagLiteral = new RegExp(`["'\`]${w.name.replace(/\./g, '\\.')}["'\`]`)
     const keyOf = [...names].filter(([, v]) => v === w.name).map(([k]) => k)
     const mentions = (body: string) => tagLiteral.test(body) || keyOf.some((k) => body.includes(k)) || (w.kind === 'http' && body.includes(`"${w.path}"`))
-    const row = catalog.get(w.id)
-    const literal = mentions(mobileBody)
-    const users = userList({ mobile: Boolean(row?.phone) || literal, cli: mentions(cliBody) })
-    const seen: Source[] = ['schema', ...(row ? ['catalog' as Source] : []), ...(literal ? ['mobile-calls' as Source] : []), ...(users.includes('cli') ? ['cli-source' as Source] : [])]
-    const endpoint: Endpoint = { id: w.id, kind: w.kind, name: w.name, transport: w.transport, ...(w.method && w.kind === 'http' ? { method: w.method, path: w.path } : {}), streaming: w.transport === 'stream', users, sources: seen, input: 'empty', classes: {} }
+    const endpoint = wireEndpoint(w, catalog.get(w.id), { mobile: mentions(mobileBody), cli: mentions(cliBody) })
     const skip = SKIPPED[w.name]
     if (skip) {
       endpoint.skipped = skip
       endpoints.push(endpoint)
       continue
     }
-    const list: Input[] = w.shape ? inputs(w.shape) : opaque()
-    const picked: Input[] = w.golden !== undefined ? [{ class: 'valid', name: 'golden', payload: w.golden }, ...list.filter((i) => i.class !== 'valid')] : list
-    endpoint.input = w.golden !== undefined ? 'golden' : w.shape && w.shape.k !== 'any' ? 'schema' : 'empty'
-    for (const i of picked) {
+    const { input, list } = wireInputs(w)
+    endpoint.input = input
+    for (const i of list) {
       endpoint.classes[i.class] = (endpoint.classes[i.class] ?? 0) + 1
       cases.push({ id: `t3-${slug(w.id)}-${i.class}-${slug(i.name)}`, row: w.id, op: 'script', input: script(w, i) as unknown as Json, tags: [`input:${endpoint.input}`, `class:${i.class}`, ...stateTags(i.class, w.name, w.kind === 'http' ? w.method : undefined, /^command:|revoke|subscribe/i.test(w.id))] })
     }

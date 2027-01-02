@@ -1,32 +1,55 @@
 {
   "platform": "browser",
-  "step": 36,
-  "last_action": "open_link{link='http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca'}",
-  "warnings": [],
+  "step": 3,
+  "last_action": "open_link{link='http://127.0.0.1:8800/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca'}",
+  "warnings": [
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)",
+    "error: app.crash {kind: \"error\", fatal: false, message: \"Minified React error #418; visit https://react.dev… for full errors and additional helpful warnings.\", error: Object} (at onFlush < o < n < s < Gi < Hf < Af < Df < mf < pf)",
+    "error: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. (at Rl < Iu < Pf < Tf < Nf < pf < sd < ld < Hf < Af)"
+  ],
   "summary": {
-    "url": "http://127.0.0.1:56732/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca",
+    "url": "http://127.0.0.1:8800/mla-tamagui/ds-golden-tests?section=unpaired&scheme=dark&skin=orca",
     "title": "",
     "testids": [
+      "AppDrawer",
+      "AppDrawerTitle",
+      "DrawerItemHome",
+      "DrawerItemHomeLabel",
+      "DrawerItemShowcase",
+      "DrawerItemShowcaseLabel",
+      "DrawerItemDsGoldenTests",
+      "DrawerItemDsGoldenTestsLabel",
+      "DrawerItemCodingAgent",
+      "DrawerItemCodingAgentLabel",
+      "DrawerItemTamil",
+      "DrawerItemTamilLabel",
+      "DrawerItemSettings",
+      "DrawerItemSettingsLabel",
+      "DrawerItemDashboards",
+      "DrawerItemDashboardsLabel",
+      "AppDrawerFooter",
+      "AppDrawerAccount",
+      "AppDrawerCodingAgent",
       "SkinGallery-unpaired",
       "GallerySkinSwitch",
-      "GallerySkinSwitch-tamagui",
-      "GallerySkinSwitch-orca",
-      "GallerySkinSwitch-rn",
-      "GallerySkinSwitch-shadcn",
       "AgentPullZone",
       "AgentMascot",
       "AgentMascot-edge-right",
-      "AgentMascot-pose-leaning"
+      "AgentMascot-pose-leaning",
+      "AgentMascot-pip"
     ],
-    "text": "Connect your desktop\nPair with your computer to check on your agents and drive work from your phone.\n1\nOpen the desktop app\nGo to Settings, then Mobile, and generate a pairing code.\n2\nScan the code\nTap Pair desktop below and point your camera at the code.\n3\nYou're connected\nYour desktop appears here.\nPair desktop\nApp\nOrca\nReact Native\nshadcn"
+    "text": "Learning workspace\nLeetCode Library\nDesign system\nDS golden tests\nCoding agent\nTamil\nSettings\nDashboards\nCoding agent\nConnect your desktop\nPair with your computer to check on your agents and drive work from your phone.\n1\nOpen the desktop app\nGo to Settings, then Mobile, and generate a pairing code.\n2\nScan the code\nTap Pair desktop below and point your camera at the code.\n3\nYou're connected\nYour de"
   },
   "screen": {
     "width": 1254,
     "height": 2748
   },
   "timings": {
-    "since_start_ms": 447072,
-    "capture_ms": 401
+    "since_start_ms": 29760,
+    "capture_ms": 385
   },
   "tolerance": {
     "threshold": 0.1,

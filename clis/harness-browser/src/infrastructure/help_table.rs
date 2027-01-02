@@ -9,6 +9,7 @@ pub const HELP: &[(&str, bool, &str)] = &[
     ("browser stop-device", false, include_str!("help/wf__browser__stop-device.txt")),
     ("browser list-devices", false, include_str!("help/wf__browser__list-devices.txt")),
     ("browser hierarchy", false, include_str!("help/wf__browser__hierarchy.txt")),
+    ("browser layers", false, include_str!("help/wf__browser__layers.txt")),
     ("browser check-taps", false, include_str!("help/wf__browser__check-taps.txt")),
     ("browser set-breakpoint", false, include_str!("help/wf__browser__set-breakpoint.txt")),
     ("browser debug-pause", false, include_str!("help/wf__browser__debug-pause.txt")),

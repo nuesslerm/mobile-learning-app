@@ -66,6 +66,6 @@ if (!(existsSync(output) && readFileSync(output, 'utf8') === next)) {
 }
 console.log(JSON.stringify({ fresh: stale.length === 0, written: check ? [] : stale, files: ASSETS.length + 1 }));
 if (check && stale.length > 0) {
-  console.error(`${stale.join(', ')} stale: run pnpm --filter mla-tamagui run build:pyodide`);
+  console.error(`${stale.join(', ')} stale: run wf run mla-tamagui:build:pyodide`);
   process.exit(1);
 }

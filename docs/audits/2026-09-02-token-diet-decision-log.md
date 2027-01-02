@@ -5897,3 +5897,1274 @@ The Markdown note map built successfully, then the publish job received HTTP 403
 ## 2026-12-15 · #134 D4b close-out: no more molecule shells
 
 Measured: static styled Text batch 484 → 619 hoisted, scroll cpuMs flat (settings 3657 → 3576, coding-agent 2577 → 2596). Pressable-wrapper shells for Button/Card/ListItem/Chip keep a runtime stack inside the wrapper (the compiler never inlines components) and Separator/Badge are plain boxes at 7 and 16 sites, so the expected gain is under the run-to-run spread. Decision: stop at Text; reopen only if a Buoy mount profile shows the skin on top.
+
+## 2026-12-17 · #131 build-cache enforcement
+
+- Cheap n=1 benchmark: `mise exec -- wf check --build-cache` scanned 5,060 source/config files in 3,459 ms, including the launcher's freshness check. Exit 0; no unrecorded violations. One explicit exception: live deployment verification cannot replay a result about an external service; its compilation still uses sccache.
+- Negative fixtures exercise 23 ways to bypass caching (wrapper overrides, Nx bypasses, CI switches, missing job setup, and Docker stages); the CLI reports the offending file, line, and rule. Four focused lint flow tests pass. Launcher flow tests: 14 passed. Generated workflow drift check: no violations.
+- Decision: keep the lint in the local budget gate and CI root typecheck. Cargo defaults to sccache with incremental compilation disabled; CI cannot silently ignore compiler-cache setup failure. Fresh e2e runs hash a per-run nonce without disabling dependency caches.
+- Review found a pre-existing Mac flow-test failure: real mise replaced a fixture's fake Node and defeated its unpinned-version case. The fixture now doubles mise as unavailable; the formerly failing flow test passes. Hosted validation and blob-driver rollout remain separate acceptance gates.
+
+## 2026-12-17 · #131 layout gate recovery
+
+- Cheap n=1 benchmark: `mise exec -- wf check --layout --strict` took **1,464 ms**, exit 0, across 171 typed packages. All 15 new placement/coverage findings are resolved; the pre-existing 29 content findings are unchanged.
+- The atomic design-system type has explicit inward tier edges and flow obligations. A negative fixture rejects an uncovered atom and accepts it after coverage is added: **1 flow test passed in 0.96 s**. No blanket allowances or baseline entries were added.
+- Focused verification: **2 opencode contract tests**, the model-call shared-case contract, **4 skin parser contract tests**, and **3 design-system DOM flow tests** passed. Dashboard production build passed in **2.65 s** after relocating its entry.
+- Pairing now draws its code through the existing injected `IdSource`; the same production random adapter remains wired. The existing HTTP pairing flow passed in **0.21 s**; backend ast-grep and ls-lint pass.
+- Decision: keep explicit package roles and colocated boundary tests; remove only empty obsolete ring directories. Preserve public exports and UI behavior.
+
+## 2026-12-17 · #131 cache-miss report reads its evidence tables
+
+- Hosted run 49952328692 timed out at six minutes while waiting for `cache-misses`; timings, resources and concurrency finished after four seconds. The reader pulled all **21 tables / 43 Postgres queries**, although classification, workflow fallback and replay rates need only `CI_RUN`, `CI_TASK`, `CI_CACHE_EVENT`. The log does not identify the stalled internal fetch phase.
+- Bounded read-only n=1 probes: the 14-day window held 1,984 job run IDs. Required tables: **34,412 rows / 9,952,856 bytes** summed by `pg_column_size`; unused command history alone: **257,016 rows / 52,789,712 bytes**. Counts completed in 284–810 ms; these sizes are stored rows, not transferred bytes.
+- Explicit reader-owned scope now makes **7 queries**, retaining the full configured history window and ignoring ambient table/single-run overrides that could erase earlier executions. Live scoped report: **8,482 ms**, `ok:true`, one historical replay-rate stage. The timed-out run has no merged task rows; a generic broad pull was stopped at **20 s** without completing. Hosted completion still requires the next normal pushed run.
+- Verification: **6 cache-miss flow tests pass (2.06 s)**, including a fake Postgres boundary that preserves earlier successful executions, save events and workflow fallback; **3 Postgres-reader unit tests pass (0.10 s)**; both affected libraries pass clippy with warnings denied (**7.52 s**).
+- Decision: keep explicit table scope, preserve the existing 14-day history semantics, reject unknown table names before connecting. No workflow edits, skipped history or database writes. Full measurement notes: `.context/tmp/cache-miss-scope-verification.md`.
+
+### December 17 · Close cache-lint and restored-hook gaps
+
+The long-line cache bypass fixture failed against the recovered checker and passed after removing its 2,000-character exemption; all five build-cache flows passed in 6.26 s. The real pre-commit then exposed 12 arbitrary waits and two unbounded calls. Replaced guessed delays with readiness probes or explicit test completion, retained Hermes' sampling duration as named pacing, and bounded the process/download calls. Local n=1: perf-stream 12 unit + 3 HTTP flow tests passed (0.01 s + <0.01 s); perf-dashboard 27 tests passed in 1.35 s; reporting-boundary five DOM flow tests passed in 4.04 s. `wf check --waits` scanned 10,091 files with zero findings; generated workflow drift and actionlint pass. Decision: retain these gate repairs, without baseline additions. Hosted evidence remains pending the gated commit and push.
+
+## 2026-12-17 · #131 native TypeScript tooling configs
+
+- Cheap n=1 compatibility benchmark: **21 preset/loader unit and CLI integration fixtures passed in 1.919 s** on Node 22.22.0. The installed dependency-cruiser reads a typed `.cts` config and reports the deliberately forbidden dependency; its real app-config scan also passed (25 modules, 39 edges).
+- Converted the modified preset, feature map, lifecycle scripts and their 16 dependent configs to native TypeScript. A two-location dependency-cruiser 17.4.3 patch recognizes `.cts`/`.mts`; package versions stay unchanged. Narrowed the lockfile to patch references, preserving the staged workspace dependency addition; frozen offline installation passed in **68 ms**.
+- Decision: preserve runtime behavior and native Node loading; remove obsolete JavaScript baseline entries instead of adding exceptions. Strict typechecking of the preset, map and postinstall passed; native prepare skip smoke and generated layout/config checks passed. The full staged gate remains the release check.
+
+The restored real pre-commit hook passed for the full batch on 17 Dec. Its staged verification took 125 s against the reported 60 s target (not a hard failure); architecture and layout also passed. Keep the timing gap open rather than increasing the target. Dependency audit produced no verdict after a bounded four-minute attempt; the package version is unchanged and the patch's native-loader integration fixture plus frozen installation passed. Reporting-boundary evidence was published as local bundle `flow-4d8cad62d7f6dadf` with its test-metrics row posted.
+
+## 2026-12-17 · #131 required shared compiler cache
+
+- Explicit blob selection now requires a working store before launching a child. Startup verifies an actual write/read probe when writes are allowed, or a read probe under read-only policy. Probe counters are separate from task/compiler hit rates. Backend errors return 503 rather than cache misses; oversized writes are refused. Completion drains sccache, verifies retained writes, and fails on lost writes or compiler requests bypassing the shared endpoint while preserving a child's existing nonzero exit code.
+- Cheap n=1 local compiler benchmark: actual sccache 0.10.0 and rustc, a loopback blob store, separate wf/sccache processes, and compiler output removed between runs. **Cold 1.684 s: one miss, one stored object, one verified write. Warm 1.465 s: one hit, zero misses or writes.** Both exited 0; one shared compiler object remained. The first attempted fixture omitted dep-info and was noncacheable; the measured invocation emits dep-info and link outputs.
+- Verification: **5 WebDAV contract tests (0.11 s)**, **74 wf-bucket flow tests (17.81 s)**, **28 pipeline gate/stage flow tests (27.16 s)**, plus a **provider-failover flow (2.31 s)**. The latter forces attempted writes to a revoked provider and a healthy provider, and succeeds only with retained output. Shared test fixtures default to local caching; cache-specific fixtures explicitly select blob. The former static bucket double now retains acknowledged writes.
+- Decision: require aggregate cache availability/integrity without rejecting successful provider failover or intentional read-only policy. A provider's own failures remain diagnostic counters; only an overall operation failure fails the command. No external store writes or lifecycle changes occurred. Local evidence: `.context/tmp/blob-required-benchmark.log`, `blob-required-cold.log`, `blob-required-warm.log` and the corresponding benchmark script. Hosted/bootstrap verification remains pending the parent's wiring and normal pushed run.
+
+### 2026-12-17 — #131 dashboard current-pipeline summary
+
+- Default overview and CI routes now select only `ci-compiled-graph`, isolate evidence by run ID, show actionable failures and five active jobs, and place all-workflow historical diagnostics behind a closed disclosure. UI stays in `frontend/ci-dashboard`; pure selection/formatting lives in `src/core`, browser I/O/presentation in `src/adapters`.
+- Corrected the new summary's label to cache restores: the existing metrics count restore events, not compiler requests. Missing run metrics remain unavailable rather than borrowing an older run; costs identify estimates and explicitly acknowledge that Postgres collection is outstanding.
+- Cheap verification: 25 unit/contract tests, 1.24s; typecheck/lint pass; Vite production build 2.37s (existing 535KB chart-chunk warning remains). Layout: 171 packages, zero new findings, 29 known. Mobile browser inspection of the local export found edge padding; fixed and inspected the rebuilt page. Screenshot `.context/dashboard-current-pipeline.png`; browser report/recording in `.context/tmp/dashboard-browser-report`.
+- This is the first UI slice, not completion of the cost or pipeline-stage acceptance criteria. No hosted rendering result claimed here.
+
+## 2026-12-17 · #131 Postgres and blob cost evidence
+
+- Cheap n=1 live collector benchmark: **11.936 s, exit 0**, five providers with observed storage. Supabase **199,284,403 bytes**, Neon **194,076,672 bytes**, R2 **27,495,622,917 bytes**, B2 **28,422,881,373 bytes**, Azure **43,700,964,081 bytes** (latest daily average). Database reads use a bounded read-only transaction; Neon rejects startup `statement_timeout`, so it is set locally after connecting. No external records or infrastructure were changed.
+- Actual access gaps: Azure Cost Management returned **HTTP 429**, while Monitor returned storage, requests and egress. Supabase's local Management token works but remains vm-only and excluded from CI. Neon local OAuth returned **401**; no CI management credential was introduced. Their database credentials measure current database bytes, not compute, billed disk or egress. B2's bucket-scoped object key supplies a live-object listing, not account usage reports; versions, pending uploads, shared allowances and egress remain outside that snapshot.
+- Fixed Cloudflare's old HTTP-200 GraphQL error being converted to zero usage. The corrected query supplies timestamped per-bucket storage, classified operations and bandwidth (the latter excludes transfers below 100 KiB). Storage snapshots are labeled monthly run-rate estimates; missing components and incomparable periods never form a total. Azure totals, when returned, are read by column name and retain their billing currency; component estimates are never added to an actual total.
+- Price data stays in the shared versioned blob catalog. Corrected R2's current existing-subscription rate to **$0.015/GB-month**, with the March 2027 change documented; B2 uses **$0.00695/GB-month**. Price sources and check dates appear in closed-by-default provider details. Placement preserves observed values and reserves unmeasured free allowances. The separate legacy-compatible `.placement` snapshot identifies assumed fields and is never presented as billing evidence. Stores without a usage snapshot use the same conservative fallback.
+- Verification: **4 cost-model unit tests**, **40 blob-cache unit tests (0.11 s)**, **6 frontend cost unit tests (0.237 s)**, frontend typecheck/lint, all-target Rust clippy (**9.66 s**) and dashboard production build (**2.38 s**) passed. Live JSON: `.context/tmp/cost-model-live.json`; timing/access summary: `.context/tmp/cost-model-live-summary.json`. Parent owns browser and published-route verification. Default cards show available storage/request estimates explicitly as components; detailed usage, rates and sources stay collapsed.
+- Sources checked: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [R2 analytics](https://developers.cloudflare.com/r2/platform/metrics-analytics/), [B2 pricing](https://www.backblaze.com/cloud-storage/pricing), [B2 organization usage reports](https://www.backblaze.com/docs/usage-reports-for-organizations), [Neon consumption access](https://neon.com/docs/guides/consumption-metrics), [Supabase public Management API](https://api.supabase.com/api/v1-json), [Azure Cost Management query](https://learn.microsoft.com/en-us/rest/api/cost-management/query/usage).
+
+### 2026-12-17 — #131 CI blob wiring, Expo preparation and hosted failure repairs
+
+- Generated jobs now select required blob drivers for Nx and compiler entries, including setup's wf build. A cache-only bootstrap is pinned to hosted source bbafc271d/artifact17074168884 and SHA-256 dd933e46aa7739e794af657b6ef2b10c04edafbdbccdbb9d31818ce3943f8dec. The release asset is12.84MB; local GNU-tool action smoke downloaded/verified/extracted it successfully in under1s. Pipeline tasks still use the current commit's clis artifact. Setup pins the new collector's separate placement assumptions beside it for downstream jobs. Follow-up remains: refresh the bootstrap to the new pricing/defaults and collect the same placement snapshot before its compile, then prove hosted cold/write/warm behavior.
+- Graph acceptance checked against the generated YAML: setup → parallel EAS Update/web export → both Android/browser lanes. Export is a normal generated job, removing the reusable workflow's misleading skipped e2e node. Existing affected selection and artifact names remain.10 layout unit tests and actionlint passed; the generated backend-URL shell step executed and produced the expected URLs.
+- Azure lifecycle read-back matches23 scoped rules: Nx/Metro14days, pnpm60, sccache7, probe1; legacy hexadecimal compiler keys retain7days, generation metadata never expires. Terraform init/validate and formatting passed. Disposable provider download removed after validation due disk pressure; no Terraform state removed.
+- Hosted run49959317214 exposed three hidden CJS configs still requiring the renamed preset. Converted them to CTS and fixed their package scripts/baseline: waits8modules/9edges, logging34/72, tracing27/78, all dependency checks pass. The design-system flow script now explicitly selects its React-Native-Web-aware Vitest config;3DOM flows pass1.63s.
+- Same run's Android log showed boot success after67s, then the outer120s deadline killed startup during Expo Go preparation. The start deadline now permits20min around the existing15min boot budget, APK transfer has bounded connection/transfer/retry deadlines, and CI joins within21min.5lifecycle unit tests pass; real hosted Android evidence is pending.
+- Dashboard current-stage and cost updates:28unit/contract tests pass0.753s, typecheck/lint and preview production build pass (2.44s; existing chart chunk warning). Providers show known component estimates while preserving unavailable totals; source/rate detail is collapsed. Local browser evidence remains distinct from hosted verification.
+- Recorded local mobile browser flow passed in6.4s, published as `run-394d682c45e4ab45`: current stages, CI navigation and both Postgres provider cards. Screenshots `.context/dashboard-current-pipeline.png` and `.context/dashboard-cost-breakdown.png`; report/recording `.context/tmp/dashboard-final-browser-report`. This verifies the local built export with recorded run data and live collected costs, not the hosted authenticated page.
+- Dashboard hosted run49960963702 failed before any database connection: its table filter misspelled PERF_RESOURCES as PERF_RESOURCE. Corrected the name and preserved the structured error in logs; all16selected names match the Postgres table registry and actionlint passes. Added the exact Microsoft.Insights/metrics/read action for the CI identity at the storage account; Terraform validate/fmt and live role readback pass, prior grants unchanged.
+- First real pre-commit attempt stopped when disk fell below1.2GiB during verification, after architecture checks passed; no commit was created. Removed this workspace's rebuildable nested rca-service build output to restore2.3GiB. This is a resource interruption, not a passing gate.
+
+### 2026-12-17 — #131 hosted shared-cache startup and stable placement
+
+- Hosted setup in run49964863111 stored451compiler objects (260,847,732bytes), with0compiler hits,451misses and0write errors. All24sampled retention checks passed. Compile took5m51s; this is cold/write evidence, not the warm run or the sub-five-minute goal. R2 stored432objects and B2 stored19; provider hit counters include retention probes and must not be presented as compiler hits.
+- Azure reported credential refused: the configuration action signed in only for driver azure, so blob skipped OIDC. Blob participants now sign in too; authentication errors fail the action instead of silently choosing a local cache. Existing account-scoped grants remain unchanged.
+- Refreshed the cache bootstrap from verified hosted artifact17074624335, source2782f293e: artifact SHA-25629219b4e69b6bdb31bc9baf27dce35e5ccfb110dda0644994453c27d66eed9a2; release asset13e5ffb243ce70389586ae70025b13312707ca06ef17720f664b9a223a6192b0 (12,860,464bytes). Download/checksum/extraction smoke passed. Setup now collects placement before compilation and hands the identical document to downstream jobs; fixture shell verification0.352s, three blob providers, byte equality passed. No second collection changes placement mid-run.
+- B2 lifecycle revision3→4 replaces blanket expiry with five prefixes (Nx/Metro14days, pnpm60, sccache7, probe1), with1day hidden-version cleanup only under those prefixes. Semantic readback confirms unrelated settings unchanged. R2 lifecycle reads returned403with all available keys; owner action requested, no policy overwritten without backup. Current cache policy is documented separately from historical investigations.
+- Earlier batch2782f293e passed the actual gate in62.31s (staged verification61.80s) and was pushed. Local disk later fell to121MiB with no compiler running; removed only older duplicate compiler outputs and old test executables from this workspace, retaining current tools. Build work remains guarded by the1.2GB threshold.
+
+### 2026-12-17 — #131 compiler cache telemetry and CI contract checks
+
+- The dashboard publisher includes CI_METRIC with the same seven-day history window as the other tables. The corrected millisecond predicate kept the request bounded in the live history probe: 80,893 readings, 11.27 MB, 1.045 s (one sample). The export retains three cache metrics for up to 25 recent compiled runs and 5,000 aggregated rows, with an explicit truncation flag. Fixture tests cover duplicate rows, run selection and both transport predicates.
+- Frontend typecheck, lint, production build and 34 unit/contract tests passed. A 7.4 s browser flow replayed a hosted run and its setup counters, verified 376 of 451 compiler hits and all three provider rows, and published `run-eac4966d564b850d`.
+- The design-system Nx flow and UI unit targets ran in 2.0 s and 1.1 s respectively on cache misses (one sample each). The UI target passed 82 tests. Both Rust workflow contracts passed. The nine import targets ran with no violations in 14.2 s after their Nx inputs began hashing the actual CTS config. Nx now emits a structured error for a failed process, since the hosted import failure did not identify its cause.
+
+### 2026-12-17 — #131 setup cache evidence and preparation overlap
+
+- The live seven-day dashboard export returned 147 cache rows across the latest 25 run IDs in 48.13 s. Setup's 451 compiler misses in run 49964863111 were absent from the ledger while its uploaded lane sessions recorded zero compiler requests. The generated setup job now uploads its existing sampler and ledger through the same action as the other jobs.
+- The 304 s setup in run 49966848389 spent 26.797 s collecting provider usage and about 15.22 s preparing the Rust toolchain before Cargo. These now overlap. The build waits for successful collection and gives subsequent jobs the identical usage file. The observed timings model about 289 s before upload overhead; hosted timing is required to establish savings.
+- The actual composite shell passed a disposable fixture for overlapping independent work, a restored binary, and a collector failure that aborts before compilation. Simulated 0.8 s collection and 0.6 s toolchain prep finished in 0.99 s together (first sample). Ten layout unit tests and generated workflow validation passed.
+
+### 2026-12-17 — #131 bounded Backblaze usage snapshot
+
+- Hosted dashboard had no Backblaze storage figure when the serial S3 listing exceeded its budget. The same bucket-scoped key completed a native v4 probe in 3.785 s including authorization: 24,884 live objects, 27,733,566,549 bytes, three pages. The collector now uses that API with a 20 s total deadline, a 64-page cap, scoped authorization, strict responses and explicit unavailability for incomplete results.
+- Three parser and pagination fixtures passed. The rebuilt `wf` collected all five provider rows in 21.49 s including launcher/build overhead (one sample). B2 reported 27,740,902,052 live bytes and a $0.193 monthly storage estimate. Billing coverage and unit prices stayed the same. Setup keeps using the previous release until a verified hosted CLI artifact supplies an updated bootstrap.
+
+### 2026-12-17 — #131 wide CI cache events
+
+- A loopback cold/warm compile ran in 2.681 s and 2.016 s respectively (one sample each). Each recorded one sccache session event with typed compiler, WebDAV and store measurements. The cold compile missed once, stored one object, and the fresh warm compile hit once. Seeding and local gauges remain distinct from console records.
+- The cache flow suite passed all 74 tests. Two unrelated Git fixtures initially failed because global signing could not run in their temporary repository. Their setup now isolates the temporary repository from global Git config and checks every command result. The real commit continues using the configured signing key.
+- Nine report parser units and the mixed-format report/health fixture passed. The fixture verifies exact task and compiler totals and retained-object failures across historical lines and new events. The Cargo timing wrapper passed shell lint and fixtures for successful and failed timing collection.
+
+### 2026-12-17 — #131 dashboard trace coverage pilot
+
+- The existing frontend I/O tracing rule found three direct dashboard fetch sites. They now pass through the traced JSON reader. Both dashboard entry points install a browser User Timing exporter that retains the latest 64 HTTP spans without a network sink.
+- The package lint uses the existing guard and builds its plugin first through a tagged, cached Nx dependency. The normal cache-enabled Nx lint completed two misses in 21.0 s. An isolated bare fetch failed with `mobile-learn/no-untraced-io`. Direct lint measured 0.78 s against 0.53 s before the guard (one sample each).
+- Typecheck, 36 unit/contract tests, production build and CI graph check passed. User Timing fixtures observe success, HTTP error and network failure with trace and span IDs, and verify bounded retention.
+
+### 2026-12-17 — #131 checksum-checked sccache downloads
+
+- Hosted run 50040573934 rust-flow 20/28 failed before tests when the public release URL returned HTTP 403. The installer now tries the release API when the direct transport fails and checks the same upstream SHA-256 before extraction through either path. Both transfers are bounded.
+- Executed the actual action shell on arm64 with a simulated direct 403 and a live authenticated GitHub API read: sccache 0.10.0 installed in 1.88 s. A local fixture for the direct path installed in 0.40 s, and a bad checksum failed before the binary was installed. Shell and workflow lint passed. The Linux x64 archive was also downloaded and independently verified against its published checksum.
+
+### 2026-12-17 — #131 setup bootstrap with wide logs
+
+- Hosted run 50044405330 emitted the `cargo.build.timings` record for 167 crates. Its setup finished in 337 s with 375 compiler hits, 76 misses and no write errors. The earlier pinned bootstrap still produced the legacy compiler lines in this run.
+- Refreshed the pin from that setup job's verified `clis` artifact 17111211518 (SHA-256 `47768a6568ec2ef99c3806e63979c0397d37ffc9e3f7ef77908eaf6c9f7309b0`). The new static Linux x64 build includes wide cache records and native Backblaze usage collection. The published asset is 12,865,952 bytes. The exact bootstrap installation step downloaded, verified and extracted it in 1.13 s (one local sample), with byte identity to the hosted executable.
+
+### 2026-12-17 — #131 device-lane shared build caches
+
+- Hosted Android run 50040573934 spent 154 s building RCA binaries and 89 s bringing up backends. Direct Nx and backend startup had the checkout's sccache wrapper but never started the configured blob shims. Device lanes now run the RCA target with shared Nx and sccache, and backend startup with shared sccache. The static check rejects those CI build commands when their wrappers are missing.
+- Five static flow tests passed, including planted CI commands with missing wrappers. A loopback cold/warm compile verified the nested wrappers expose both endpoints, keep one stored object, and return a warm compiler hit on a fresh process (3.734 s cold, 2.823 s warm, one sample each). This is reuse evidence rather than a hosted lane timing comparison. Android also spent 260 s running tests, which the compiler cache cannot shorten.
+
+### 2026-12-17 — #131 lane timing budgets
+
+- Keep the ordinary lane target at 300 s. Android uses a 600 s target and ceiling. Browser, Rust flow, direct integration and CLI e2e keep the 300 s target with an explicit 600 s ceiling. Other lanes use 300 s for both. The dashboard reads both values from the ledger export; older published snapshots still parse with their published budget.
+- Hosted run 50047815970 passed. Android completed in 502 s versus 634 s in run 50040573934 (one sample each). Its RCA task hit Nx and took 14 s versus 154 s. Backend startup took 139 s versus 89 s despite 380 shared compiler hits and 72 misses; the tests took 224 s versus 260 s. The overall run meets the new Android budget. The browser lane did not execute on 50047815970.
+- Six Rust observatory tests and 37 dashboard tests passed, including modern reusable-workflow job names and differing targets and ceilings. Dashboard typecheck, lint and production build passed. The published prior dashboard already exposes B2 Native usage and setup's compiler counts.
+
+### 2026-12-17 — #131 dashboard historical diagnostics removal
+
+- The old Pages ledger carried 2,500 command records and 12 suggestions for the historical panels. Removing those values from the same compact snapshot reduces it from 2,356,661 to 1,703,846 bytes (27.7%). The empty suggestions array keeps older dashboard bundles compatible during publication.
+- A real seven-day Postgres dashboard export without the command table took 48.90 s (one sample). It retained 300 runs, 1,823 jobs, and 503 Nx task rows. Workflow lint and the export's schema check passed. The app's separate CI step report still reads command detail, so its import continues to include the command table.
+- The dashboard JavaScript entry chunk fell from 421,655 to 358,118 bytes (126,715 to 112,102 bytes gzip). Typecheck, lint, all 36 dashboard tests and the 8.67 s production build passed. The shared ECharts chunk is unchanged.
+
+### 2026-12-17 — #131 setup matrix validation
+
+- Setup now rejects an affected lane with a missing shard count or a matrix above [GitHub Actions' 256-job limit](https://docs.github.com/en/actions/reference/limits) before writing any workflow outputs. The fixtures cover the 256-row boundary, a 257-row rejection, missing counts and an empty unaffected lane.
+- The 92 pipeline CI unit tests passed in 0.14 s (8.65 s including the local build). This check adds one count comparison per runtime lane and keeps the existing output for valid matrices.
+
+### 2026-12-17 — #131 plan the numbered integration replays
+
+- The old plan sent five unsuffixed T3 and Orca replay targets to Nx. The actual task graph returned zero tasks and exited successfully. The numbered targets produce 11 replay tasks and one shared build dependency. The full fixed plan resolves all 28 replay targets against the current 210-project Nx graph, including those 11 slices.
+- The planner now reads each replay's manifest slice count, emits the matching Nx target and unit for each slice, and keeps the existing unsliced target for single-slice entries. The unit parser uses the lane kind for stage-labelled ledger writes, so completed slices get independent timing rows. All 158 pipeline units and 41 focused flows passed locally. The first hosted run is needed to measure the slices.
+
+### 2026-12-17 — #131 setup pins Nx tasks and lanes
+
+- The real full plan resolves 478 unique test targets across nine graph lanes on 210 projects. It includes all 11 numbered integration replay tasks and all 13 numbered mobile flow targets, and schedules the scoped package `@lib/feature-kit` under its actual Nx project ID `feature-kit`. The local aggregate stays available and setup expands it to the numbered targets. The fixture's node-flow matrix changes from 5 to 17 jobs as the newly selected units get measured. Its other matrices are identical.
+- Warm local setup planning took 4.68 s before and 4.54 s after, one sample each using the same checkout and fixture weights. The feature-kit unit completed 24 tests through the pinned node-checks lane and real Nx. All 162 pipeline units and 30 planning flows passed. Both workflows passed actionlint and the compiler reported zero drift after generation.
+- Integration tooling uses the selected lane and the runner's shard calculation. Browser and Android use the same setup artifact and selection for probe and execution. Historical stage labels still drive telemetry classification and need their own migration before renamed lanes can learn their new weights.
+
+### 2026-12-17 — #131 lane-labelled timing records
+
+- Generated runs now record elapsed unit and test timings under the pinned lane in the existing ledger columns. A task moved from checks to `node-flow` produced one `node-flow/app` timing row at its observed 2,000 ms and a replay event naming `node-flow`. Browser test steps use the same lane as their parent runner. Legacy stage-labelled rows and events remain readable.
+- The five ledger flows ran in 2.28 s, including the retagged fixture. Six cache health flows ran in 0.97 s, including a new-lane event that uses its explicit seeding expectation. All 162 pipeline units and the exact-runner flow passed. No database schema change or query was needed for writing these records.
+
+### 2026-12-17 — #131 graph-defined weights and shard assignments
+
+- Setup now pins the Postgres weights for its runtime graph lanes before publishing the CLI artifact. It saves the ordered shard assignment in the same run's test-plan artifact. The runner and integration tool check read it and reject a mismatched shard count. An unmeasured unit or transitional oversized unit gets its own shard, with one shared emulator shard for Android. Known work uses the rounded-up total over the target and is assigned longest first.
+- One warm local setup sample with the same fixture took 4.87 s before and 3.63 s after. The fixture's Rust flow matrix changes from 34 to 33 jobs; the other counts match. A real Postgres pin and full plan took 6.67 s, populated all eight runtime weight tables, and assigned every selected runtime unit exactly once. Every unseen unit outside Android was isolated.
+- The preceding full hosted run executed all 13 mobile flow slices (slowest task 125.244 s) and all 11 integration replay slices (slowest task 247.130 s). All 23 integration jobs passed in 96–413 s. Eight browser jobs replayed the 21 pinned tests and passed in 98–145 s. Two generated tools-step fixtures still expected the retired fallback. They now exercise the generated shell and require a successful, complete tool decision before any installs.
+
+### 2026-12-17 — #131 upload generated lane ledgers
+
+- [Full run 50062274835](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835) uploaded ten ledgers across setup, browser and Android. The six non-device lanes started the sampler but had no final upload. They now use the same upload action with the generated lane and shard index in each artifact name. The existing report job can merge those rows into Postgres.
+- The [Android shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50062274835/job/154342554853) spent 3 s in the existing action and produced a 25,588-byte ledger archive. This is one hosted reference sample. Ten generator unit tests passed, regeneration produced zero drift, and the emitted workflow added one final upload per non-device lane without adding jobs or changing their dependencies.
+
+### 2026-12-17 — #131 direct lane execution
+
+- The full local plan had the same 478 exact tasks, nine lane labels, unit identities and ordered shard assignments with the same weights. The new artifact has a single test list and uses 190,582 bytes versus 197,734 bytes before. One local full setup sample took 5.36 s with saved weights.
+- Pinned runners use their selected tasks directly. Tests with the same project set can share one Nx call, and different project sets keep their exact targets. The probe passes the explicit platform to Nx. Lane labels now control timing capture for graph-backed jobs, including Android. Existing local stage callers and historical plans retain read compatibility. All 164 pipeline units and the 30 planning flows passed.
+
+### 2026-12-17 — #131 report the actual shard assignment
+
+- The generated shard report downloads setup's plan and reads its pinned weights. It emits only scheduled lanes, retains the assigned shard order and leaves unavailable predictions and observations blank. A cached unit contributed zero executed seconds. A shard which failed before its tests had no observed total.
+- A local comparison used [hosted run 50067926832](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50067926832), its original pinned weights, its setup plan annotated with the actual scheduled lanes, and its Postgres timings. The historical report showed no lanes and took 1.85 s. The pinned report showed five lanes and 24 shards, with 23 observed totals and one missing observation, in 0.95 s. Both readings are single samples. The pinned report reads only unit rows, while the historical report also reads job labels to reconstruct a deal.
+- All 164 pipeline units and nine shard report and weight flows passed. The flows verify ordered assignments, unknown and replayed work, an unscheduled lane, and a mismatched run ID. The regenerated workflow has zero drift and passes actionlint.
+- [Hosted Rust checks](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50069213301/job/154362887237) caught a redundant borrow in the flat planner that the local tests did not check. The borrow was removed and pipeline Clippy passed for all targets with warnings denied.
+
+### 2026-12-17 — #131 plan graph lanes for the local push gate
+
+- `wf ci plan tests --lanes` uses the existing Nx project graph both for dependency reach and for exact lane assignments. A full local plan matched all 478 task IDs, lanes and units in the full hosted-style setup plan. One warm local sample took 3.70 s with lanes and 4.62 s with the existing stage output. The local plan used neither weights nor Postgres. A real `feature-kit:test:unit` replayed through its pinned `node-checks` lane and completed in 3.7 s.
+- Seven push gate flows cover derived lane names and ordering, browser replay and export, device exclusions, the CLI E2E opt-out, failed test evidence, and cache seed diagnostics. All 164 pipeline units and strict pipeline Clippy passed. The focused device selection and deployment-verification command still use their established paths.
+
+### 2026-12-17 — #131 retire obsolete shard proof and key commands
+
+- The owner dropped predicted-hit shards. The current workflow has no caller for `wf ci proven` or `wf ci plan shard-keys`. Their removal leaves the generated workflow equal to its previous output and keeps the reader and regression fixture for historical concurrency groups.
+- The current allocation now has explicit coverage for complete, disjoint units across several time targets. 165 pipeline units, 181 CI flows, strict Clippy, actionlint, the generated graph check and the dead-reference check passed. The CI flow run took 55.82 s, with one pre-existing ignored test.
+
+### 2026-12-17 — #131 plan graph lanes for direct local runs
+
+- `wf test run --lane` plans a local lane from the Nx graph when invoked without an artifact. An explicitly supplied stage-only plan now gets an actionable refusal. Count requests validate the pinned lane weights and return an error when the pin is missing. The direct no-work `node-flow` invocation took 3.80 s in one sample with no weights file present.
+- The flow fixture executes the exact target of a locally retagged project and verifies that the old artifact cannot trigger any Nx call. The coverage-evidence fixture checks that pending traces still select their integration task after the unused proof command was removed. 165 units, 31 planning flows, nine shard-weight flows and strict Clippy for `pipeline` and `wf` passed.
+
+### 2026-12-17 — #131 tool selection uses only pinned lane shards
+
+- `wf ci plan needs --lane` validates the lane tags and exact shard membership before producing tool decisions. A retagged integration lane still uses the browserless map. On the downloaded plan from run 50071949531, the integration decision took 0.08 seconds in one local sample and requested Rust, references and Chromium.
+- 164 Rust units, ten tool-selection flows, strict Clippy, actionlint and zero workflow drift passed. The flow covers differing tools across adjacent shards and refusal before writing outputs when the requested count disagrees with the plan.
+
+### 2026-12-17 — #131 plan deployment verification as a manual lane
+
+- One local full-plan sample took 4.71 s before and 5.95 s after. The local plan adds five deployed-service targets and keeps all 478 previous task entries identical. The hosted setup plan also kept all 478 tasks, and the generated workflow had zero drift.
+- Keep deployed verification behind the manual lane. The focused flow checks the expected service revision passed to Nx and early rejection in hosted CI. The push gate flows cover exclusion from the local gate. The top-level CLI routing flow now reads the pinned shard count from a current-format plan.
+
+### 2026-12-17 — #131 retire stage-based execution
+
+- One local invocation of the same empty pinned checks lane returned identical JSON before and after the change. The first invocation took 0.87 s before and 1.85 s after, including process startup. This sample sets no performance claim. The generated workflow is identical.
+- The runtime now requires exact pinned Nx tasks. Real Nx checks passed for warm replay and refusal of package `--fresh` (39.73 s), independent CLI e2e groups (61.71 s), and browser and Android fresh trailers (52.43 s). The 161 unit tests, main CLI flow and strict Clippy passed. The full Mac pipeline flows had 344 passes, one ignored, and two existing backend failures in Linux-only process detection.
+
+### 2026-12-17 — #131 flatten test selection before pinning lanes
+
+- On one fixed Nx graph and SHA, the full local lane plan took 1.83 s before and 2.46 s after, including process startup. All 483 exact Nx tasks across ten lanes returned byte-identical JSON. The Android catalog invocation took 1.44 s before and 1.31 s after. Both versions selected the same three Android runbooks and zero other platforms, and the 473 candidate task rows matched after sorting.
+- Keep the focused runbook catalog and remove stage grouping and unused stage counts. These single samples establish output equivalence.
+
+### 2026-12-17 — #131 recover shard weights from current Nx task labels
+
+- One local pin from the live Postgres ledger took 5.38 s before and 3.76 s after, including the graph and database reads. The eight runtime lanes retained all 312 measured unit weights and lane defaults. The old pin also included the build scaffold lane, which is absent from the current snapshot.
+- Graph task tags now supply fallback weights for reusable or retagged jobs. The regression exercises both job types, a removed historical target and unit-span precedence. Keep historical SQLite pin and report support.
+
+### 2026-12-17 — #131 split the deployment planner's first case group
+
+- The previous `legs_cases_1` task took 136.882 s in hosted run 50081094326 and 162.411 s in run 50067926832. The two replacement groups split that same residue of the case table and hash the case runner and test support. The partition check confirms every case belongs to one group.
+- Local Mac flow tests passed in 165.02 s and 143.81 s using workspace temporary directories. The first attempt in the system temporary directory failed because the fixture could not read the render manifest from Git. The diagnostic workspace fixture contained the manifest in its base and case commits. These times differ in environment from the historical hosted results. Confirm the new unit weights on hosted runners before enforcing the 150 s work target.
+
+### 2026-12-17 — #131 hash shared deployment test fixtures in their consumers
+
+- The first deployment split declared `deploy_legs.rs` as a group-owned file. Nx therefore excluded it from the bare flow target even though that target runs its tests. The Docker-build tests also shared a fixture declared inside the independently cached shipping test module. Both files now sit in the shared input set or the common support directory.
+- The real Nx shared-input and replay flow passed in 41.14 s. Fourteen `ci_build` tests took 5.81 s and the pointer flow took 2.35 s on the Mac. The generated job graph stayed the same, and the per-group inputs now explicitly include the common fixture and case helper.
+
+### 2026-12-17 — #131 measure the four Nx cache contracts independently
+
+- The old `nx_cache` group took 152.805 s in hosted run 50090410052, including 84.37 s in the test binary. Setup pinned its historical weight at 459 s in run 50093980409, where it replayed. Give the four cases fresh unit IDs so the planner can measure each one and pack the units independently.
+- All four flow tests passed on the Mac in 63.33 s, 43.57 s, 46.77 s and 97.95 s in declaration order. These local test spans exclude compilation. The exact test list still contains 35 cases, and the pinned plan names the four new `rust-flow` targets once each. The graph excludes sibling case files and includes the shared fixture across all consumers. Strict Clippy, actionlint and the workflow drift check passed.
+
+### 2026-12-17 — #131 keep the Playwright package restore offline
+
+- The restored APT archive requested missing fonts over the network and hit the cache path timeout after 150.704 s, 151.155 s and 150.774 s in jobs 154405177766, 154431836834 and 154439000861. The online installer then ran anyway. Disable downloads during the cached install and refresh the known incomplete archive with a new key suffix.
+- Six local flow tests passed in 1.61 s, or 8.77 s including the Cargo invocation. The fixture checks that a complete archive avoids the online installer and an incomplete archive reaches it once. Bash syntax, ShellCheck and actionlint passed. The hosted apt and cache telemetry will measure the real change.
+
+### 2026-12-17 — #131 split the Rust workspace cache contracts by input
+
+- The old `nx_crates` task took 288.139 s in hosted run 50093980409 and 438.728 s in run 50090410052. Its integration chain case alone took about 169 s in the newer run. Separate the chain's own inputs, its external binaries and the flow isolation case. Give the service, lockfile, discovery, flow groups, flow dependencies and platform tier contracts their own measured units.
+- The 16 new cases retain all 71 fixture mutations. Their shared fixture and file writer stay in every consumer's cache key. The nine units are present exactly once in the local Rust flow plan. All 21 selected local flows, including five neighboring cases, passed in 332.40 s using two test threads. Strict Clippy and workflow drift checks passed. Compare individual task spans on hosted runners once the new unit IDs have a sample.
+
+### 2026-12-17 — #131 discover Rust contract cache targets from source modules
+
+- The explicit manifest list had 21 groups and one ungrouped target. The shared Nx generator now discovers 23 private contract modules and the planner takes its commands from that graph. The compiled test binary lists 43 cases with exactly one cached target per module. Shared fixtures sit in a directory that every contract target hashes.
+- Nx returned status zero while writing a partial graph in the orphan-module probe. The shared graph reader now refuses diagnostics before publishing or planning from the result. Probes for missing declarations, public group items, empty groups and unowned suites all failed before planning. The prebuilt planner took 3.77 s to assemble the full workspace plan in one local sample. The 162 Rust units, 33 pipeline flows, four cache-contract flows, architecture rules, Clippy, Oxlint and workflow drift checks passed.
+
+### 2026-12-17 — #131 split oversized Nx planner and rerun contracts
+
+- Hosted run 50100729697 measured `nx_rerun_1` at 173.756 s and `nx_plan` at 167.769 s. Ten discovered modules replace the four former targets. The planner cases run by input boundary, and four disjoint shares cover Rust flow reruns. Node check inputs have their own unit. The prebuilt planner took 5.42 s for one full workspace plan and selected each new unit exactly once.
+- All 17 selected flows passed in 476.77 s on the Mac with two test threads. The focused cache ownership flow compared each target's actual libtest filter with its owned test names and passed in 9.27 s. A separate Nx fixture with `ship` and `reship` confirmed that overlapping libtest filters fail planning. Strict Clippy and workflow drift passed. The replacement units need first hosted timing samples before enforcing the 150 s work limit.
+
+### 2026-12-17 — #131 generate deployment flow targets from their owning modules
+
+- The hosted plan pinned the catch-all deployment unit at 242 s. Source discovery replaces the remaining manifest-defined Rust flow groups. Eleven targets own all 42 compiled tests exactly once. The five push-case modules preserve all 60 original case rows, with 7–15 rows per module. The graph and compiled libtest listings agree. Changes to a single module replay its siblings in the real Nx fixture. Changes to shared setup, dependencies or declared inputs rerun their consumers.
+- One local sample of the prebuilt full planner took 8.59 s with a live Nx graph, and one with the pinned graph took 1.75 s. Both selected the same 11 deployment target IDs exactly once. Real Nx probes rejected an undeclared module, a public test and a test in shared support. The planner also rejected a missing split target set and an unfiltered target in a split suite. The 150 s work limit still needs fresh hosted execution measurements.
+- The local deployment run took 759.35 s and passed 39 of 42 tests. The EAS fixture now stops Git traversal at its sandbox, so the two source-map tests no longer read the workspace’s export. All 11 ship flows passed after that fix in 16.07 s. The unchanged BetterStack HTTPS flow still rejected its mock CA on macOS, where the TLS verifier uses the system trust store. The same test passed on the [previous hosted Linux run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50108282975/job/154501215433). All 12 selected Nx flows passed after restoring the desktop listener inputs and updating the lockfile regression expectations. Three planner and reporting flows, strict Clippy, architecture and workflow drift checks passed.
+
+### 2026-12-17 — #131 install Chromium from an exact cache hit
+
+- Browser shards 5 and 6 of run 50105481375 restored the exact v2 archive. The default APT archive lookup failed before a download. Refreshing package indexes and pointing APT at the restored archive installed with zero package payload bytes. The two Chromium install steps took 34 s and 19 s.
+- A local Ubuntu 24.04 amd64 comparison loaded 36 `.deb` files in fresh containers with networking disabled. The default archive lookup exited 100. Setting `Dir::Cache::Archives` installed successfully with the same files, including on an image with no saved indexes. Keep the v2 cache key. An exact hit now uses the configured archive and verifies headless launch. A cache miss gets one bounded seed attempt. Seven focused local flows took 0.43 s after compilation. The exact archive and browser launch need verification on a fresh hosted consumer.
+- Browser Nx targets hash their Playwright action and reusable workflow. An installer-only edit changed all 26 browser task hashes and preserved all seven Android task hashes. One baseline Nx sample took 2.67 s and the edited sample took 3.08 s.
+
+### 2026-12-17 — #131 split Orca flows and stop retrying denied startup credentials
+
+- Hosted run 49793337433 measured the Orca flow task at 123.337 s. The rejected-bearer case took most of its 58.29 s execution phase, repeatedly asking the service with the same credential. A focused local sample measured 58.91 s before the change and 0.41 s after it. The flow now checks one rejected handshake and the existing public error. The closed-port unit still verifies startup retries.
+- Seven discovered Nx units own all 53 compiled Orca flow tests exactly once. The full local suite passed in 2.37 s after compilation. The status tests verify the protocol versions against the checked-in Orca response and require its recorded pin to match. The planner selected the seven targets once with a pinned graph in 2.28 s. Strict Clippy and workflow drift checks passed.
+- All eleven deployment flow units ran in hosted run 50113719925 and passed in 5.317–112.041 s. The VM flow passed on Linux. A separate planner contract still expected edits to the desktop listener to skip deployment flows. The corrected contract expects those flows because they declare that source as an input, and passed locally in 118.64 s. The historical 320 s Orca unit is in the integration lane. Its split remains open.
+
+### 2026-12-17 — #131 route package downloads to GitHub Actions cache
+
+- A restored sample copied only Cargo's package archives and registry indexes into a fresh Cargo home. All 15 tracked lockfiles resolved with `cargo fetch --locked --offline` in 32.96 s including the local copy. The inputs occupied 88 MiB for archives and 35 MiB for indexes. A lockfile sweep found that the standalone VNC listener needed two already-declared waits packages in its lock. With that corrected, a seed from the partially populated Cargo home took 5.71 s.
+- The active GitHub cache held about 7.60 GB of legacy compiler archives and 1.09 GB of aggregate CLI binaries. Setup now uses blob-backed sccache for the CLI build and publishes the run artifact. The warmed pnpm store keeps its existing key. Setup is the package-cache writer and downstream jobs restore by exact key.
+
+### 2026-12-17 — #131 restore Expo outputs through Nx
+
+- One local web export via the Nx target took 69.00 s with a fresh task cache. Removing the 788 MiB output and running the same target restored the full directory in 3.84 s wall time. Nx reported an exact hit and every restored file matched.
+- The browser export flow passed in 13.53 s. Five build-cache flows passed in 7.94 s and rejected unwrapped Expo build commands. Hosted web and EAS jobs now use the same blob-backed Nx driver as the test lanes. The browser shards consume a verified run artifact and the Metro archive action is retired.
+
+### 2026-12-17 — #131 infer Vite outputs and Rust module ownership tags
+
+- Three real Vite builds took 6.66 s wall time in one parallel sample. Removing the outputs and replaying all three took 2.35 s and restored matching contents. Changing the dashboard preview environment produced a miss. The hosted callers use Nx and add dashboard data after the compiled bundle.
+- The checked-in architecture schema now governs the layer directory for generated Rust flow and contract modules. One project graph took 3.22 s. The graph contained 47 tagged modules and retained their task IDs. The fixture ran isolated file and shared-input cache tests in 35.58 s and rejected a test placed in a shared helper. The planner fixture passed in 3.00 s and rejected a target with a missing layer tag.
+
+### 2026-12-17 — #131 cache the two RCA executables independently
+
+- A serial local Nx sample built both host executables in 132.16 s. With both staged outputs removed, Nx restored byte-identical executable files in 3.12 s. A change to the `rca-exec` source then rebuilt only that task. `rca-service` restored its original executable from the cache.
+- The graph contract verified both artifact dependencies and their output hashes for the three consuming integration suites. Five cache enforcement flows and generated workflow drift passed. The two build tasks use Cargo's compiler wrapper with Nx retaining each staged executable.
+
+### 2026-12-17 — #131 plan app-runtime TypeScript flows from their module owners
+
+- The old LeetCode UI target took 37.68 s wall time locally. The generated plan owns all 89 in-app feature files found by Vitest plus the four-test shell file. One parallel run of the 21 targets passed 862 tests across 90 files in 1m53s with 13 skips. Editing one console flow ran the console module while the editor module replayed. Removing the About module's report directory and replaying its target restored `report.json`.
+- The compiled planner now starts from lane-tagged Nx tasks and includes their prerequisites. The local layout found 806 tagged runtime tasks, up from 730 with membership derived from the cost snapshot. The full test plan lists all 21 generated flow owners once. A changed-only fixture requires that editing a flow test select its exact module.
+
+### 2026-12-17 — #131 split exec-testkit flow tasks by module
+
+- The pre-migration binary listed 47 flow tests and ran in 3.32 s wall time with compilation warm. The new graph pins 11 cached testing-layer tasks. One Nx run executed the same 47 cases exactly once in 4.62 s. A warm replay hit all 11 entries in 1.26 s. The separate unit run passed 16 tests, and strict Clippy and workflow drift checks passed.
+- The fake program host resolves one exact libtest entry name from its catalog. The flow suite hosts it in the CLI module, and the unit suite exercises the original root-level entry. Both ran with the real fake process protocol.
+
+### 2026-12-17 — #131 infer package-local feature flows for each skin
+
+- Coding-agent's existing Vitest catalog listed 14 files in each of Tamagui and Orca. The generated plan schedules those 28 file and skin pairs exactly once through 12 independently cached targets. All 226 tests passed in 97.87 s wall time at parallelism two. Every target wrote its report. All 12 replayed in 2.65 s. The package typecheck, lint, generated workflow drift and layout checks passed.
+- The package's existing skin dev dependencies drive the matrix. The static check rejects a missing skin dependency, a hand-authored target and distinct module paths that would produce the same target name.
+
+### 2026-12-17 — #131 replace numbered app-skin flow scripts with source modules
+
+- Vitest's shard sequencer established a baseline of 45 Tamagui app files and 86 related files per alternate skin. The generated plan preserved all 303 file and skin pairs exactly once through 65 module targets. One local Nx graph took 4.89 s. The pinned planner took 7.04 s and picked all 65 owners once. The agent gate's target lookup also found the app shell module and all nine of its owned files.
+- At parallelism two, local cold wall times were 58.22 s for Tamagui, 127.79 s for Orca, 143.26 s for React Native and 134.35 s for shadcn. The shadcn run exposed a live flow-report fetch in the dashboard render-budget test. With the gateway fixture installed and the loaded view used as the readiness point, that exact task passed 72 tests with its existing three skips in 20.1 s. The combined evidence covers 2,201 passes and 165 existing skips.
+
+### 2026-12-17 — #131 report rated Cloudflare R2 usage
+
+- One command sample went from 6.97 s for estimates and observations to 8.35 s with rated R2 billing and coverage fetched in parallel. The existing vault token returned USD 0.00 for the December 5 to January 5 cycle. Cloudflare rated 4.919 GB-month through December 17 and 37,836 Class A plus 550,367 Class B requests through December 16. The dashboard can show that total alongside the separate live-storage observation.
+- Six parsing fixtures passed, including incomplete billing coverage, mixed currencies and duplicate charge rows. The dashboard passed its typecheck and all 36 tests. Provider-side billing updates daily, so the rated result establishes the billing watermark for later admission work.
+
+### 2026-12-17 — #131 default developer cache wrappers to the shared profile
+
+- The no-config flow passed in 2.25 s. A clean developer home read an Nx result from its shared blob store. The existing disk-only fixture still ran locally when explicitly selected. The default now consults the same vault-backed profile as hosted CI, where R2 is enabled.
+
+### 2026-12-17 — #131 cache Orca mobile-bundle flow modules independently
+
+- One local sample with warm compiler outputs after the baseline took 10.57 s from a fresh Nx cache, including 3.8 s for the three tasks. All four original tests passed. Replaying all three targets took 4.51 s wall time, including 113 ms for Nx task replay. The baseline ran all four tests in 47.06 s with a colder compiler state. These samples verify cache behavior under different build conditions.
+- A temporary edit to the generated-bundle test module executed that target alone and replayed the recorded-manifest and wire-replay targets. The pinned planner listed each owner once. The graph includes the recorded manifest among the inputs.
+
+### 2026-12-17 — #131 keep slow Nx graphs and idle compiler sessions valid
+
+- The hosted planner refused a complete Nx graph when it received the delayed spinner on stderr. A reproducing flow failed in 2.05 s before the fix. The complete-graph and partial-graph flows passed together in 1.90 s after the fix. The two contracts that failed in the hosted shard passed locally in 72.15 s.
+- A private-port probe of sccache 0.10.0 returned exit 2 on shutdown after the daemon with a one-second idle limit exited. A run with idle expiry disabled returned exit 0 after the same 2.5 seconds of inactivity. The wrapper now keeps its daemon for the session and still requires explicit shutdown and final statistics.
+
+### 2026-12-17 — #131 restore setup executables independently
+
+- The previous shared-compiler warm setup took 149 s and still called Cargo for the whole bundle. A local executor probe with Cargo doubled took 7.29 s to produce six declared outputs. After all six files were removed, Nx restored all six as executable in 4.93 s with no Cargo calls. An Orca source edit rebuilt only Orca and replayed the other five in 4.88 s.
+- The dispatch table now defines the setup executable set. The hosted setup joins pnpm before Nx runs the static MUSL targets. Each binary keeps the commit recorded when it was built. The GitHub artifact carries the restored or newly built files to the jobs of the same run.
+
+### 2026-12-17 — #131 infer Rust CLI E2E owners
+
+- The old and new Cargo catalogs contain the same 35 cases across five binaries. The pinned planner selects 15 module targets. With Playwright's macOS headless shell, all 35 passed and the declared browser-harness build ran. One cold Nx sample at parallelism two took 120.24 s wall time with a 59.2 s critical path. A planner source edit reran only the two targets linking the main CLI. The unchanged replay hit all 16 targets in 5.15 s wall time.
+- The full Chrome app and headless shell report the same version. The app timed out in page navigation for the two-device case, while the shell passed that test in 2.97 s. Explicit Chromium identities now include the executable name in the hash. Existing hosted timings for the unchanged goldens, bench and auth suites carry over to those same workloads' new module names.
+- The embedded Nx hasher was migrated to TypeScript. With the same workspace inputs, its 10 harness task hashes and input digests matched the previous reporter.
+
+### 2026-12-17 — #131 resolver for Nx contract fixtures
+
+- One local sample resolved the six fixture packages in 24.798 s through repeated Nx project queries. A single pnpm workspace query returned the same six paths in 0.344 s. The actual contract suite still uses Nx for task selection and replay.
+- Four local contracts passed in 119.20 s, covering integration replay, CLI E2E selection, direct-change comparison selection, and module cache invalidation.
+
+### 2026-12-17 — #131 isolate the TypeScript file inventory from native Nx hashes
+
+- The hosted setup with a changed TypeScript include list missed all six Nx executable results and took 317 s. sccache recorded 624 hits and 11 misses. The next hosted setup reused all six executable results in 22.013 s, made zero compiler requests, and finished in 173 s.
+- A local hash comparison held source and tool versions constant. Before the split, an include-list edit changed all six deploy hashes through Nx's TypeScript configuration input. With shared compiler options in the base config, the same class of edit changed the root typecheck hash and preserved all six deploy hashes. Changing a shared compiler option still changed all seven hashes. The focused real-Nx regression passed in 4.39 s.
+
+### 2026-12-17 — #131 split the T3 chain and CLI E2E cache contracts by behavior
+
+- Hosted task spans for the old T3 chain and CLI E2E group units were 434.103 s and 364.295 s. The local old suites passed in 126.98 s and 131.26 s. Four independently keyed modules now own each suite. The local split suites passed all eight contracts in 139.95 s and 140.39 s, respectively, with two test threads per suite. Replicated setup adds work. Independent hosted timings will establish the new critical path.
+- The full planner lists each of the eight modules once in rust-flow. The split preserves every file mutation, every manifest-relative reference check, both planner cases, and cold, warm and restored-input replay. Cache assertions now also require the test command to succeed.
+
+### 2026-12-17 — #131 cache deployment probe binaries
+
+- The previous graph carried five live verification targets without cached results and one build-cache policy baseline. Source discovery now emits five cached binary preparations. The manual lane executes the prepared binaries against the live service on each invocation. The hosted planner still excludes the manual lane.
+- The real Nx contract passed in 21.92 s. The first invocation compiled the probe once and observed success. After deleting the executable and changing the observed response, Nx restored the executable with no compile call and the lane returned failure. An RCA probe-source edit moved only RCA's key. An Orca flow-test edit moved none, and an Orca production edit moved only Orca's probe key.
+- The actual RCA probe built through sccache in a 6.835 s wrapper session with a warm local Cargo target. Its four migrated HTTP checks passed against the actual loopback service in 0.43 s. The 33 pipeline flow cases, manual-versus-hosted planning units, graph policy and strict Clippy passed.
+- The other four native probe executables staged successfully through the same compiler wrapper in 19.50–56.26 s each. A direct preparation call without the configured compiler wrapper was refused before Cargo ran.
+
+### 2026-12-17 — #131 fix unnecessary Azure sign-in and the console Reset setup
+
+- The failing hosted Rust flow spent 10.028 s in Azure sign-in and never started tests. The active vault profile contains only an enabled S3 backend. The action now resolves the Azure requirement from the same read profile. Its six-case flow passed in 0.44 s, covering enabled and disabled Azure, the two driver paths and missing or disabled profiles. A live Bitwarden read confirmed the current profile skips Azure. The dashboard authenticates separately for cost collection.
+- A controlled React Native flow moved to the keyboard rail between pointer-down and pointer-up. The captured opener detached, and the sheet stayed closed. Clicking the mounted rail opener then opened the sheet and the same footer Reset assertions passed. The footer case now establishes the rail before interacting. The two generated Nx Console targets ran all 214 React Native and Orca flow cases successfully in 19.3 s of Nx work at parallelism two.
+
+### 2026-12-17 — #131 retire compiler archives from hosted CI configuration
+
+- The old workflow contained 12 calls to the archive action. In blob mode, the restore calls repeated the compiler wrapper check and the save calls performed no archive writes. Shared setup already installs sccache. The generated plan retains 893 hosted targets and their existing dependency edges after removing those calls.
+- One shared configuration writes the Nx and compiler blob drivers for setup, test shards and the dashboard. The build-cache check rejects workflow driver inputs and the retired compiler archive keys and paths. Sixteen planner and reporting units, fifteen flow tests, strict Clippy and workflow drift checks passed. The former cache advice now identifies dependency archives and blob transfer spans.
+
+### 2026-12-17 — #131 check compiler cache installation order and Docker exec forms
+
+- The previous build-cache check accepted a conditional installer, a compiler call before installation and an unwrapped Docker exec-form Cargo build. A single fixture pass took 0.234–0.336 s per case. The stronger check rejected each case with its exact rule and reported line in 0.265–0.338 s. It also checks ignored installer failures and a Docker exec form that unsets the wrapper.
+- All five cache policy flows passed in 12.18 s. The real scan covered 5,085 files with zero findings and zero baseline entries. Strict Clippy and actionlint passed.
+
+### 2026-12-17 — #131 build knowledge separately from wf
+
+- An edit to one knowledge source file changed its own key out of seven deploy executable keys. Real Nx snapshots took 4.87 s before the edit, 4.89 s with the edit and 6.22 s after restoration. The restored keys matched the first snapshot. Restoring the old Cargo dependency made the graph reject the link in 4.65 s. The independent graph loaded in 4.68 s.
+- The old and new router and the checkout launcher returned identical output and exit codes for six help and command shapes. The Mac debug router changed from 125,078,752 to 124,446,288 bytes. Seven knowledge flows, fifteen launcher flows and nine router flows passed. The local postinstall fixture confirmed all seven packages come from the hosted dispatch inventory.
+
+### 2026-12-17 — #131 require the build-cache policy during hosted setup
+
+- The real policy scan took 3.20 s for 5,085 files on the Mac and reported zero findings and zero baseline entries. The generated job runs it once after the current commit's CLI builds and before it publishes the test plan and binaries. The generated graph still schedules 893 tasks.
+- Eleven layout units and nineteen cache flows passed. Both retired compiler driver values now fail before launching the requested command. The disk and shared blob flows still pass. Strict Clippy, actionlint and workflow drift checks passed.
+
+### 2026-12-17 — #131 use the shared compiler cache for staged Rust and binding exports
+
+- The controlled Rust-only staged fixture exposed a missing Cargo compiler endpoint after 2.17 s. Rust-only work now starts a compiler cache session. A staged change that also runs Nx shares that session with its Rust checks. The 31 staged and pushed check flows completed in 25.98 s and the three database drift units passed.
+- The real database binding export checked all 67 schemas across ci-store, fuzzer-store and perf-store in 33.37 s with zero findings. Its shared compiler session recorded ten reads, ten misses and zero write errors. The worktree was dirty and the session was read-only. Strict Clippy and the static build-cache scan passed.
+
+### 2026-12-17 — #131 route Azure cache traffic through the shared blob driver
+
+- The old direct Azure Nx driver returned a cache miss after an authentication failure and let the child run. The shared Azure store now preserves the expired assertion diagnosis while a required cache stops the child before it runs. The retired driver gives the shared profile syntax and makes no token request.
+- Nineteen cache flows passed in 9.93 s and seven Azure store and pricing units passed. Strict Clippy and the static policy scan passed. The CLI help matched its checked-in text.
+
+### 2026-12-17 — #131 share the compiler backend in the local launcher and installer
+
+- `wf-lazy help knowledge` took 4.42 s with a missing bootstrap and existing Cargo artifacts, then 3.00 s with the bootstrap present. The earlier warm disk-backed sample took 1.45 s. The two new calls returned identical help. Normal builds start the required blob session and keep its failure status before executing the CLI.
+- The real pnpm postinstall entry point finished in 100.05 s. Its release build made thirteen compiler cache reads and recorded no write errors. A dirty checkout uses read-only cache access. The cold setup and postinstall fixtures used disk sccache for the two bootstrap packages and the shared compiler session for the remaining builds. Every build in the warm fixtures used the shared session.
+- Seventeen launcher flows passed in 2.15 s. Strict Clippy, TypeScript, agent configuration drift, shell parsing and both static cache and hook policy checks passed. The hook launcher now has zero baseline entries.
+
+### 2026-12-17 — #131 cache native CLI release outputs in Nx
+
+- The first local install through separate release targets took 379.26 s. Cargo compiled the individual package dependency sets through the shared compiler cache. The warm install took 16.65 s. Nx replayed all seven tasks after moving the local `wf` and `knowledge` executables aside and restored both byte for byte.
+- The native release and hosted deploy targets share the dispatch inventory and each declare one executable output. The custom target-directory fixture exercised both cache layers and installed all seven outputs there. The real Nx contract, TypeScript, static policy and workflow drift checks passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 classify CI cache misses from the shard ledger
+
+- An alternating warm run of the real Console RN and Orca targets took 15.44–15.47 s with per-batch input hashing and 6.64–6.71 s after removing it. All four runs recorded both exact task hashes, cache hits and passing outcomes. The hosted report keeps the exact task ledger and classifies misses once.
+- The old fixture failed the new no-rehash assertion. Six miss-report flows, nine ledger units, nine explicit `wf cache nx --why` flows, strict Clippy, the zero-finding static scan and zero generated workflow drift passed. The hosted graph still schedules 893 tasks.
+
+### 2026-12-17 — #131 split E2E cache contracts and overlap hosted dependency setup
+
+- Ten behavior-owned Nx E2E contracts passed locally in 398.09 s with two test threads. The split preserves all 31 source edits and their expected browser and Android outcomes. The real graph reported one cached Nx target for every contract test. An edit to one contract source changed exactly one of the ten E2E keys. The first, edited and restored graph snapshots took 6.04, 4.09 and 4.11 s respectively.
+- A controlled shell benchmark with one sample per variant finished in 1.712 s with sequential Rust and pnpm setup and 0.720 s with the overlap. Failure fixtures preserved pnpm exit 23 and rustup exit 24. A job that skips the workspace install still provisions Rust. Hosted wall time is pending.
+- Strict Clippy, actionlint, the static cache scan and generated workflow drift checks passed. The hosted graph now schedules 900 tasks.
+
+### 2026-12-18 — #131 split Rust flow cache contracts by input ownership
+
+- The previous hosted shard ran a single flow replay contract for 425.17 s. Four numbered groups now have fourteen source-owned targets. They cover the same 24 invalidations, the valid lockfile comment, unchanged replay and replay after restoring a changed input. Each probe checks the complete pinned task plan and requires a successful runner exit.
+- All fourteen new contract flows passed in the first 509.19 s run with two test threads. The existing planner contract failed while creating a synthetic Git commit. Its fixture now checks each Git command, commits only actual file edits and uses the current source paths. Three replay probes also now edit the actual files for the same crate owners. The five contracts covering those changes and the planner passed in 211.14 s with two test threads.
+- The real Nx ownership contract passed in 13.55 s. Editing the registry contract source changed exactly its own key out of fourteen. Baseline, edited and restored graph snapshots took 4.67, 4.88 and 4.27 s. The static cache policy found zero violations, the generated workflow matched, and the graph scheduled 909 tasks.
+
+### 2026-12-18 — #131 reuse a pinned graph for source-only planner contract probes
+
+- The previous hosted planner contract took 316.12 s for its test body. All twenty fixture edits preserve the project topology. The fixture now captures one real Nx graph and passes it through the same pinned graph input that hosted setup uses.
+- A local sample per variant passed the same twenty mutable-source cases. The test body took 131.32 s before and 50.48 s after. Time inside the twenty planner invocations fell from 110.54 s to 24.31 s. Hosted wall time is pending.
+
+### 2026-12-18 — #131 keep dependency test inventories out of native build keys
+
+- On unchanged production source, adding inferred pipeline test targets previously changed the exact `wf` deploy key. Direct Cargo-closure filesets built from the Nx production input preserve all seven deploy keys across that edit. Nx's input inspector found identical file inventories for the seven deploy targets and two RCA native targets once the filesets excluded nested Nx projects.
+- In the controlled deploy snapshots, the baseline took 5.61 s, an edit to the nested device-frame TypeScript project took 5.70 s and preserved all seven keys, and an edit to its parent Rust source took 5.64 s and moved only `wf`. The real release-hash contract verified the same dependency boundary in 30.31 s.
+- Three real Nx graph contracts passed in 12.98 s. TypeScript, Oxlint and workflow drift checks passed. The hosted graph schedules 910 tasks. The file input change sets new native keys on the first run.
+
+### 2026-12-18 — #131 reduce checks in Nx probes and retry the required vault read
+
+- The previous hosted Node input and service replay contracts spent 357.41 s and 346.05 s in their test bodies. Each probe asked for the same three Nx targets on both of its projects. One real Nx invocation now runs that complete selection, checks the exit status and compares exact executed sets. The production pinned-lane replay contract still exercises its normal entry point.
+- With isolated cold fixture caches, the two seed samples took 17.358 to 6.550 s and 16.202 to 6.563 s. All thirteen independent input mutations and both final restorations matched. The three integrated Rust flows passed in 100.69 s with two test threads. The two updated tests spent 47.96 s and 46.54 s in eight and ten Nx invocations.
+- A Bitwarden HTTP 503 stopped the [hosted Rust flow shard](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50177374712/job/154748507316) before its tests. The shell sample reproduced exit 4 in one request. It recovered in 1.056 s with two requests, preserved exit 4 after three permanent failures in 3.089 s, and made zero vault calls when a profile was already supplied. Strict Clippy, actionlint, shell parsing and zero generated workflow drift passed. Hosted timings are pending.
+
+### 2026-12-18 — #131 restore sparse reference trees from verified Git objects
+
+- The previous hosted exact cache hit spent 38.3 s checking out and trimming the pinned reference repositories in the mixed integration shard. The trim removed the restored packs. Cold preparation now applies the configured sparse paths before checking out the exact commits. The cache key includes the sparse configuration and both Git links.
+- The controlled fixture showed that the old entry could not recreate a sparse tree with Git fetching disabled. The new entry recreated both trees offline. Removing a restored Git directory failed closed, and changing only the sparse configuration changed the key.
+- The exact production shell fetched and staged both repositories at their actual pinned commits in 36.586 s on the Mac. A clean checkout restored both working trees byte for byte in 5.946 s with no Git network packets. Actionlint, shell parsing and zero workflow drift passed. Hosted timings are pending.
+
+### 2026-12-18 — #131 name the shared cache setup by its purpose
+
+- The old Azure label still appeared on the R2-only [seven-artifact replay](https://github.com/nuesslerm/mobile-learning-app/actions/runs/50181144805/job/154754070617). The job logged `AZURE_REQUIRED=false`, skipped Azure login and restored all seven outputs from R2.
+- The one-sample workflow comparison covered nine generated and two handwritten call sites. Normalizing the name and action path reproduced the previous YAML byte for byte. The action body and all inputs stayed identical. All 36 CI dashboard unit and contract tests passed.
+
+### 2026-12-21 — Restore the reader design workflow
+
+- One clean restore with the repository installer reproduced all 45 files across 15 Matt Pocock skills byte for byte. The original eight lacked domain-modeling. Discovery now finds all eleven workflow and supporting skills, including both dependencies of grill-with-docs. Generated Claude copies match and sync:check passed.
+- Replayed seven interview rounds and the later corrections into a glossary, one reading-state decision and a local reader spec. Verified relative links. This exercises the documentation formats manually. No tracker publication or sandbox provisioning was tested.
+- Keep the existing eight plus seven additions. Omit beta skills and pr. The stock repository patch suffices for this selection.
+
+### 2026-12-29 — Reusable Figma design reviews
+
+- One clean restore with the repository's skills installer reproduced 54 of 54 files from [Jakub Krehel’s skills](https://github.com/jakubkrehel/skills/tree/0c1a63218beb7600046ab5e8b5bd6b6518468a36). Keep Better Interface and all seven domain dependencies together. The MIT notice lives in `.agents/licenses/jakubkrehel-skills.txt`.
+- Keep Superfuture Design Review and Desktop to Mobile as local adaptations. The former omits the upstream usage ping. The latter uses the Community preview and reader requirements.
+- Codex skill discovery found all ten additions. All 56 generated Claude files matched the sources byte for byte and sync:check passed. This checks distribution and discovery only.
+
+### 2026-12-29 — Narrow the reader review set
+
+- Remove Desktop to Mobile. The reader already targets landscape phones. Keep Superfuture Design Review and the eight Better skills.
+- One sync check passed. All 55 generated files across the nine retained skills matched their sources byte for byte, down from 56 files across ten skills.
+
+### 2026-12-29 — Reader-only Metro configuration
+
+- [One cold iOS export per configuration](../plans/landscape-reader/build.md) on the initial route reduced production transforms from 5,783 to 3,693. A warm unrelated edit left the reader bundle identical. A deliberate cross-route import failed serialization.
+- Keep the restricted route root opt-in. Repeat after adding RCA. Full MLA retains the default compiler and route tree.
+
+### 2026-12-29 — Figma library scripts from layer trees (#137)
+
+- One run (n=1) over the 21 showcase states of the problem list's ten components, tamagui skin, dark: `wf browser layers` wrote 41 KB of trees, and `wf figma script` packed them into one script of 17,853 characters (the connector takes 50,000). One connector call drew ten component sets with 21 variants.
+- Against the web render at 3x, six states of the first hand-run script differed in 0.0 % to 2.0 % of pixels at a 0.1 colour tolerance. The differences were the font (Inter in Figma, the system font in the web render) and half-pixel positions; the packer now snaps boxes to device pixels. The measurement was not repeated after that change.
+- Keep the two halves split at the JSON tree, with the Figma half emitted as a script. Pin one font on both sides before the 1 % gate is enforced.
+
+### 2026-12-29 — Four skins in the Figma library, with resize pins (#137)
+
+- One run (n=1) per skin over the same 21 states: the scripts came to 18,994 (tamagui), 18,395 (orca), 18,248 (rn) and 18,350 (shadcn) characters, one connector call each. The library page now holds ten component sets of 84 variants (`Skin` x `State`); the tamagui redraw kept all 21 variant ids.
+- Each connector call re-sends the 6 KB builder with the data, so a full redraw of four skins costs about 74,000 characters of agent output. That is the price of the connector-only path; it is paid per stale skin, not per commit.
+- Found by the run: a set that gains variants grows and covered the set below it. The builder now restacks every set on the page after each run.
+- Keep constraints (pins) derived from the captured flex data instead of auto-layout for now; revisit when the pilot screen's box check (4 px) reports.
+
+### 2026-12-29 — Root markers on design system components (#137)
+
+- In the device lab's web export every skin member renders inside a boxless (`display: contents`) wrapper carrying `data-ds-root`; `wf browser layers` passes such wrappers through and names them on the drawn root as `components`.
+- One run (n=1): the 84 showcase captures (21 states x four skins) came back identical to the captures taken before the markers, apart from the new field. The LeetCode problem list answered 122 marked boxes in each of the four skins, 385 or 386 layers, in about 100 ms per read.
+- Keep the markers out of production and native builds: they exist only where `EXPO_PUBLIC_DEVICE_LAB=1`, so the flow tests and release exports render as before.
+
+### 2026-12-29 — Fingerprints for the Figma library and the first pilot screen (#137)
+
+- `wf figma stale` answers in about 40 ms for 21 states of one skin. The 84 fingerprints recorded from the captures with root markers match the captures Figma was drawn from: 0 stale, 0 new, 0 gone.
+- Pilot screen 1 (the LeetCode problem list) was composed once from library instances and shown four times, one per mode of a `Skin` variable. Box check against the real screen, n=1, same in all four skins: `CompactHeader` and `SearchPill` 0 px, `DenseActionRow` the right size but 59 px too high, `FloatingBar` 32 px off.
+- The misses are not drawing errors: the hero, the problem row's content and the dock are compositions in the LeetCode feature, and no showcase state shows a component the way this screen uses it. Decide where such compositions enter the showcase before drawing more.
+
+### 2026-12-29 — SF Pro in the Figma library, spaced as the system font spaces it (#137)
+
+- The web render sets text in the system font; the Figma library was in Inter. After the Apple font licence was accepted in the Figma account, `wf figma script` takes the font from the captures (the system font as SF Pro) and gives each text the letter spacing of the system font's `trak` table for its size, which Figma's SF Pro leaves out.
+- One run (n=1) on the live library, text width in px, web render / Inter / SF Pro / SF Pro with the spacing: `Algorithms` 15 px semibold 78.67 / 80 / 81 / 79; `1. Two Sum` 16 px semibold 85.67 / 87 / 89 / 86; `Practice` 16 px bold 64.33 / 65 / 67 / 65; the 49-character title 16 px semibold 390 / 399 / 405 / 390. Figma rounds a text box up to a whole pixel, so the last column is the web width rounded up in every row.
+- Keep the table in the builder (19 sizes, read from `/System/Library/Fonts/SFNS.ttf`); a capture taken where the system font is not San Francisco would still be drawn as SF Pro, so captures for Figma come from a Mac.
+
+### 2026-12-29 — Pixel fidelity of the Figma library as two verbs (#137)
+
+- `wf figma sheet` writes a 4.8 KB script that lays one skin's drawn states out at the captures' scale; `wf figma fidelity` compares one screenshot of that sheet with the screen shots taken beside the captures. A skin costs three connector steps (run the script, screenshot the sheet, download it) instead of one screenshot per state; the comparison itself answers in under a second for 21 states at 3x.
+- One run (n=1), App skin, 21 states, 0.1 colour tolerance: the 8 states with no text changed 0 pixels. The 13 with text changed 0.5% to 18.7%: 0.5% to 1.4% where the text sits in a larger component (header title, rows, floating bar, search pill), 14.1% to 18.7% where the text is the whole component (`FloatingSurface`, `MarqueeLabel`, `PlacedText`). 10 of 21 are over the 1% threshold.
+- The cause is how the two renderers draw the same SF Pro glyphs, not position or size: text widths agree to the pixel, and Chromium on macOS draws the strokes heavier than Figma does. Not decided yet: render the showcase's web text with greyscale smoothing, or count text pixels apart from the rest.
+
+### 2026-12-30 — Text judged by its box in the Figma fidelity check (#137)
+
+- Owner decision: compare text as blocks, the way a golden test with a block font does. `wf figma fidelity` paints every text over as a block of its own colour on both pictures before it counts: the capture's text layers on the web side, the text boxes the sheet script reports on the Figma side. The share with the glyphs as drawn is still reported (`glyphs`), and judges nothing.
+- One run (n=1), 4 skins, 84 states, 3x, 0.1 colour tolerance, threshold 1%: 84 pass. 80 changed 0 pixels; `floating-bar.default` changed 147 to 151 of 319,680 pixels (0.05%) in each skin. Before blocks, 10 of the App skin's 21 states were over 1%.
+- Blocks alone left 6 of 21 over 1%, and each was a real one-pixel offset the glyph noise had hidden: Figma moves the layers of a rescaled instance by up to a pixel (a frame at 3 px came out at 4, another at 2), so the sheet now scales a detached copy; and a field's text was drawn as auto-width text, so the builder now gives it the field's own box.
+- Figma keeps a text's box on whole points, so the check grows the web's text box to whole points the same way. What the check no longer sees: font family, weight and letter shapes. What it still sees: a text's position, box size, colour and line count.
+- The sheet's text is not a fair picture of the library's text: SF Pro has optical sizes, and at three times the size Figma draws its display cut, narrower than the text cut the library uses at its own size (`Practice` 16 px bold: 65 px wide in the library, 58 px a point in the sheet). `glyphs` reads 0.4% to 18.7% for that reason. Text width at the library's own size is checked by the builder's `texts` report instead.
+- Cost of a skin: one sheet script (5.4 KB), one screenshot, one download; the comparison of 21 states answers in under a second. Recording of the run: `.context/figma-fidelity-137/fidelity-84-states.mp4` in the workspace (36 s, all 84 pairs); a recording made on a Mac has no public link yet, since only CI publishes run bundles.
+
+### 2026-12-30 — Tab dock and collection hero as design system members, and text measured before scaling (#137)
+
+- Owner decision: the tab dock and the collection hero are design system members, shown in the showcase and used by the LeetCode and Tamil screens, and the problem row is a declared `DenseActionRow` state. Each member has one shared implementation built from the skin's own atoms, registered in all four skins; a skin can replace it later.
+- One run (n=1), 4 skins, 27 states each, 3x, threshold 1%: 108 of 108 pass. 97 changed 0 pixels; the largest share is 0.05% (`floating-bar.default`, 147 to 151 pixels); `dense-action-row.problem` 78 pixels (0.03%); the tab dock 0 to 3 pixels.
+- The check found a web-only defect on its first run: both dock states differed 0.34% to 0.41% in every skin, because on web the selected tab's icon was painted under its own highlight (an unpositioned svg under an absolutely placed fill) and came out dimmed; native and Figma draw it on top. The dock now holds each glyph in a view, and the difference is gone. The LeetCode dock had the same defect before it became a member.
+- The check itself was not repeatable: Figma lays a scaled text out again in the font's display cut, and whether the sheet reported the old box or the new, narrower one varied from run to run (the dock read 0.41% one run and 0.77% the next, with the same drawing). `wf figma sheet` now reads each text's box before the copy is scaled and multiplies it by the scale, so the box judged is the one the text has in the library.
+- `wf figma stale` named the two dock states in all four skins after the fix and nothing else, and names nothing after the redraw.
+- Cost: three sets for one skin are one 19 KB script; the three other skins went in one 45 KB call; a sheet of 27 states answers with 3.3 KB; a redraw of one set in four skins checked with one combined sheet and one screenshot. Recording of the run: `.context/figma-fidelity-137/fidelity-108-states.mp4` in the workspace (49 s, all 108 pairs).
+
+### 2026-12-30 — Screen check as `wf figma screen` and `wf figma layout`, and two pin fixes it needed (#137)
+
+- New verbs: `wf figma screen` writes a read-only script that returns each frame of a drawn screen as layer rows; `wf figma layout` judges one skin's frame from that answer, the skin's captures and the real screen's layers: overflow, overlapping neighbours, text cut that the base skin shows in full, tap targets under 44 points, component order against the base, and each instance's component box against the real screen (limit 4 points). The pixel difference of the two pictures is a number only.
+- One run (n=1), pilot screen 1 (the LeetCode problem list: 11 instances, 138 to 140 layers a frame), four skins: no overflow, overlap, cut text or order change in any skin, and all 11 boxes 0 points from the real screen (before the dock, the hero and the problem row were members: the row 59 points off, the dock 32). Pixels that differ: 2.0% to 2.2%, since the showcase content is not the app's data.
+- The tap target rule fails in all four skins on the same nine targets: Back and Save collection at 42 points, the row menu at 34 (seven rows). The drawn box is what is measured; a native hit slop is not in the capture. Not decided: whether the rule judges against the base skin like the others, or the targets grow.
+- Redrawing the screen showed two defects of the generator, both from pins read off room alone, both fixed with a test that failed first. A box placed out of flow with equal room either side read as centred, so the dock stayed 328 wide in a 418 screen: `wf browser layers` now reports the edges such a box's style names (`held`), and a box held by both sides stretches. Cells that share a row's growth each stretched over their neighbours (five tabs 110 wide in a 376 bar): they now scale with the row. `wf figma stale` named four states a skin after the first fix (`compact-header.title`, `floating-bar.default`, both dock states) and the packed trees differed in one pin each, so the 16 variants were patched in place; the second fix changed the tab cells only. Tabs now sit within 1.3 points of the app's (71.07 wide against 71.6); exact needs auto-layout (step 7).
+- Not measured again: the fidelity of the 16 patched variants, since a pin changes nothing at a variant's own size.
+- Cost: the read script is 2.4 KB; its answer for four frames is 22.8 KB, which the agent has to write to disk again. It was rebuilt from one copy of the repeated rows and verified against a checksum computed in Figma (4 of 4 frames equal). Each `wf figma layout` call answers in under a second. Recording: `.context/figma-fidelity-137/screen-check-problem-list.mp4` in the workspace (12.5 s, the four pairs and their numbers).
+
+### 2026-12-30 — The stale check in one call, and what CI can say about the Figma library (#137)
+
+- New verb: `wf figma capture --export <dir> --skin <id> --out <dir>` reads the declared states from the catalog, serves the web export on a free loopback port, opens each state, waits for its specimen and reads its layers until two reads agree (the page keeps changing for a moment after the specimen shows; a single read was seen 10 wide where it settles at 40). `wf figma stale --export <dir>` does the whole check in one call: it opens a headless session of its own, captures every recorded skin and compares. Both replace a shell loop of four `wf browser` calls a state, 108 states a run.
+- One run (n=1), 27 states in each of four skins: 136 and 137 s for the whole check (37 to 43 s a skin), nothing behind, and the session it opened is closed again.
+- A state that "never showed" had two causes, neither the verb nor the app. First the scratch static server: about one page load in fifty, one or two script chunks failed with `net::ERR_SOCKET_NOT_CONNECTED` (the likely reason, not proven: Python's `http.server` keeps five pending connections and Chrome opens six at once), React never mounted, and the page stayed as the export rendered it ahead of time: the whole showcase list, no specimen. Found with a second debugging client on the page that listed failed requests; the page log alone showed nothing, or only `Requiring unknown module`. Then, once: another session's `wf ship eas` exported into the same `dist` and emptied it in the middle of a run.
+- Decision: the verbs serve the export themselves with the server `wf test run` uses, moved from `pipeline` to `harness-core` (`export_site`) so both use one. 216 page loads through it on one session and 216 on sessions of its own: no miss, apart from the run whose export was replaced. A check that runs beside other work reads a copy of the export.
+- What CI cannot do: name the stale states. Every text of the showcase is set in the system font (`-apple-system` in all the text layers of the four skins' captures), so a capture on a Linux runner has other text boxes than the record made on the Mac the library is drawn from. Not measured on a runner; it follows from the font.
+- Decision: CI reports one thing that is the same on every machine, `wf figma stale --sources`: whether a hash over the sources the showcase is rendered from (six library `src` folders, 505 files, tests and build output aside; the roots are named in `fingerprints.json`) differs from the hash recorded with the fingerprints. It needs no browser and answers at once. It is a step of the first browser shard that writes to the job summary and never fails the job. A changed hash means: run the one-call check on a Mac; `--write` records the hash together with the fingerprints. It over-reports: a change that renders the same still reads as changed until the next record.
+- Not done: the page log does not carry failed requests, so a failed script against a `--url` server still reads as "no ShowcaseSpecimen showed"; the help page says so. The CI step has not run yet.
+
+### 2026-12-30 — `wf run` is the one way to build, check and test, and the graph tests ask one loaded graph (#131)
+
+- New verb: `wf run <package> [test|build|check]`, `--changed`, `--plan`, `--fresh`. Which build engine it uses is known only to its adapter (`clis/wf-run/src/infrastructure/engine.rs`) and `tooling/nx/`.
+- One run (n=1, Mac at load 24): three targets of `wf-run` 21 s the first time, 15 s replayed; `--changed --plan` against the shared store 12 s. Nearly all of a replay is loading the graph twice (once to choose, once to run), so a job that runs many targets pays it once instead of once per batch.
+- Before: 53 `crate-pipeline:cargo-contract-*` targets, each on its own copy of the repository, took 9,673 of the 10,237 task-seconds of rust-flow in run 52599933700. Now `@lib/build-graph:test:flow` loads the graph once and asks it: 167 tests in 21 to 49 s on the same Mac. Eight modules that test the affected-based planner still copy the repository; they go with that planner (1.4 and 1.6).
+- Found on the way: R2 labels a HEAD answer gzip and the client failed decoding the absent body, so HEAD now asks for `identity`; and git's background repack removed objects under a test's next commit, so that test's git runs without it.
+
+### 2026-12-30 — CI runs what has no pass with the same inputs, not what changed since the last green commit (#131)
+
+- `wf ci plan setup` asks the build engine for the hash of every test CI knows and the store for a pass under each hash. What has one is left out and listed under `saved`; everything else is dealt to the jobs with its hash and the reason. `--base last-green`, `[ci:all]` and the affected list are gone.
+- One run (n=1, Mac, real store): 622 targets hashed, looked up and dealt in 23 s, 0 saved, as expected after an `nx.json` edit (it is in every hash). The share saved on a second push of the same code is measured on the hosted run.
+- Targets that read another target's output, so that their hash was unknown before the build: 47 before, 0 now. They read the sources the output is built from instead.
+- Lint reads what its crate compiles, not every file its tests open: `crate-wf:cargo-clippy` 3,404 files to 1,002, `crate-deploy:cargo-clippy` 3,195 to 766.
+- An Android test no longer has the commit in its hash, so a later commit with the same inputs replays it. The device image is in the target's definition instead of an environment variable.
+- Every job compares the hash it computed with the planned one; a difference is a warning in the run and `hashedDifferently` in its report.
+- `wf ci plan tags` and the affected-based `wf ci plan tests --changed` still exist; they go with the lanes (1.6).
+
+### 2026-12-30 — The fuzzer reports showcase states the catalog does not declare, and the report step's first CI run (#137)
+
+- New verb: `wf figma undeclared --export <dir> --skin <id>` serves the web export, writes a fuzzer catalog with one fixture per declared state (its isolated page, ready once the specimen shows, every named control offered), runs `wf fuzzer crawl` on each in one headless session of its own, and reports each screen a crawl reached that no declared state of the same item starts on. Screens are the fuzzer's own fingerprints (elements and offered controls), so an opened menu stops being reported once the item declares its open state; a state that differs in colour alone is not seen.
+- Three runs (App skin, 27 states): 70, 70 and 71 s, the same answer each time: 16 screens reached, two undeclared (the opened menu of `menu-panel`, the opened row menu of `dense-action-row` `problem`), no control left the showcase, three controls untried because the open menu covers them.
+- Found on the way: the isolated showcase page was not bare. The agent mascot was drawn on it, the crawl could tap it into the app (the first spike reached the home tabs), and its `AgentMascot-pip` came and went, so the same page read as two screens (6 of 27 states on one pass). Fixed in the app, not in the crawl: the root layout draws no mascot on an isolated showcase state (flow test seen red first). The four skins' fingerprints did not change (0 of 108 behind), and the one-call stale check went from 137 s to 56 s on the export without the mascot (n=1; why it is faster was not looked into).
+- Decision: the judgement compares fuzzer screens, not layer fingerprints. A menu opens in a portal outside the specimen, so the specimen's layers do not change when it opens; the page's elements do.
+- The CI step of the entry above ran for the first time (run 52681121337, first browser shard, Linux): `changed: false`, hash `32665388a133cb16` over 505 files, the same hash as on the Mac. So the source hash is the same on both machines, measured this time.
+- Not done: the report is not in CI (it needs the web export and about 70 s a skin; the other three skins were not crawled). Text entry is not tried, the fuzzer only types where a catalog names a value.
+
+### 2026-12-30 — A component set stands on its skin's backdrop, by a variable instead of the skin drawn last (#137)
+
+- Before: `wf figma script` filled a set with the backdrop of the run's skin, so with four skins in one set the skin drawn last decided it (in the file: eight sets on `#0a0a0b`, four on `#09090b`).
+- Now the builder keeps a colour variable `backdrop` in the variable collection `Skin` (a mode per skin, created by the run if the file lacks it, with the skin's name in `skin` beside it), sets the run's skin's value and binds the set's fill to it. Each skin has one backdrop across its 27 captures (App `#0a0a0b`, Orca `#0a0a0a`, RN `#000000`, shadcn `#09090b`).
+- One run on the real file (n=1): the builder redrew the `Icon` set's two App states in place (ids kept) and bound its fill; the other eleven sets were bound with the builder's own function without a redraw. All twelve read `#0a0a0b` on the page (the App mode) and are bound to the one variable; the four mode values are in the file.
+- Not done: the exploration frames keep raw fills (the real screen's background is another colour than the showcase backdrop), and a full redraw of the 108 variants with this builder was not run.
+
+### 2026-12-30 — A showcase state can be captured in the light and in the dark appearance (#137)
+
+- Before: an isolated showcase state showed only in the appearance the app prefers (dark). A probe that switched only the browser's colour scheme changed nothing (162 of 162 paints identical in the App skin), so a capture had no way to reach the light colours.
+- Now the isolated page takes `scheme=light|dark` in its link (the pattern of `/ds-golden-tests`), and `wf figma capture --scheme light|dark` adds it to every state's link.
+- One run from a fresh web export (n=1; 27 states a skin, both schemes, all four skins captured without a miss): between the two schemes every box and the paint structure of every state are the same; only colours differ. Distinct dark/light colour pairs a skin: App 11 (162 paints, 1 the same in both), Orca 12 (142), RN 11 (142), shadcn 11 (142). Backdrops dark/light: App `#0a0a0b`/`#f2f2f7`, Orca `#0a0a0a`/`#ffffff`, RN `#000000`/`#ffffff`, shadcn `#09090b`/`#ffffff`.
+- Decision: Light/Dark in Figma becomes one variable collection with two modes and a colour variable for each pair of a skin (11 or 12 a skin), bound by a compact script; no second set of variants and no full redraw.
+- Not done: the variables are not in the file yet, and their names are not decided (the skin theme's named colours are the candidate; the capture does not record them).
+
+### 2026-12-30 — CI jobs are packed from measured times, and the workflow is written by hand (#131)
+
+- `wf ci plan jobs` hashes every target, leaves out the saved ones and packs the rest into jobs of about five minutes, at most 40; `wf ci run --job` runs one. The jobs per lane, the shard weights, the pinned costs, the generated YAML and the step templates are gone. Browser tests wait only for the web export, the Android ones only for the EAS update; everything else starts after planning.
+- On the Mac: planning the whole repo took 11.9 s and gave 35 jobs for a commit that changes every target's definition. A job of five small targets took 10.5 s, and 6.6 s when all five replayed (n=1 each). The price of an unmeasured target is a 30 s guess.
+- Deleted because nothing used them any more: `wf ci generate`, `wf ci layout --emit`, `wf ci plan setup|needs|shard-weights|tags`, `wf check --pushed` and `--ci-graph`, `wf test run --lane`, and the contract tests that copied the repo. The deployed services are checked with `wf test deployed`.
+- Found on the way: clippy of the chat agent's 23 crates was in no lane, so CI had never run it. A target now runs because it exists, not because a lane lists its tag.
+- Open: the hosted times. The first run after this change reruns everything, so only the second one shows what a normal push costs.
+- The first hosted run (52691373114, everything reruns, n=1): setup 339 s, of which 232 s built seven binaries when CI uses `wf` alone and 31 s planned; 29 test jobs from 344 s, the slowest 423 s with 56 to 104 s of preparation; the web export ended at 615 s and the EAS update at 639 s, and only then did the browser and Android jobs start their 128 to 177 s of preparation. So the builds now start beside setup, the browser and Android jobs prepare while they build, setup builds `wf` alone, Chromium installs beside `pnpm install`, and the lockfile policy check (10 s) runs once a run instead of once a job.
+
+### 2026-12-30 — Library paints follow Light and Dark variables, bound in place instead of redrawn (#137)
+
+- Names: the showcase gained an item `colors` that shows every named colour of the skin theme as a swatch (58 in each skin). A pair of a dark and a light colour takes the name of the swatch that shows it; a pair no swatch shows is `unnamed/<dark>_<light>`. Result, all four skins: 59 or 60 pairs a skin, 1 or 2 of them unnamed (the 14 % status tint in every skin, and `#101012` at 82 % in the App skin).
+- Size (n=1 a skin, measured on the scripts): a full redraw with bound paints is about 62,000 characters a skin in 2 scripts; binding the 27 variants Figma already holds and drawing only the new `Colors` variant is about 34,000 in 1 script. Decision: `wf figma script --light <dir> --bind` binds a state whose fingerprint is the recorded one and draws the rest.
+- Real file, App and Orca skins (the other two not run yet): each script bound 27 of 27 variants, none unbound, no text width off by more than 1.5 px. `wf figma fidelity` against the web render, a sheet set to each mode (`wf figma sheet --scheme`): 28 of 28 states pass in Light and in Dark in both skins, worst state 0.06 % changed pixels (`colors.theme`), threshold 1 %. A variable that carries alpha (Orca's 7 % border) renders as the web does.
+- Same day, RN and shadcn: each script bound 27 of 27 variants, none unbound, no text width off by more than 1.5 px, and drew the skin's `Colors` variant. Fidelity: 28 of 28 states pass in Light and in Dark in both skins, worst state 0.06 % changed pixels (shadcn `colors.theme`; RN's worst is `floating-bar.default`, 0.05 %). All four skins are now bound and proven in both modes. `colors.theme` is recorded for all four in `fingerprints.json`; the record's source hash is not updated here, because that takes a capture of every skin from a fresh export (`wf figma stale --export … --write`).
+- Source hash, same day: `wf figma stale --export <dir> --write` over the export the captures were made from (no file under the record's roots is newer than it): four skins, 112 states, none stale, new or gone, 62 s for the capture of all four. The record now holds the source hash `94b0a74e6acdd065`, and `wf figma stale --sources` reads unchanged.
+- A miss of the commit before: `figma_build.mts` failed the workspace `tsc` in CI (run 52696637254, 6 errors: `children` optional on `CanvasNode`, required on `Parent`, both extended by `Frame`). The pre-commit hook did not see it: the file sits in a Rust crate's folder, and only the root project's `typecheck` covers `clis/**/src/infrastructure/*.mts`. Fixed twice in the same hour: here by declaring `children` on `Frame`, and by the #131 lane (f758e478e) with `Omit<CanvasNode, 'children'>`, which is the version the merge keeps; `tsc --noEmit` at the root: 6 errors before, 0 after.
+- Two defects the first Light check found, both fixed with a failing test first: (1) binding switched on the white fill the canvas keeps switched off on an icon's frame wherever the icon's line was white (2 App variants, 10.9 % and 1.01 % changed pixels; repaired in the file, hidden paints are now left alone); (2) the screen shot of a state taller than the screen was cut off by the app page, so `colors.theme` read 61 % changed. `wf figma capture` now grows the screen to the state's last row for the shot; the layer trees of all 224 captures are byte-identical before and after.
+- Also in this batch: `trace` waited for a still pad but read the template once, so a glyph painted a moment later failed the Tamil writing e2e unit in CI run 52688744090 (3 of 3 local runs had passed). It now waits until the pad is still and shows a template, within the same 3 s.
+- Limits: fingerprints are of the dark capture alone, so a change only the light appearance shows is not reported stale. A browser daemon started by an older build ignores the new screen-shot height without an error (seen once here; `wf browser stop` and start again).
+
+### 2026-12-30 — The pre-commit gate typechecks a file no package owns when the root tsconfig takes it (#137)
+
+- Why: `c70bc905d` passed the hook and failed CI's root typecheck (run 52696637254). The staged gate typechecked only what a pnpm package owns; `clis/harness-browser/src/infrastructure/figma_build.mts` sits in a Rust crate's folder, so it was linted by the root project and typechecked by nobody. The root `tsconfig.json` is what takes it (`clis/**/src/infrastructure/*.mts`).
+- Change: a staged file no package owns that the root tsconfig's `include` globs take, less its `exclude` ones, adds the root project to the gate's `typecheck,test:unit` call. A file the tsconfig leaves out (all of `frontend/**`) is linted only, as before.
+- Proof (n=1, this Mac): the flow test was red first (lint ran, no typecheck) and passes, 23 of 23 gate flow tests pass. `wf check --staged --files` on the broken module of `c70bc905d`: exit 1 with the same 6 errors CI printed, in 41 s; on the fixed module: exit 0 in 63 s, 3 s over the gate's 60 s budget. The root typecheck alone is 33 s (`tsc --noEmit` and the budget), and Nx never replays it: its inputs are the whole workspace.
+- Cost: that 33 s lands only on a commit that stages one of these modules (six files today under `clis/**/src/infrastructure/*.mts`, plus the root's own `*.ts` and `*.mjs`). Not done: narrower inputs for the root `typecheck` target, so an unchanged run replays.
+
+### 2026-12-30 — #131 hosted timings after selection by hash, setup without six binaries, and a newer push taking over
+
+Three hosted runs in a row, with different amounts of work: [everything](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52691373114), [268 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52694128519), [38 targets](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52695440590).
+
+| | first | second | third |
+| --- | --- | --- | --- |
+| setup | 339 s | 215 s | 135 s |
+| tests start | 344 s | 220 s | 140 s |
+| browser jobs start | 617 s | 220 s | 140 s |
+| gate | 1,213 s | 743 s | 566 s |
+
+Then three pushes within three minutes ([1](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696637254), [2](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52696797118), [3](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52697002156)) each planned the same 30 jobs, and the last one's jobs queued. Decision: a newer push cancels the older run of the branch; finished targets stay saved. Recording the plan adds no hosted step.
+
+### 2026-12-30 — #131 a take-over step instead of a `concurrency` group, and one page a run for the dashboard
+
+- Take-over: with `cancel-in-progress`, five runs were cancelled in 40 minutes and none left a row; [one](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52700689947) had been green for 36 s when its report was cut off. Now the first step of a run cancels only the older runs whose gate is still open, and a cancelled run records what it did. Cost: one step of a few seconds, before the checkout.
+- Run pages: `wf ci db runs --runs 50` on the real database takes 16 s, 10 of them the download, and writes 8.5 MB in 51 files, at most 284 kB each. The app read one 11 MB report before; it now needs the index and one page.
+- A flaky flow test, root-caused: `RunErrorLine.console.flow.test.tsx` lost its error mark in the Orca skin because the editor's 500 ms limit ran out while six test targets shared four cores. The limit now runs on the feature's timers, and the test fires them.
+
+### 2026-12-30 — The chat pilot: gaps the generator and the screen check had, each found on the real file (#137)
+
+- Showcase and library: 12 chat states joined (7 items: `chat-message-meta`, `chat-message-text`, `composer-add-button`, `composer-send-button`, `composer`, `message-bubble`, `session-header`), so a skin has 40 states and the file 160 variants. `wf figma coverage`: 51 of 116 skin members are shown. The record holds all 160 fingerprints and the source hash `48d2627a2722839c` (`wf figma stale --export frontend/mla-tamagui/dist --write`; the 160 fresh captures are byte-identical to the ones the library was drawn from; `--sources` reads unchanged).
+- Fidelity against the web render (`wf figma fidelity`, threshold 1 %, n=1 a skin and mode): the 12 chat states pass in all four skins in Dark and Light, worst 0.08 % (`message-bubble.assistant`, Orca, RN, shadcn; the App skin's worst is 0.06 %). Before the fixes below two states failed in Orca, RN and shadcn: `chat-message-meta.with-time` 2.33 % and `session-header.connected` 1.01 %.
+- Four generator gaps the chat states showed, each fixed with a test that failed first: a text area's text had one line's height (the capture now says how many lines its box holds); a time in tabular numerals was 34 px wide on the web and narrower in Figma, whose Plugin API cannot switch the feature on (the text is spaced out to the web's width; a single `1` stays 6 px against 7.33); a tab with a grey right edge and a light underline got one stroke colour (the second colour is an inner shadow now; a box with no fill cannot show it and is named in `skipped`); the closed bottom sheet of Orca, RN and shadcn rendered a portal the pre-rendered page cannot hold (it draws nothing until first opened).
+- Two more the screen showed, not the component check: in the 418 pt frame the composer's field stayed 316 pt wide in the App skin (320 in the others) and centred, with the placeholder on two lines, although every instance box was 0 pt from the app's. Causes: the packer took "fills its parent" from the padding alone, so 1 px of border made the field read as centred; and a field's text kept a fixed width. Both fixed test-first; 10 older states and 2 to 4 chat states a skin were stale after it (named by `wf figma stale`), redrawn, and pass fidelity again in both modes (worst 0.06 %).
+- The check's own gap: `wf figma layout` compared instance boxes only, so it passed that screen. It now walks each instance beside the app's component and names a layer more than 4 pt off (`inside`). On the read-out taken before the redraw it names the composer's two layers 48 pt off in the App and Orca frames; after the redraw it names nothing in any skin. Rerun on pilot 1 it named the header's icon 24 pt off in three skins, wrongly: the app fills that slot with a menu, the showcase state with a save button. Rule added, test first: a layer that is a component of its own (in the capture or in the app) is compared and not entered.
+- Pixel number: the same two pictures read 1.86 % to 2.73 % depending on how the 3x device shot was scaled down by hand (ffmpeg area, neighbor, bilinear, lanczos; `sips` 2.56 %). `--real-shot` now takes the device's shot as it is and averages each block of device pixels into its point (test first: 34 of 36 "differing" before, 1 of 4 after). With that, n=1 a skin: chat 0.39 / 0.36 / 0.35 / 0.37 % (App, Orca, RN, shadcn), problem list 1.86 / 1.75 / 1.93 / 1.92 %. The number still judges nothing.
+- Result for both pilots in all four skins: no overflow, overlap, cut text, order, shape, inside or missing row; instance boxes at most 0.08 pt from the app's; the only failing rule is the 44 pt tap target (8 or 9 rows a frame, the real app included), which waits for the owner.
+- Answers from Figma reached the disk through a checksum, not by eye: a script returns an FNV-1a hash of its plain answer, the saved file must hash the same (8 sheet answers, 2 frame read-outs, 2 redraw payloads). The problem list's read-out is 22,821 characters; packed with back-references it came back as about 9,300.
+- Limits: the chat pilot shows the fixture's chat, one assistant message. The sheets of this check stood on eight temporary pages (the generated builder, the sheet name varied), removed afterwards. `wf flow run` on a single file that takes no screenshot exits 1 from its paint step although vitest passed (`sheetBranches.flow.test.tsx`, 10 of 10); not fixed here.
+
+### 2026-12-30 — Tokens as Figma variables, and what a screen sets by hand (#137)
+
+- `wf figma tokens` writes one script (6,679 characters) that makes the collections Space, Radius and Font size hold the token source's `space`, `radius` and `size`. On the file (n=1): the hand-made collections held 9, 8 and 8 variables, one radius the code lacks (`full`); they now hold 57, 8 and 15. A second and third run created, changed and removed nothing.
+- The same script binds a page's values that equal a token. Library page: 1,521 corner radii and font sizes bound, no layer's box changed (the script compares each box before and after). The library has no auto-layout frame yet, so no gap or padding was bound there. Exploration page: 24 gaps and paddings bound.
+- What the app renders that no token holds (library page, value and count): radii 2, 3, 5, 6, 9, 9.34, 10, 10.34 and eight values from 17 to 32 (792 corners in all), font sizes 11 (39 texts), 15 (24), 16.25 (12) and 23 (12).
+- Colours that follow the skin: the script gives the Skin collection one colour for each of the 58 colours all four themes name, following the skin's own in its mode. None was partial. The problem list's frames follow `compact/background` now, the colour its code takes.
+- That showed the hand-set backgrounds were the app's for the App and Orca frames only. The device lab gives RN and shadcn the Orca theme on real routes (`multiUi.tsx`), while the showcase gives each its own: the RN list is #0a0a0a in the lab and #000000 by RN's theme. The frames show the skin's own theme; the RN frame's pixel number rose from 1.93 % to 2.33 %. Not changed in the app: owner's call.
+- `wf figma layout` names what a screen's author set by hand: `unbound` (a colour, gap, padding or corner of a placed frame that follows no generated variable, or a frame without auto-layout) and `foreign` (a placed layer that is neither frame nor instance). Both fail the screen. The screen frame's own padding is the device's safe area and is left out.
+- Both pilots, four skins (n=1): chat, nothing by hand. Problem list, one row a skin: the search row's 3 pt padding, a literal in `AlgorithmsLibraryScreen.tsx`; no token is 3. Geometry and pixel numbers are as before, RN's list aside.
+- The read-outs reached the disk by checksum again, cheaper: the script returned the hash and length of its full answer and only the new parts (about 1,900 characters for both screens, against 32,850); the saved answers completed with them hash the same.
+- Decision: keep. Open for the owner: the 3 pt literal (2 or 4 would be a token), and the lab's theme for RN and shadcn on real routes.
+
+### 2026-12-30 — A tap target is judged against the App skin, paired by its accessible label (#137)
+
+- Before: `wf figma layout` failed every frame on any tap target under 44 points: 9 a problem-list frame, 8 or 9 a chat frame, the App skin's own frames included. The check sees the drawn box and no hit slop, and the skins draw 34 to 42 point controls with a native hit slop, so the rule could not tell a skin switch that shrinks a target from the app as it is.
+- Now a target under 44 points is a defect when the App skin's frame draws it larger (more than 0.5 points on its smaller side), or has no such target. `targetsUnderLimit` still lists every one, in every frame, and judges nothing. A skin other than the base wants `--base-layers`, the base's captures, which say what its tap targets are.
+- First run of the new rule paired nothing: the App skin names a control by its test id (`skin-session-back`), the others by the label alone ("Back to worktrees"). `wf browser layers` now keeps the accessible label beside the name (`label`), and a target is the same one in two skins by its label, else its test id, else its name. Both changes had a test that failed first (1 unit, 1 browser e2e).
+- Recaptured all four skins in dark from a fresh web export (40 states a skin, n=1): 14 labels in the App skin, 6 in each other; with the labels left out every capture equals the one the library was drawn from, and `wf figma stale` reads nothing stale (the fingerprint covers what is drawn, not the label).
+- Both pilots, four skins (n=1). Problem list: no tap defect in any skin (9 under the limit in each, as the App skin draws them); the one failing row is still the 3 pt padding. Chat: the App frame passes; Orca, RN and shadcn each fail on two targets their header draws smaller than the App's: the tab "Mobile checkout" 35 points high against 47, and "New Tab" 34 against 36. Every other rule and the pixel numbers are as before (1.86 / 1.75 / 2.33 / 1.93 % and 0.39 / 0.36 / 0.35 / 0.37 %).
+- Decision: keep. Made under the owner's goal to settle routine choices by a reversible assumption; ADR 0005 carries the new wording. To go back to the flat rule, fail on `targetsUnderLimit`.
+
+### 2026-12-30 — The commit hook and every build go through `wf run` (#131)
+
+- The hook now runs lint, clippy and unit tests of the packages a commit touches and the type check of what reads its files; before, it ran a target per ring of a feature, and for Rust only the unit tests of the changed ring. Measured on the Mac (n=1 each, new against old): a feature file 25 s against 34 s, a navigation library file 20 s against 21 s, a Rust crate 55 s against 34 s, because clippy and all its unit tests now run before the commit. Replayed over 300 commits of `dev`, the new gate is estimated at a median of 35 s, 50 s at p75 and 87 s at p90, over the 60 s budget for about one commit in six.
+- The 225 targets per ring are gone, 7 new ones came: unit tests of the shell and lint of four skins, which CI had never run, and the builds of two e2e backends. 924 targets became 701.
+- `wf test backends up` builds through the engine: 46 s cold for four programs on the Mac. leetcode-backend and the agent desktop were compiled without any cache in every browser and Android job before.
+- Agents are refused a direct `nx`, `cargo build|check|clippy`, `tsc`, and a whole suite by `cargo test`, `vitest`, `oxlint` or `pnpm test`; the message names the `wf run` form. A single test by name or file, and an ignored one, still run directly, because no target holds their result. Checked with 13 refused and 12 allowed commands in the guard's tests. No token benchmark: the refusal is one line and only an agent that would have rebuilt something pays for it.
+- Decision: keep. Look at the hook again if its p75 passes the budget.
+
+### 2026-12-30 — Pass the downloaded speech model to the isolated browser and Android backends (#138)
+
+- [Browser shard 4](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52794040176/job/163418299258) restored the model before starting the service. The service had a separate home and failed a second Hub lookup.
+- One local run per setting with a populated runner cache, fresh backend homes and the real speech service. `wf test backends up --only stt --no-build` took 4.53 s and used 76,316 KiB in the service directory with `tiny.en`. Passing the downloaded snapshot path took 0.82 s and used 8 KiB. Both health checks passed. The original service downloaded a byte-identical model into its own home.
+- Keep the explicit path. The workflow resolved it from cache with the Hub offline. The new service reported that exact snapshot. No other runner environment variables need to cross into the service.
+
+### 2026-12-30 — Auto-layout inside the generated components, kept only where every box stays on its device pixels (#137)
+
+- What: the packer now carries each flex box's layout with its tree (`l`: direction, gap, padding, justify, align, what it hugs; `z`: which way a box fills; `ab`: out of the flow), and the builder switches auto-layout on from the innermost frame outwards after the boxes are placed by pins. `wf figma script --arrange` does the same for variants the file already holds, without redrawing them.
+- First rule (keep a frame when no box moved more than 1 pt). The first real run on the App skin kept 13 frames, left 27 placed and displaced five variants: a frame placed by pins that hugs for a moment keeps its middle, so its corner moves. Putting it back where it was drawn fixed that (a test failed first; the canvas double now shifts the same way): 832 frames kept and 59 placed over four skins, no variant unlike its tree.
+- Fidelity gate after that run (n=1, 4 skins, Dark and Light, 40 states each): 318 of 320. The App skin's `chat-message-meta.with-time` failed in both modes at 1.48%: its row centres the time label at 0.5 pt, the web draws it snapped at 0.67 pt (3 pixels a point), and the text block crossed a pixel row.
+- Rule now: a frame keeps its auto-layout only when the device-pixel edges of every box under it are the ones it was drawn on; a hugging frame is tried at its drawn size before it stays placed. A dry run of the full scripts on the canvas double named the states the two rules judge differently (5 in the App skin, 3 in each other) and predicted 206 / 196 / 196 / 196 kept frames; after those 14 variants were redrawn, Figma counts the same: 794 auto-layout frames, 97 flex boxes placed.
+- Gate after the redraw: 320 of 320, 191 with 0 changed pixels, largest 0.08% (`message-bubble.assistant`). 28 judgements were run again, 292 stand from the run before (neither their variant nor their capture changed). `chat-message-meta.with-time` 1.48% to 0; `session-header.connected` 0.22% to 0.05% (App) and 0.09% to 0.05% (others).
+- Tokens: 865 gaps and paddings of the new frames follow Space variables (2,029 values bound on the page), no box changed size. Space values no token holds: 7 (24 times), 13 (10), 9 (4), 59 (4), 5 (1).
+- Both pilots, four skins, read and judged again (n=1): the same findings as before (the 3 pt search padding; two header targets smaller than the App skin's in Orca, RN and shadcn). Pixel numbers 1.76 / 1.65 / 2.24 / 1.83 % for the problem list (were 1.86 / 1.75 / 2.33 / 1.93) and 0.39 / 0.36 / 0.35 / 0.37 % for the chat (unchanged).
+- Fingerprints: all 160 changed, since a state's tree now holds its layout. Recorded with `wf figma stale --export --write` from a fresh web export (47.7 s to build); its captures equal the ones the library was drawn from byte for byte (160 of 160), and the source hash matches again.
+- Cost: the 14 variants took two scripts of 37.5 KB and 35.0 KB (one 17.2 KB copy of the builder each, data checked against a checksum before anything changes). A full redraw is about 110 KB a skin in three scripts, 440 KB to paste, which is why only the variants the rules judge differently were redrawn. The screen read-back answered only the rows whose hash differs from the stored read-out, plus a checksum of each frame: 3.1 KB of hashes in and 229 rows back in place of 33 KB written again; 8 of 8 frames equal by checksum.
+- Decision: keep. A redraw of every variant from the current generator has not been run on the real file; the equal frame counts and the gate stand in for it.
+
+### 2026-12-30 — Both pilot screens pass the screen check in four skins; fidelity threshold 1% to 0.2% (#137)
+
+- What changed in the app: the problem list's search row padding is 4 (space/1) where it was the literal 3; in the Orca, RN and shadcn skins the workspace title is a 45 pt high tap target (was 35) and New Tab a 44 by 43 pt target around the same 34 pt disc (was 34 by 34). Both were decided under the goal as reversible; no golden shows either screen part differently (the header change moves no pixel).
+- Screen check (`wf figma layout`, n=1 a skin, 8 frames): 8 of 8 pass; before, the problem list failed in all four skins on the unbound padding and the chat in three on the two targets. Boxes at most 0.08 pt from the real screen (limit 4). Pixels that differ, number only: problem list 1.75 / 1.65 / 1.85 / 1.83 %, chat 0.40 / 0.35 / 0.36 / 0.36 % (App, Orca, RN, shadcn).
+- Library: `wf figma stale` named exactly the 3 states the change touched (`session-header.connected` in three skins); they were redrawn in place by one script of 37.2 KB (builder once, three data rows checked against a checksum). Fidelity gate on what changed: 7 of 7 pass, the header 0.05% in both modes as before, Orca's light colours 0.06%.
+- Found and repaired on the way: a redraw of a few states without the colours item names every colour pair `unnamed/...` (step 7 did that to 14 variants). 165 paints on the library page were moved to the named variable holding the same Dark and Light values; 11 paints stay on 5 pairs no swatch shows. A partial redraw now carries the generated `colours` list.
+- Found: the light capture of Orca's `tabs/*` colours had changed since the library was drawn (6 values), which the dark-only fingerprints cannot see. The variables hold the fresh values now.
+- Read-back cost: the eight frames came back as a delta against per-row hashes (keep, moved 2 pt down, parent index shifted, or the row itself): 56 rows typed for 767 read, each frame verified by checksum.
+- Threshold: 320 judgements over four skins and two modes read at most 0.08%; the one real defect the gate let through at 1% read 0.22%. Set to 0.2% in `fingerprints.json` and ADR 0005.
+- Decision: keep. Open for the owner: whether to add showcase items for the 65 skin members no pilot screen uses (step 14).
+
+### 2026-12-30 — A job waiting for an artifact keeps the one sighting it had (#137, #131)
+
+- Seen in run 52814193292 on `2b8961f1e`: `Expo deploy · web export` failed in `await-artifact` with "the job setup ended without the artifact clis" one second after `setup` uploaded `clis` and 35 s before `setup` ended; the five browser jobs waiting for the export failed after it. The probe had listed the artifact; the check after the wait read the list again and got none.
+- Two sessions fixed it at once. `0299749e3` (#131) landed first and stands: a sighting is kept, and after the job's end the list is asked for up to 30 s. The #137 fix (`334f82367`, a remembered sighting and one read after the job's end) was dropped in the merge, with its test.
+- Benchmark of the dropped fix (n=1, flow test with a stubbed `gh`, no model): artifact counts `0 1 0` with the job running failed before with the run's message and passed after; `crate-pipeline:cargo-flow` 276 of 276.
+- Decision: keep `0299749e3` only.
+
+### 2026-12-30 — `wf check --tool-names` runs before every commit (#131, item 3.4)
+
+- The rule: a build, test or CI tool is named only by its adapter (`clis/pipeline/data/tools.json`, by role). It is part of the simplicity budget, so it runs before a commit and in CI.
+- Benchmark (n=3, debug build on the Mac, no model): the first version read all 3,450 code files and took 3.2–3.8 s; `git grep` now finds the 291 files that hold a name, 1.0–1.9 s.
+- First count: 503 findings in 13 roles. Eight roles are at 0 and covered now; the package manager, compiler, test runner, secret store and device driver followed the same day, so all 13 are covered (1.3 s, n=3).
+- Decision: keep, in the budget.
+
+### 2026-12-30 — two rules keep the CLIs traced (#131, item 3.6)
+
+- The rules: `io-is-traced` (a program, a connection or a request is started through `waits` or `cli_http`, which open its span) and `main-is-traced` (a binary runs inside `wf_kit::cli::run` or `traced`). They cover every crate under `clis/` by its package type, so a new crate needs no entry, and run in the pre-commit `service-architecture` job and in CI.
+- First count: about 150 calls in 80 files and 5 binaries; none are left and there is no exception list.
+- Benchmark (n=3, no model): the whole scan of `clis/sgconfig.yml` takes 0.55 s.
+- Found on the way: the span of a command itself ended after its exporter and never arrived, and `git status` could wait forever for the build it was part of (`wf-lazy` as git's filter).
+- Decision: keep.
+
+### 2026-12-31 — a TypeScript function has at most 20 ways through it (#131, item 3.7)
+
+- The rule: `complexity` at 20 with a `switch` as one branch, in both lint configs, for TypeScript files outside tests. It runs before a commit and in CI like every lint rule. No exceptions; the 112 functions over it (worst: 99) were split first.
+- Measured over 12,268 functions in 2,032 files: 399 have more than 10 ways through them, 132 more than 15, none more than 20.
+- Cognitive complexity, measured with the reference implementation: 99 functions over 15, 35 over 20, 13 over 25. 12 of those 13 are over 15 in the branch count too, so a second rule would add a dependency and one finding. Decision: no separate limit; lower this one to 15 instead.
+- Rust, counted the same way over 28,729 functions and closures: 368 over 10, 158 over 15, 78 over 20, 24 over 30, worst 117. The compiler's own lint for it counts the branches inside log and assert macros, so its numbers say more about logging than about the code. Decision: a rule of our own with the same count, starting at 30.
+- Found on the way: the four skins' Markdown parser looped forever on a code fence with more than one word after it.
+- Decision: keep.
+
+### 2026-12-31 — a Rust function has at most 30 ways through it (#131, item 3.7)
+
+- The rule: `wf check --complexity`, in the simplicity budget, so before a commit and in CI. It counts as the TypeScript rule does. No exceptions; the 24 functions over it (worst: 117) were split first.
+- Measured after the split, over 28,913 functions and closures: 367 have more than 10 ways through them, 146 more than 15, 62 more than 20, none more than 30.
+- Benchmark (n=3, debug build on the Mac, no model): one thread took 7.9–10.4 s; sharing the files out over the processors takes 1.5–2.0 s, most of it listing the files.
+- Decision: keep. Next step down is 20, after splitting 62 functions.
+
+### 2026-12-31 — one source of agent rules, applied by path (#131, item 4.2)
+
+- `.agents/instructions/` is the only source. A file's path is the folder it applies to. The delegation table was a second source, loaded beside the root rules by Claude and opencode, never by Codex, and outside the size limit. Its short form is now in the root rules and the rest in `docs/solutions/workflow/delegation.md`.
+- Always loaded by Claude: 13,145 bytes before, 9,211 after. Rules loaded under `.agents/`: 10,688 bytes before, 2,059 after. A new budget holds each folder's rules under 4,096 bytes.
+- Benchmark (n=1 each, Haiku 5.5, no tools, six requests to route): before, the bulk rename in 14 files was "delegate" and the change to an unread file "self"; after, "decompose" and "delegate", as the table says. The other four answers are the same. 0.76 cents before, 0.55 after, with a partly warm cache in the second run.
+- `wf agent-config sync` now removes a generated rule file whose source is gone. The rules of the retired Oracle folder would otherwise have stayed in force.
+- Decision: keep.
+
+### 2026-12-30 — reuse generated media across device input sessions (#142)
+
+- One macOS CLI run per case with a fresh cache, a debug build and no model. Generating “Why do we need a queue?” took 1,194 ms. Repeating it took 53 ms with the same 12,861 bytes. Changing the sentence took 1,072 ms and produced a different digest. A PNG took 689 ms and a two-second video using that frame took 166 ms.
+- Keep the generation cache keyed by platform, generator version, content, format and voice. Keep uploaded input bytes out of the cache. [Run and measurements](../plans/device-inputs/verification.md).
+- [Linux CI](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52857003334/job/163630586430) lacked ImageMagick. Use the headless JDK on Linux. A local JDK 17 run took 4.14 s cold and 2.12 s for another uncached invocation under load. Both rendered the same 4,517 bytes and changing the text produced 4,110 bytes. Keep the cached Swift path on Mac.
+- The first [JDK run](https://github.com/nuesslerm/mobile-learning-app/actions/runs/52859135529/job/163638750748) replaced the open cache file. Its descriptor still reported zero bytes. Writing through a stream kept the original file and its permissions. A held-descriptor check took 1.10 s, 1.10 s and 1.25 s with 4,517, 4,517 and 4,110 bytes respectively.
+- A warm iOS device lab launch in the three-case run returned from the device command in 1,196 ms with a single-use invitation. The same relaunch took 1,424 ms without a code and 1,160 ms with an invalid code. Keep the explicit pairing wait. The command returning does not establish that the app joined. [Simulator report](../plans/device-inputs/sim-inputs.md).
+- In one [live simulator journey](../plans/device-inputs/sim-journey.md), the five content-based routing decisions took 1,210, 2,874, 1,118, 1,205 and 1,424 ms, measured from capture start to the winning provider completion. Keep the decision inside the shared 30-second budget for contextual Follow-up only. Explicit branches, fresh problems, desktop revisions and acknowledged replays skip it.
+- In one [Chromium replay](../plans/device-inputs/web-journey.md), attaching the speech phase to an existing landscape device took 121 ms for setup. Navigating to a fresh document took 347 ms. The full phase took 7.9 s including playback, screenshots and recording. Keep reuse opt-in for split recordings where the tab must retain authentication. Ordinary tests continue to start in isolation. An unnamed reuse request and an invalid orientation each returned a usage error.
+- One live Two Sum turn per build with the same WAV took 16.9 s before removing the browser microphone override and 12.6 s after. The [event receipts](../plans/device-inputs/consumers.json) show 2,434 ms and 2,618 ms of audio respectively. Both edits applied. Keep the fixture completion signal and remove the override. Model latency varies too much to attribute a speedup to this change.
+- One local debug CLI replay uploaded the [29 recorded inputs](../plans/device-inputs/inputs/) in 28 operations and checked each pending digest in 178 ms. The two photos shared one operation. Use the recorded bytes by default so the replay does not depend on the generation cache, system voice or JPEG encoder.
+
+### 2026-12-31 — the Python fuzzer keeps calling `wf` once per action (#141)
+
+- Measured on the Mac, debug build, 8 runs each: `wf browser --help` through the binary the fuzzer calls took 68 ms at the median (53 to 122), the thin harness binary 11 ms, the launcher shim 3,958 ms. The fuzzer calls the binary, never the shim.
+- Decision: no long-lived harness process and no Python binding. 68 ms a call is small beside a settle wait of 250 ms, and one process per action keeps a crash in one action out of the next.
+
+### 2026-12-31 — `wf figma` is `wf design`, in its own crate (#141, T2)
+
+- The design code (4,988 lines, 50 unit tests, 8 end-to-end tests) moved out of `clis/harness-browser` into `clis/design-library`. There is no alias: `wf figma` answers `unknown command`.
+- Benchmark (Mac, debug build, 8 runs, no model): `wf design coverage` took 119 ms at the median (109 to 133) in `wf` and 107 ms (86 to 131) in the thin binary `wf-design`. The crate's unit target took 8.6 s, its three flow tests 0.9 s and its seven capture tests with a real Chromium 19.6 s.
+- The capture tests found no Chromium on a Mac: the test kit hands the daemon an empty home and looked for Playwright's browsers under `~/.cache` only. It now looks under `~/Library/Caches` too.
+- Decision: keep. The browser harness crate holds no design code.
+
+### 2026-12-31 — the design library's use cases reach Figma and the browser through two ports (#141, T2)
+
+- `clis/design-library` now has an `application` ring: seven use cases that name neither Figma nor a browser, a `Canvas` port (the Figma adapter writes the programs and keeps the record) and a `Showcase` port (the web adapter captures, crawls and reads the sources). The verbs in `api` parse argv and call a use case; `di` wires the two adapters.
+- Two use-case tests run on in-memory doubles of both ports, with no Node, no browser and no file: 52 unit tests in 0.9 s (50 before), 3 flow tests, 7 capture tests with a real Chromium in 18.9 s, and the `wf design undeclared` end-to-end test in 12.8 s.
+- Benchmark (Mac, debug build, 15 runs, no model, machine under load from other sessions): `wf design coverage` took 142 ms at the median (78 to 213) in `wf` and 131 ms (72 to 143) in `wf-design`; 119 ms and 107 ms before the split, inside the spread of these runs. Each verb boxes two adapters, which is not measurable beside process start.
+- Decision: keep.
+
+### 2026-12-31 — the web export keeps Metro's transforms between runs and drops duplicate pages (#131)
+
+- Measured on the Mac, one run each: a cold export 62.3 s, with the transforms kept 26.9 s and 27.6 s. The kept folder is 100 MB, 25 MB compressed. In CI the export step took 282 s cold, and the browser jobs waited 103 s for it.
+- Expo writes each page once per way to name its route groups: 2,044 pages and 760 MB, of which 1,509 pages are copies nothing asks for. Without them the export is 535 pages and 280 MB, which every browser job downloads.
+- Decision: keep both. The hosted times are in issue #131.
+
+### 2026-12-31 — draw scripts reach Figma as one uploaded file, not as text an agent writes out (#141, L1)
+
+- The Figma connector runs a script only when the agent writes it into the call, 45,000 characters at most. A full redraw of the library (20 component sets in 4 skins and both appearances, then the page structure and its check) is 14 scripts and 471,117 characters.
+- `wf design pack` packs written scripts into one SVG, each script a text element. The connector's upload tool takes the file by an address the agent POSTs it to; Figma imports each element as a text layer on a scratch page, and a short script reads a script from there, checks its hash and runs it. Measured live in `MLA Design System`: one upload of 602,581 bytes, then about 1,517 characters a script written into a call (21,233 for the 14), 22 times fewer. Read back exact: every script run this way matched its hash.
+- Time on the canvas, one call for all 14: 0.9 to 4.3 s a draw script, 19.3 s for the structure, 1.5 s for its check, about 55 s in all.
+- Also tried: a PNG with the script in a text chunk comes back byte-exact too (`getBytesAsync`), and needs a PNG writer and reader for nothing gained. The script sandbox has no `fetch`, so a script cannot load another from an address.
+- Result of the redraw: the structure check found 0 of 800 cells out of place on 7 pages, and fidelity passed 320 of 320 states (8 sheets, worst 0.08% against the 0.2% threshold).
+- A first capture ran in a browser session that frames the page as a phone: 37 of 40 states failed, because the screen shot was of the frame. `wf design capture` now asks the session whether it frames the page and ends before the first state if it does, naming `wf browser start-device --plain`. A first guard compared the shot's width with the page's screen and failed 8 end-to-end tests: a page with no viewport tag reports a 980 point screen in a 418 point window.
+- A second capture ran in a session of the system's appearance (light) with `--scheme dark`: 6 tab swatches of Orca's `colors.theme` came out light, because Orca picks its tab palette from the system and not from the asked scheme. Fidelity still passed, since the picture came from the same session. Without `--device`, `wf design capture` now opens its own headless session of the page alone in the asked appearance and closes it. Orca was recaptured and redrawn (1 of 40 states changed), and its dark sheet passed 40 of 40 again.
+- Decision: keep. A redraw through the connector now costs the agent a few short calls whatever the number of components.
+
+### 2026-12-31 — the publishing browser runs in a container, not on the desktop (#141, T3)
+
+- Publishing a Figma library has no call: it is pressed in the editor. The first adapter drove a browser of the desktop driver on a display of the driver's own. The driver's daemon stopped in 2 of about 12 runs, and then the window opened on the owner's screen.
+- Measured from the stock Playwright image on OrbStack (arm64), no image built: a headless Chromium gets `403 Request blocked` on the library file; the same Chromium windowed on a virtual screen gets Figma's own page. WebGL 2 is there in the container (SwiftShader), which the editor needs.
+- The driver inside the container is about 170 lines of Node with no package: it starts the screen and the browser, and answers `state`, `click`, `type`, `where` and `quit` over the browser's debugging port. From `docker run` to ready: 0.7 s. A whole visit of Figma's sign-in page (read the page, type, click, quit): 4.5 s.
+- The page comes back as the accessibility tree in the shape the first adapter read, so the reader of the publish dialog and its tests did not change. The flow tests run against a double of the container's browser: 9 pass.
+- The sign-in is a profile in a volume of the container runtime, outside the repository. For the one sign-in the same browser starts with nothing attached to the page and its screen served to a web viewer, over the tailnet when there is one.
+- Decision: keep the container. Not yet measured: a live publish, which waits for the owner's one sign-in.
+
+### 2026-12-31 — the library's record holds a Light fingerprint beside the Dark one (#141, C1)
+
+- Until now `wf design stale` captured the dark appearance only, so a change to a Light colour alone was not reported. It now captures each recorded skin in the dark appearance and then in the light, each in a headless session that shows that appearance, and keeps the Light fingerprints under `light` in the record. The Dark ones stay under `skins`, so the record needed no migration.
+- Measured on the Mac against the web export, 4 skins of 40 states: both appearances take 3 min 1 s in one call (320 captures). Dark alone (`--scheme dark`) is the old cost, about half.
+- Pinning `&scheme=dark` in the link changed no Dark fingerprint: 0 of 160 behind. The 160 Light captures were byte for byte the ones the library file was drawn from, so they were recorded as drawn. After that both appearances read 0 behind in every skin.
+- Decision: keep both appearances as the default of `--export`. CI still runs `--sources` only, which is one hash and no browser.
+
+### 2026-12-31 — what the first eight basics members needed from the design library's generator and judge (#141, C4)
+
+- Drawing Text, Badge, Button, IconButton, Separator, Spinner, Row and Stack (40 states a skin) showed five gaps. Each has a test now.
+- A state that animates without end never settles, so its capture timed out after 10 s. Isolated mode now ends every animation at once on the web. Pausing them instead left an entry animation on its first frame and hid a chat message.
+- The page sets code in Menlo, which Figma cannot load (nor SF Mono). Assumed for now and easy to change: such text is drawn in Roboto Mono, spaced to the whole points the page's width reaches, and the draw script's answer names it in `standIns`. Before, it was drawn in SF Pro and was 14.44% off.
+- A dashed stroke lost its dash offset, so a spinner's arc became a full ring (39.81% and 45.47% off). The capture now writes the dashes that show as lines. An SVG sized in percent was drawn at its view box's size; its size is now written as its box's.
+- The judge grew a text's box to whole points on the right only. Figma centres the grown box of a centred text, so a centred label read 0.36% off in a small tile. The web's box now grows away from the edge its alignment keeps. Text corners within half a device pixel count as one place, since a block cannot show less; without that, a text standing on a half pixel read 0.55% off.
+- Spacing every line to the page's width was tried and dropped: Figma reports a text's width in whole points, so the spacing overshoots by up to a point (21 of 80 states failed).
+- Measured on the Mac: capturing 80 states in 4 skins and 2 appearances takes 5 min 43 s (640 captures). All 640 pass at 0.2% or under; the worst is 0.08%. The 40 states recorded before kept their fingerprints through every change. `wf design coverage` counts 27 of 116 members drawn, up from 19.
+- Decision: keep all five. A full sheet of 80 states is judged for each skin and appearance, not only the new states, because the judge itself changed.
+
+### 2026-12-31 — what the six input and tab members needed, and a secure field the App skin showed in the clear (#141, C4)
+
+- Drawing TextField, Switch, SegmentedControl, Chip, RangePills and Tabs (21 states a skin) showed three gaps. Each has a test now.
+- A box shadow was named as skipped and never drawn. It is now a Figma effect, under the box or inside it, in the pair of colours the two appearances give it; a shadow neither appearance colours is left out. The Switch's thumb and a picked tab in two skins carry one.
+- The capture read a checkbox's hidden value as text, so every Switch held the word "on" in black Arial. A field that shows no text gives none now, and a password is read as a dot for each character.
+- The capture showed that the App skin's secure text field wrote its value in the clear on the web: the Tamagui web input ignores `secureTextEntry` and hides a value only by `type="password"`. The other three skins masked it. The App skin passes both now; a flow test fails without it.
+- Measured on the Mac: 808 captures (101 states, 4 skins, 2 appearances) take 6 min 37 s. All 808 pass at 0.2% or under; the worst is 0.15% (`segmented-control.compact`, App skin). The 80 states recorded before kept their fingerprints. `wf design coverage` counts 33 of 116 members drawn, up from 27.
+- Decision: keep all three. Assumed for now: a shadow under a box with no fill, or on an icon, stays named in `skipped`, since no state has one yet.
+
+### 2026-12-31 — Reader replay and landscape device (#143, D2 and E1b)
+
+- A private report rebuild recovered 830 original screenshots and repackaged 226 sibling links. All 1,132 PNGs across 472 reports decoded over loopback HTTP in 64 s. Keep the staged file replacement so a hard-linked output cannot truncate its input. Four publisher flow tests passed in 4.12 s including independent modification after republishing.
+- The matched comparison opened one recording from 96 Python submissions in 4.2 s (`run-6b6ccd354cd39aec`). The phone trace inspector fetched the actual model instructions and task context in 3.2 s (`run-be27ae5598be77e8`). The OTLP sink linked 26 model logs and spans to 17 parents. Keep bodies outside shared telemetry.
+- The desktop playback check took 7.4 s (`run-d4cae909f1041edd`). On a narrow viewport two earlier checks exposed a trapped vertical swipe and a changed selection. The final phone run took 7.6 s (`run-5795c64886d05239`) and retained the L3 timestamp at 24.346 s. Keep horizontal drag for seeking and vertical touch for navigation.
+- Building the device frame took 815 ms. Four headless 14 Pro landscape runs took 8.9, 8.7, 7.4 and 7.8 s. The first inset check caught the action rail colliding with the island. Keep the cutout and safe areas in recordings. See the [full-frame judgments](../plans/rca-reader/captures/journeys/review/README.md).
+- For a 4.6 MB journal, replaying all 15 Oranges deltas produced identical projected state. Median rebuild time changed from 33.43 to 0.17 ms. Use incremental projection on a single in-flight root and full reconciliation on branches, revisions and settlement.
+- On 478 measurements the desktop dashboard checked the trace labels, p95, 84 paired submissions, 12 complete input groups and AX follow-ups in 6.6 s (`run-bad89054dc9394bf`). Rechecking on 481 after three new replays took 3.4 s (`run-0101635617d7013d`). A separate 3.2 s history check (`run-acea2bc53b343af7`) restored the correct video with Back twice and Forward. Retain the measurements independently of media.
+- The full-screen Oranges browser review took 27.2 s including navigation and the symbol key (`run-8dbb2e04e9a89c16`). Use the two-column explanation with steps under the diagram to recover vertical space. The initial browser swipe was trapped inside the formula. Returning through the example fixed it.
+
+### 2026-12-31 — CMLA window capture under the recorder (#143, C2)
+
+- A paired Chrome hybrid press with Accessibility denied overlapped the reads by 1.05 ms. The image was ready at 190 ms, with a receipt at 207 ms and one 632,738-byte PNG. AX-only dropped in 24 ms without initiating image capture.
+- An earlier attempt selected a 66 × 20 sharing label. Keeping the same recorder and resolving its containing window recovered 3024 × 1900 pixels. Keep the label regression test and confirm the dimensions via RCA. This single [installed trial](../plans/rca-reader/captures/installed/README.md) leaves the mode and wait budget open.
+
+### 2026-12-31 — what the eleven surface, code and chart members needed, and two things measured about Chromium and Figma (#141, C4)
+
+- Drawing Card, StatTile, ListItem, InsetGroup, CodeBlock, Markdown, DiffView, BarChart, LineChart, Sparkline and LaneChart (37 states a skin) showed eight gaps in the capture, the generator and the judge. Each has a test now.
+- Capture: a highlighted run of text that wraps is one box and one text a line; text that starts part-way along a line is read a line at a time; code keeps its indent and line breaks (`white-space: pre` and its kin); the spaces that end a text are no part of its box, since Figma does not measure them; the letter spacing a page sets is carried over; an SVG stretched to its box, or one whose strokes keep their width, is written in the box's own pixels; a place given in percent is written as the length it comes to.
+- Measured: the harness's Chromium (151, Playwright build 1234) paints a `vector-effect: non-scaling-stroke` stroke at one device pixel a CSS pixel, so a third as wide at 3x; Chrome 159 paints it right. A line chart read 6.59% off for that alone. Decision, easy to undo: on the web the chart kit places its marks in shares of the plot with plain strokes; native keeps the stretched view box and is byte for byte unchanged. The browser bump is a gap (`docs/gaps/harness-chromium-thins-non-scaling-strokes.md`).
+- Measured in Figma: a paint bound to a colour variable is drawn at that variable's alpha. A new binding takes it at once, and an opacity set later is lost the next time the mode resolves. So the generator no longer forces a bound paint opaque (a redrawn translucent fill would have turned solid), and a shape fainter than its colour (a chart's band at 12%) is faded as a layer. A shape whose fill and stroke are faint by different amounts stays unbound and is named in `uneven`; none exists today. The canvas double now behaves the same way.
+- Judge: Figma draws a wrapped text in the page's own box, so the web's box is no longer grown to whole points for one; before, three line numbers in a small tile read 0.28% off.
+- Measured on the Mac: 1,104 captures (138 states, 4 skins, 2 appearances) take 9 min 37 s. All 1,104 pass at 0.2% or under; the worst is 0.15% (`segmented-control.compact`, App skin). The record was written from a fresh capture equal to the drawn one in all 1,104; of the 101 states recorded before, only shadcn's `text.heading` and `text.title` changed, by the letter spacing they now carry. `wf design coverage` counts 44 of 116 members drawn, up from 33.
+- Decision: keep all of it. The seven members left are overlays and one tab bar, which need a way to show an open overlay as the specimen.
+
+### 2026-12-31 — how an open sheet or dialog is a specimen, and three limits met on the way (#141, C4)
+
+- The last seven shown members were `Sheet`, `SheetScroll`, `SheetHeader`, `SheetPager`, `AlertDialog`, `PromptDialog` and `CompactTabs`: 16 states a skin. Four of them draw outside the specimen (a portal under `body`, or the App skin's sheet inside its parent), so no element held the picture.
+- Decision: an item may say `specimen: 'page'`. Isolated mode then gives the state the whole screen, and the reader takes the specimen with the screen as its box plus every child of `body` that does not hold it (`wf browser layers --id <test id> --page`). The capture waits for a test id that starts with `ShowcaseOverlay` and fails by name when nothing opens. Tried first and dropped: `body` as the root. Its box is as tall as its content (24 px), and its tree holds the app's hidden drawer.
+- Measured: the flow harness server-renders a route, and React refuses a portal there ("Portals are not currently supported by the server renderer"). So a page state opens once it is mounted (`useSyncExternalStore`, since `useEffect` is lint-banned).
+- Measured: React Native Web 0.21.4 drops `accessibilityState`; only `aria-*` props reach the DOM. A picked tab or pager dot carries no `aria-selected` on the web, and 114 lines under `frontend/libraries/*/src` use the dropped prop. Not fixed here: recorded as a gap (`docs/gaps/web-drops-accessibility-state.md`). The new tests compare how a picked tab is painted instead.
+- Decision: isolated mode hides the caret, the browser's focus ring and scroll bars. All three are the browser's own and one blinks; the Orca prompt dialog first read off by them.
+- Measured: Figma renders no picture over 32,768 pixels a side and scales a larger one down without an error. With eight full-screen states a skin the App sheet was 34,216 px tall at the old 4,096 px width. `wf design sheet` now takes the narrowest of 4,096, 8,192, 16,384 and 32,768 px that fits, and fails when none does. The App sheets are 8,150 by 22,240 px; the other three still fit at 4,096 (32,533 to 32,758 px tall, so the next batch will widen them too).
+- Measured on the Mac: 1,232 captures (154 states, 4 skins, 2 appearances) take 11 min 11 s. All 1,232 pass at 0.2% or under; the worst is 0.19% (`sheet-header.title`, RN skin, 216 pixels of a 1,110 by 102 tile), the worst full-screen state 0.03% (`sheet-scroll.rows`, shadcn).
+- The record was written from a fresh capture. It equals the drawn one in all 1,232 fingerprints, and `wf design coverage` counts 51 of 116 members drawn, every shown one. Six prompt dialog files differ between the two captures by one field the fingerprint does not hold: React Native Web gives a modal `role="dialog"` only when its fade-in's end event has fired, and that can be after the capture settles. Nothing drawn or recorded reads it.
+- Decision: keep all of it. `Sheet` is the item's title now, so coverage counts it.
+
+### 2026-12-31 — eight form and feedback members, and a text's box put on the page's whole point (#141, C5)
+
+- `PlacedInput`, `Textarea`, `ToggleGroup`, `ProgressBar`, `Notice`, `Admonition`, `CardHeader` and `CardContent` got showcase items: 22 states a skin, none of them an overlay.
+- Decision: isolated mode hides a text area's resize grip too. It is the browser's own, as the caret and the scroll bars are, and the App skin's text area showed it as a dot in the corner.
+- Measured: Figma keeps a one-line text's box on whole points, and it measured about one text in six a point wider or narrower than the page did (91 of 554 in the App skin, 89 of 582 in Orca), in the same font. A tile as large as a card hid it; Orca's `card-header.title`, 370 by 22 points, read 0.25% off by one such point.
+- Decision: the generator spaces a text in its own font to the whole point the page's width reaches, when Figma set it one point off. A wider gap is left alone, so it shows as a difference. The tree now carries that point (`rw`) where the text's box, which sits on whole pixels, reaches another one. Tried first and dropped: the nearest whole point (29 App states failed, since a hugging box must cover the page's width), and the reach of the pixel box (11 failed: 32.09 points is 96 pixels, which reaches 32 points, not 33).
+- Measured on the Mac: 1,408 captures (176 states, 4 skins, 2 appearances) take 13 min. All 1,408 pass at 0.2% or under. The worst is 0.06% (`separator.default`, App skin); the last batch's worst was 0.19%, a text box one point off; the 22 new states read 0.00% in every skin and appearance.
+- The record was written from a fresh capture, and `wf design coverage` counts 59 of 116 members drawn, every shown one.
+- Decision: keep all of it.
+
+### 2026-12-31 — five screen chrome members, and a flaky browser unit traced to the console's list (#141, C6)
+
+- `ScreenHeader`, `MenuScreenHeader`, `ScreenScroll`, `CollapsingHeader` and `GlassFill` got showcase items: 14 states a skin. A header shows with the room it leaves for the status bar, as it does at the top of a screen.
+- Decision: `ScreenScroll` shows one state. `underHeader` moves the content only beneath the platform's glass bar; on the web its capture equals the default's in all four skins, so a second variant would say nothing. It is the simulator's to show (S).
+- Decision: `CollapsingHeader` shows the expanded state only. The collapsed bar comes from a scroll, and the port has nothing to set it with.
+- `GlassFill` draws nothing on the web in any skin (the glass is the platform's own): its item is a round control with an icon and no glass behind it. The glass too is the simulator's to show.
+- Fixed on the way: the App skin's `Textarea` showed its placeholder in the colour of typed text. It now uses the muted colour its `TextField` uses; `textarea.empty` was the one recorded state whose capture changed.
+- Measured on the Mac: 1,520 captures (190 states, 4 skins, 2 appearances) take 14.5 min beside another session's work. All 1,520 pass at 0.2% or under, the worst 0.06% (`separator.default`, App skin); the 14 new states read 0.00% in every skin and appearance. Drawing takes 32 programs in three calls (12, 12, 8 and the two after them).
+- The record was written from a fresh capture, and `wf design coverage` counts 64 of 116 members drawn, every shown one.
+- The C5 commit's CI run went red on one browser unit, `js-local-run`, and the next run passed it with no change to what it reads. Read from the failed run's recording: each swipe scrolls the console's result list to the Stdout card, and the list then returns to the top by itself, so the unit passes only when the harness looks in between. Decision: not rerun and not patched in the test; recorded as a gap with the recording (`docs/gaps/js-local-run-result-list-springs-back.md`), since a reader of the browser app loses the scroll the same way.
+- Decision: keep all of it.
+
+### 2026-12-31 — a model reviews what each push added (`wf ci review`, #133, H1 and H2)
+
+- Question: does the cheapest model of the `judge:text` ladder find violations of the repo's qualitative rules in a diff, without noise, and fast enough to run beside CI? n=1 for each, `opencode-go/deepseek-v4.1-flash`, through the `rca-service` a job starts for itself.
+
+| push | question | time | findings |
+| --- | --- | --- | --- |
+| seeded with 7 violations (`layers` and `logging` twice, `bug`, `tests`, `waits`), beside a clean function and a good test | 3.5 KB | 251 s | 7: every seeded violation, on the right lines; none on the clean code |
+| `73e66430e`, prototype | 32 KB | 137 s | none |
+| `73e66430e`, the built command | 32 KB | 118 s | 1: desktop text left out of a prompt; the code does what it says, whether that is meant is the author's call |
+| `f951f6fd9..52b29db85`, 17 files | 2 questions at once | 89 s | 2, both on tests that check less than their name says |
+
+- The same push gave no finding once and one the next time, so an empty review proves nothing. It is advisory for that reason too.
+- Decision: ship on the first rung. The job is outside `ci-gate` and `ci-report`, starts after `setup`, and with 2 to 4 minutes for a question it ends before most runs do (8 to 20 minutes).
+- Decision: the range starts at the last finished run's commit. Runs queue and only the newest waiting push starts, so a range of one push would leave the replaced ones unread. Over the last 25 runs that range held at most 75 KB of code, so six questions of 40 KB are enough.
+- Decision: the model's step holds no credential. An ask through `rca-service` runs with every tool allowed and refuses the read-only agent (`agent` is not supported), so the isolation is an empty folder and an environment without tokens.
+- First hosted run (52993731247): no question was answered. The service's folder was inside the checkout, a partial clone, and `opencode` reads the repository around its folder: no session in 200 s there, under 1 s in an empty folder. Decision: the folder is in `RUNNER_TEMP`.
+- Decision (H2): no TypeScript or shell client of `model-call`. The review is its second reader, in Rust, and `rca-code ask` serves a shell script.
+
+## 2026-12-31 15:14 UTC · CMLA fixture trigger (#143)
+
+Keep the debug-only sender for repeatable headless verification. [Six CLI calls](../plans/rca-reader/captures/journeys/trigger/results.json) delivered one original and one repeat per mode. Local AX took 555/355 ms, local PNG 1,155/519 ms and hosted hybrid 499/507 ms through receipt. All three repeats preserved a single source. The hosted model timed out after delivery. Use separate live checks for the shortcut and acquisition timing.
+
+### 2026-12-31 — one login viewer: `wf secret login show` (#141, T3)
+
+- What went wrong: `wf design publish --sign-in` shipped with a viewer of its own (Xvfb, x11vnc, noVNC, websockify, installed on every sign-in) although `clis/wf-login` already had one. The page it served had no password: any device on the tailnet could open it. It never held a signed-in session; the container, its empty profile and its route were deleted.
+- Why it was built: the search for an existing tool was skipped (`wf --help` first is a rule), and the work started from the container that publishing needs.
+- Why it was not found: the top-level help said "tool logins", which reads as logins of coding CLIs; the one rule that names the tool loads only for work under `clis/secrets/`; and the tool could show only the browser of its own deployed listener, which no machine has run since the VM was retired.
+- Decision: the viewer, its token gate and its feed are now a `Screen` port in `clis/wf-login` with two users of `wf_login::show`: `wf secret login show --cdp <endpoint> --until <address>` for any browser on this machine, and `wf design publish --sign-in` for the one in its container. The container's page is asked over the pipe the publish already uses, so no debugging port leaves the container.
+- Decision: the always-on rule "Act, don't ask" names `wf secret login show` as the way to hand over a browser sign-in; the paragraph was tightened to make room (rendered root rules 9,214 of 9,216 bytes). The help texts say never to build another viewer. `wf --help`, `wf secret --help` and `wf secret login --help` say "every sign-in a person has to do from their phone".
+- Measured on the Mac: a picture of Figma's sign-in page over the tailnet in 22 to 68 ms; 403 without the token; typing, backspace and Google's separate window work. The first try froze when that window opened, because a screenshot asked for mid-navigation is never answered; each call now has 3 s and a missed one reconnects.
+
+## December 31 · RCA replay bundles
+
+One local invocation each of `wf test publish --no-record` on the same iPhone flight clip took 626.3 ms for the 281,739-byte ordinary bundle and 548.9 ms for the 325,388-byte replay bundle including the trace. One observation cannot establish a speedup. Keep the integrated report for recorded RCA journeys. It adds 43,649 bytes in this sample and uses the existing recording. The two example publications produced a working [dashboard](../plans/rca-reader/captures/journeys/replay/README.md). Headless navigation, scrubbing and playback took 4.8 s.
+
+### 2026-12-31 — the first real visit of the publish browser, and a finished sign-in link that says so (#141, T3)
+
+- **Figma opens a file only with WebGL.** Signed in, the container's browser landed on the account's Recents page with "we can't open that file". Without a GPU, Chromium turns WebGL off; `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` draw it in software, and the editor's controls show within 22 s.
+- **The publish dialog holds only the rows near the ones in sight**: 26 of 72 changes at first. The verb now brings the last row it read into sight until it has as many as the dialog counts, and fails when it cannot. Real library: 72 of 72 (69 components, 3 variable collections) in 36 s, start and quit included.
+- **A finished link answered "404 page not found"**, which reads as a failure to the person who just signed in. Decision: `tailscale serve` itself holds the text "Signed in. You can close this page." on that port, so it answers after our process has ended, on a reload too. The next link shown removes it. A viewer still open shows the same words.
+- Not covered: pressing Publish on the real file. That run is the next one, recorded.
+
+### 2026-12-31 — every use case is a span (#121, section 5)
+
+- Decision (owner): an `application` layer exports only use cases, their messages and answers, and ports, and every use case is traced. The span is opened in one place, `UseCase::run` of `libraries/use-case`; no handler names a span.
+- Measured before: 703 `pub fn` in 23 Rust application layers, 237 of them named nowhere outside the layer (by name, so approximate), and no `Handler` type.
+- Pilot, `reporting-service`: 18 public functions became 12 use cases; its API and its sweeps answer as before (the 9 earlier flow and 5 integration tests pass with only their imports changed), and a new flow test finds all 12 in the trace.
+- Two rules (`application-exports-only-use-cases`, `use-case-runs-through-its-binding`) cover a package from the day it sets `useCases = true`. The whole backend rule scan takes 1 s with them.
+- Kept out: a wrapper per function by hand (forgotten sooner or later) and a span on every public function (hundreds of helpers would hide the use cases).
+
+## December 31 · RCA model and wait inspection
+
+One local publish of the annotated iPhone Flight trace took 395.8 ms and wrote 373,306 bytes including the catalog. The previous replay sample took 548.9 ms. These single observations do not establish a speed change. Keep the labels and load private request bodies only on explicit inspection. The local browser verified the request in 1.7 s and the redacted replay in 6.0 s.
+
+### 2026-12-31 — four sheets and dialogs, drawn open (#141, C7)
+
+- `BottomSheet`, `PageSheet`, `ContentDialog` and `OptionSheet` got showcase items: 7 states a skin, all open, each with the whole screen as its specimen.
+- `OptionSheet` takes an optional `testID` now, as its siblings do: the capture waits for the open sheet by that id. No caller changes.
+- Measured on the Mac: 1,576 captures (197 states, 4 skins, 2 appearances) take 25 min beside other sessions' builds (C6: 14.5 min for 1,520). All 1,576 pass at 0.2% or under, the worst 0.06% (`separator.default`, App skin); the 7 new states read 0.00% in every skin and appearance.
+- The record was written from a fresh capture equal to the drawn one in all 1,576 fingerprints, and `wf design coverage` counts 68 of 116 members drawn, every shown one.
+- Decision: keep all of it.
+
+### 2026-12-31 — a backend service's programs and connections are spans (#121, U5)
+
+- The rule `io-is-traced` now covers `backend/` as well as `clis/`. What starts a program and what opens a connection is described once, in `backend/arch-utils`, and both rule sets read it. A connection passes inside `.instrument(..)` or `.in_scope(..)`.
+- It found eight places in four packages, all converted, plus one socket in `clis/rca` that the older rule had missed. Three scans of the backend each, on a busy Mac: 3.5, 3.7 and 5.2 s with the rule, 3.1, 3.6 and 4.3 s without, so its cost is within the noise.
+- Decision: a file read gets no span, `/proc` included. The rule has never covered them in `clis/`, and they are local and fast.
+- Corrected: the Docker socket of `reporting-service` did have spans already; #121 said it had none.
+- Decision: a container or storage sweep whose Docker list fails now ends as `error`. It ended as `ok` with nothing stored, so a stopped Docker engine looked like a healthy sweep in the trace.
+- The hosted review of this work (H1) has posted three findings, two of them false. It stays advisory.
+
+### 2026-12-31: use cases for synchronous programs and for the service's groups (#121, U3.2 and U3.3)
+
+- `use-case` 0.2.0 has a second half, `use_case::blocking`, for programs with no async runtime: same span, same outcomes, and a handler may borrow and change what it holds.
+- A group's front door (its method table and frames) sits in the `infrastructure` ring, because a `rust-lib` has no `api` ring. Its contract test compares the methods it serves with the contract crate's.
+- A method that only relays to the executor shares one use case per group (`AskGit`, `AskProvider`, `AskFiles`, `UsePage`). The span of the executor call below it names the action.
+- A subscription is a use case that opens the stream and returns the job. Its span covers the opening, not the hours the stream may stay open.
+- Both rule sets still scan with no finding after the eight groups were added, and all 180 packages pass the layout check.
+
+### 2026-12-31: use cases for the larger groups and the CLI driver (#121, U3.4)
+
+- 54 use cases: terminal 13, preview 8, schedules 11, accounts and `git.ai` 14, `cli-driver` 8.
+- The live sessions of a CLI (`claude_sessions`, `codex_sessions`, `opencode_sessions`) each speak one tool's protocol behind the `SessionDriver` port, so they moved from `application` to `infrastructure`. What stays in `application` is the action on a turn and which CLI it reaches.
+- What only reads memory and is asked in loops (`alive`, `can_allow_edits`, `form_len`) stays a plain method of the front door and opens no span.
+- All tests of the five packages were kept. The service's flow suite fails the same 7 tests on a Mac before and after (paths under `/private`, `/proc`, no Chromium), so the hosted run decides.
+
+### 2026-12-31: use cases for the thread engine and the agent groups (#121, U3.5)
+
+- 53 use cases: `core` 16 (ten on threads, six on turns), `rca-group-agent` 37 (threads 9, requests 5, queue 8, lifecycle 15).
+- One event of a running turn is recorded with `Engine::record`, the same path as `DispatchCommand` with no span: a turn streams hundreds of them, and the turn itself is already one span.
+- The engine, the orchestrator and the turn runner's front door moved to `infrastructure`, so `application` holds actions and what they share. The tests that go through a front door moved with it, and none was dropped.
+- `AgentThreadsGroup::new` takes the shared `Runner` and the optional staging. The two builder methods it had are gone.
+- The service's flow suite fails the same 7 tests on a Mac as before (177 pass), so the hosted run decides.
+
+### 2026-12-31: use cases for the service's centre (#121, U3.5)
+
+- `rca-service-core` has 34 use cases: problem reader 16, one-shot runs 7, notifications 3, panes 3, edits 2, and one each for activity, questions to a model and the service's log. It had 85 public functions in `application`.
+- The front doors (agent API groups, the phone's chat, the runs the routes ask for) are in `infrastructure`. A background task of the reader, such as `OptimizeAnswer`, is a use case too, so its time and failures no longer disappear in a spawned task.
+- The log macros and their in-memory tail became the crate `rca-service-log`, because `application` may not write logs through a module that keeps state.
+- A group that adds to another group's answers says `call.answered_by(group)`. `Group::handle` has the name of a use case's handler, and the rule that forbids calling a handler has no exceptions.
+- `application/attachments.rs` had no caller and is deleted.
+- The #143 spans around each model call (`reader.generate`, `llm.chat`) moved with the code they measure.
+
+### 2026-12-31 — the first recorded publish of the design library (#141, T3)
+
+- `wf design publish --record <file.mp4>` films the container browser's own pictures (a frame every 200 ms through the browser harness's ffmpeg encoder), since no port leaves the container. The library's 72 changes were published in 1 min 47 s, and the version history's newest entry opens with the commit, `057fc8524`.
+- The film shows the signed-in account's name in the libraries dialog and in the version history. Decision: the verb does not blur; its help says to look first. The published copy has those places blacked out, checked on the frames around them.
+- **A loading editor shows a way in that it then takes away.** With nothing unpublished, the rail still shows "Review unpublished changes" for a moment, so 5 of the first 6 reads after the publish failed on a button that was gone. The verb now looks for the way in on every read, and a click says when its control was redrawn. After that: 8 of 8.
+- Fixed on the way: the wait for the publish to finish looked for the exact text "Publishing library" and missed the counter Figma adds to it ("579 / 1214"). The history wait after it covered for that.
+
+### 2026-12-31 — the keyboard toolbar and the charts, and five faults found by looking at the pictures (#141, C8 and C9)
+
+- **Fidelity does not prove that a drawing looks right.** It compares a text's box, colour and wrapping, never its letters, so all 1,576 drawn states passed while Figma showed "Graph p" where the app shows "Graph…". Decision: before a batch is drawn, someone looks at its rendered pictures in all four skins, and the evidence of a batch is pictures of the UI, not a recording of a tool.
+- Cut text: `wf browser layers` measured all the words of a text cut with an ellipsis. It now gives the width the page leaves, and the generator draws the text truncated. A text clamped to several lines is still not detected; no drawn state has one.
+- The App skin's bar and line charts drew through Skia, which has no layers to read on the web. They are SVG now, as the pie chart was, and `skiaWeb` is gone.
+- The App charts' `accent` and `muted` series were surface greys, hard to see on a surface. A chart mark takes `chart-accent` (purple in `ios-native`, the theme's own accent elsewhere) and `muted-foreground`.
+- Words inside an SVG drawing (the App pie chart's numbers) are captured as text layers. As markup they had no box on the page's side, so the two pie states were 0.8% and 1.1% off; one turned or scaled stays in the markup.
+- In the Orca, RN and shadcn skins the toolbar's leading slot was not as high as the rail, so the editor's cursor pad was short. It stretches now.
+- The design system's `test:unit` ran one folder: its chart and theme tests never ran. It runs `src/core` and `src/organisms` now, 114 tests.
+- `KeyboardToolbarScroll` lifts its content only above a keyboard with a height, which the web does not have: that state is left to the simulator capture (S).
+
+### 2026-12-31: use cases for the T3 server (#121, U3.6)
+
+- `t3-core` has 193 use cases in 12 capabilities, where one `Service` had about 200 public methods. A script turned each method into a message with its handler and moved it to its capability, so the bodies are the old ones: 322 flow tests and 61 unit tests pass unchanged but for the calls into the core.
+- All of them share one handler, `Core` (the ports, the event engine, the run driver, what the server holds in memory). A handler per use case would be 193 structs with the same four fields.
+- The front door is `Service::run(message)`. `answer(message)` is for the 14 that cannot fail, so a caller has no error to invent.
+- The socket router read files and thread snapshots from the ports itself. Those are use cases now (`ListFiles`, `ReadFile`, `FollowShell`, `FollowThread`, `ReadProjection`), so every request of a client is in the trace.
+- Not use cases: answers that are constants, a stream's follower after its first answer, and the live preview's pictures (up to ten a second under one `ViewPreview`).
+- `core/tests/flow_traces.rs` runs all 193 and compares the names in the trace with the list.
+
+### 2026-12-31: use cases for the design library (#121, U3.2)
+
+- `wf design` has 15 use cases on one handler, `Design` (the canvas and the showcase). The wiring answers `design(canvas, showcase)`, a bound use case, so a verb no longer holds a port.
+- `tests/flow_traces.rs` runs every verb on the two in-memory doubles through `wf_design::testing::run`, with no Figma, browser or file.
+- With it, every Rust package whose application layer held use cases runs them in a span.
+
+## 2027-01-01 · Verify the revision on screen (#143)
+
+The old text check accepted two stale iOS screenshots in two hosted Workers journeys. Both saved answers were correct. Waiting for the receipt on the displayed answer rejected the stale view and confirmed the selected Firefox revision on a fresh simulator bundle in run `run-0fdd0d11b34b439e`. One controlled flow failed before exposing revision identity. All 22 Reader flows passed afterwards. Keep this check before every review, including repeat captures. It adds no model calls.
+
+## 2026-12-31 · Reader follow-up review (#143)
+
+Scrolling the first answer can pin it. In the first hosted Workers pair the second screenshot still showed the old code beside View update. The harness now opens that action when present and waits for it to disappear before reviewing the revision. The headless Chrome hybrid and Firefox screenshot pairs passed in 106.0 and 96.1 seconds. The waits took 21 and 12 ms respectively. The saved revisions matched all 1,967 and 2,748 characters in chat. Keep the interaction and score content separately. Both answers still missed proposal details.
+
+### 2026-12-31: use cases in TypeScript (#121, U1 and U2)
+
+- `@lib/use-case` has the same three parts as the Rust crate. The tracer keeps the active span only until the first `await`, and Hermes has no `AsyncLocalStorage`, so `bindUseCases` hands a handler its ports with the span attached. Two runs at once keep their calls apart.
+- A handler is a function `(message, ports)`, not the `createXHandler(ports)` the architecture document had: the ports differ per run, since each carries that run's span.
+- A hook gets the bound use cases and no longer the ports. That is what makes "every port call belongs to a use case" checkable without following values through a file.
+- Two lint rules, the same names as the Rust ones, on per converted feature. Benchmark (Mac, `mla-tamagui:lint`, 3 fresh runs, no model): 6.2 s with them (5.7 to 6.7), 6.0 s without (5.9 to 6.1), inside the noise.
+- First user: `perf-recorder`. Its one use case, `RecordSample`, runs once a second only while a performance stream is open, and the stream leaves it out.
+
+### 2026-12-31: dashboards, tamil-writing and shell on use cases (#121, U3.7)
+
+- `dashboards` has 14 use cases, `tamil-writing` 10; one unit test per feature runs each and finds its name in the trace. `shell` asks nothing of a port, so it has none: its pure drawer rules moved to `domain/`, the route observer to `di/`, and its touch store is behind a hook.
+- The Tamil font was loaded from a hook. It is a port now, and the query client's defaults still give a font an earlier visit loaded for the first frame.
+- `use-case-runs-through-its-binding` reported `registerSkinSwitchHandler` of `@lib/skin`. It now looks only at names from the package's own files, which is where a feature's handlers are.
+- `reader` followed with 18. A problem feed and a recording are handles a port returns, so the messages that act on one carry it: a port that remembered "the current one" could close or cancel the wrong one when a screen is reopened. Its preferences went from `AsyncStorage` in a hook to a port.
+
+### 2026-12-31: leetcode on use cases (#121, U3.8)
+
+- 17 use cases. The saved lists stay one store per storage, shared by every route's container; it lives in `domain/` and gets two functions, to load and to save, which are use cases.
+- `use-case-runs-through-its-binding` reported a test's local list of `handlers` and a `createPageHandlers()` factory. A handler map now counts only when it is imported from the package's own files or exported at the top of the file.
+
+### Coding agent, part A: the device and the agent's server (#121 U3.8)
+
+- 24 use cases for settings, device, dispatch runs and server. What the paired desktop is asked and the workspace tabs follow in two more commits; the lint rules go on with the last one.
+- The gateway store lost `setGateway`, `connect`, `disconnect`, and the thread list lost `refresh` and `createThread`: nothing but tests called them.
+- A trace sees one level of a port, so the runs of the agent are a port of their own and no longer a field inside one.
+
+### Coding agent, parts B and C: the paired desktop and the workspace tabs (#121 U3.8)
+
+- 52 more use cases, 76 in all: desktop, workspaces, sessions, conversation and source control in part B, workspace tabs in part C.
+- The use-case lint rules now match `features/*`. No feature is listed by name, so a new one is checked from its first file.
+- The dictation recorder is an adapter behind the `terminalInputs` port. It was a hook in `state/`, where no trace could see it.
+- The composer store test went: it read back the constant it imported.
+
+- Design library, charts and keyboard toolbar (#141 C8, C9): 75 of 116 members drawn. 1,752 of 1,752 states (219 a skin, Dark and Light) are within 0.2% of the browser, the worst 0.06%; a fresh capture of all of them took 20 minutes and matches what was drawn.
+
+### 2027-01-01: what the test jobs' spans say, on the dashboard (#121 U4, D1, D2)
+
+- `wf test backends up --only traces,...` runs the span receiver before the backends, and the web export and the e2e update carry its address. `wf ci db traces` turns a job's spans into one row per use case and one per screen; the raw spans stay in the run's artifact.
+- Benchmark (Mac, six browser tests, no model): 1,034 spans, 900 kB, 16 use cases and 14 screens. Counting them takes under a second. 743 of the spans were one in-memory check of the Tamil font, asked once per glyph; it is no longer traced.
+- A candidate to split talks to three or more kinds of I/O, or makes ten or more I/O calls per run. These are thresholds for a look, not a verdict, so the table only puts them on top.
+- `wf perf frames --spans <port>` keeps the app's spans beside the frames of a simulator or emulator run.
+
+### 2027-01-01: every file store of the services opens a `db.*` span (#121 B4, U4)
+
+- One request to a deployed service reached Better Stack without its store: only the store in Oracle opened a span, and the ten stores in files did not. The dashboard therefore said "no I/O" for every use case of the agent service.
+- `backend/arch-rules/store-operations-are-traced.yml` refuses a store operation without `db_span` or `traced_db`. It has no exceptions; a store in memory does no I/O. The whole scan of the services takes 1.5 s with it.
+- The stored session, the threads, the schedules and the other files are named by what they keep (`db.schedules.load`), as the app names its ports.
+
+### 2027-01-01: screen time limits in CI (#121 D3)
+
+- Each browser and Android test job checks the screens its own tests opened (`wf test run --performance --check-screens`). A separate target would have to open every screen again on another runner; the step reads a file that is already there and takes about a second.
+- A CI machine has its own limits, under its profile in `app-screens.json`: about twice the slowest screen of the first hosted run. They catch a screen that got much slower, not a few percent. The dashboard shows the smaller moves.
+
+### 2027-01-01: the design library holds every skin member (#141 C10 to C15)
+
+- 116 of 116 members, 310 states a skin: 2,480 of 2,480 (four skins, Dark and Light) are within 0.2% of the browser. A second full capture, taken after the last redraw, equals the drawn one in every state; it ran beside other work and took 49 minutes, against 20 on a free machine.
+- Three faults of the tool showed only in the new states: an outline was not captured, an icon with two light colours for one dark one kept the first, and a field's text was compared in a box larger than its own.
+- A sheet of all 310 states is too large for the connector's picture call, so the states are judged in two sheets a skin and appearance.
+
+### 2027-01-01, the ladders come from a looked-up model table (#141, M4 to M6)
+
+- Before: a hand-written ladder file, a rotation list in the client and a price list synced by hand. After: each subscription is asked for its models (`opencode models`, `claude` initialize, `codex debug models`), models.dev gives capabilities and list prices, and a model joins the ladder of a job type by passing its two entry cases.
+- Entry tests: 22 models, 200 of 220 results, about 390 runs, all on flat-rate subscriptions. Two models at 0.07 to 0.3 dollars per million input tokens passed all ten job types (`opencode-go/muse-ember-1.1`, `kimi-code-plan-global/k3.2-flash`); Sonnet 5.5 and `openai/gpt-6.2-sol` passed nine. No rule of thumb by price held, which is why the test decides and not the name.
+- Each job type has 9 to 19 models of at least two subscriptions. 20 results are open: the MiniMax allowance ran out twice, also in the second run later that day, and `mimo-v2.6-flash` needs more than ten minutes for three job types. An open result keeps a model out of that ladder.
+- The table costs 3.1 s the first time and 1.4 s on `--refresh` for 55 models; a run reads it from memory. It is good for a day.
+- One opencode server stops answering at about ten runs at once, so the entry tests run six.
+- Found by trying it: a service that asks for models at its start finds its executor not yet connected and would have shown an empty table for an hour; it now asks again when nothing is known, and the hourly refresh starts an hour in.
+- Decision: keep. An ask without a model named goes to the first rung (`document` was answered by `muse-ember-1.1` on the test service).
+
+## 2027-01-01 · Wait for Reader detail on Appium (#143)
+
+The five-second wait for the formula dialog failed in the first screenshot journey even though the timeout image and element tree both showed the dialog. That lookup took 14.231 s. The same saved answer opened in place. Allow 30 s for visibility, returning as soon as the requested element is present. In the next three iPhone journeys, all 20 visibility checks in the review helper passed. The slowest took 11.503 s. This changes neither the solver timer nor how we score a failed press.
+
+### 2027-01-01: the app's screens captured, drawn, compared and judged (#141 S2 to S8)
+
+- A fixture build for one skin and platform takes 42 to 49 s. A visit of the 91 listed screens takes 14 to 16 minutes on an iPhone simulator and 3 in a headless browser.
+- A picture travels inside the one SVG that is uploaded, as an `<image>` whose id names it. 89 browser screens are four uploads, and each package is drawn in one call of the connector, about 0.6 s a screen. A call a picture would have been more than 700 calls for both platforms.
+- What a wrapped text shows is kept with the page's own line breaks, and spacing in the design system's `grow` and `gap` shorthands is a listed name per number: `styled.dynamic` turned the compiler off for each element that used it.
+- Isolated showcase snapshots: 23 GB to 268 MB on disk, and the run 19 to 8 minutes.
+- Vision judges, one pair (Orca's editor, iPhone beside browser), the same prompt, each alone in a folder that holds the two pictures:
+
+| Model (subscription) | Time | Differences named |
+|---|---|---|
+| gpt-6.1-terra (codex) | 14 s | 7 |
+| qwen3.8-flash (opencode-go) | 66 s | 7 |
+| muse-ember-1.1 (opencode-go) | 101 s | 10 |
+| k3.2-flash (kimi) | 113 s | 10 |
+| MiniMax-M3.1-Flash (minimax) | 220 s | 10, inside a code fence |
+| hy4-flash (opencode-go), the cheapest | none within 280 s | none |
+
+- All five that answered named the same three real faults: the editor's other theme, a key toolbar only the browser shows, and the console bar it pushes up.
+- Decision: three seats of different subscriptions, cheapest first. A seat without an answer in 180 s goes to the next model, and a model silent twice in a row is not asked again. A place counts when two name it. `--agent read-only` and `--variant` fail on the service for these models, so neither is passed.
+- The vision models are agents with a shell. Given the question alone they cropped and enlarged the pictures for 25 steps and more, so three pairs finished none in ten minutes and six of ten models ran into the 180 s limit. One line more in the question ("Answer from that one look at each. Run no command, crop or enlarge nothing and write no file") and all ten answer in 7 to 29 s with 1 to 5 differences each.
+- A WebGL canvas reads back empty once it was shown, so 89 browser screens a skin were drawn without the mascot. `wf browser start-device --keep-drawings` keeps the pixels; without it the layers say why a canvas has none.
+- All 356 pairs took 110 minutes at three pairs at a time, about 3.3 a minute. 214 places are likely defects two models agree on, 690 are platform style, and 804 were named by one model only. Three asks got no answer, and MiniMax-M3.1-Flash was given up on (its allowance was used up).
+- The code editor and the note editor are pages inside the page, so 18 browser frames showed an empty box. Same-origin ones now give their own layers; a sandboxed one is a picture of its place.
+- The library was behind on five components in 56 of 2,480 captured states. Two runs of `wf design stale --export` named the same 56. Redrawing them took one call, laying out the seven pages four.
+
+### 2027-01-01: own themes in the build with the skin picker (#141 C3)
+
+- That build gave rn and shadcn Orca's theme, screen headers and box colours under their own names. Each skin now brings its own.
+- Twelve real pages a skin were opened in both builds in a headless browser and compared pixel by pixel. The comparison found one fault the tests had missed: on web Tamagui writes `flex: 1` as `1 auto`, which moved a button on the Tamil review page by 8 points. The test now compares the flex values too.
+- After the fix 22 of the 24 pairs are identical; the other two are the Appearance page, where only one build has the picker. The design library is unaffected: 0 of 2,480 captured states behind, so the record takes the new source hash alone.
+
+### 2027-01-01 · Reader experiment planning (#145 C1)
+
+- One offline `wf rca experiment plan` took 1031 ms and returned 4,713 JSON bytes. Nine settings and four matched cases projected 12 Claude and 24 Codex calls. Planning spent zero.
+- Keep the preflight. Two CLI flow tests verified repeatable output and rejected invalid configurations before dispatch. [Recording](../plans/rca-reader/experiments/C1.cast).
+
+### 2027-01-01 · Recorded Reader stages (#145 C2–C3)
+
+- One [smoke run](../plans/rca-reader/experiments/C2.cast) covered 14 protocol replays in 4.43 s warm and 14.94 s with compilation. One [clock run](../plans/rca-reader/experiments/C3.cast) observed a 90 s response and cancellation in 1.98 s. Neither used provider capacity.
+- Keep fixture playback for graph and timing checks. Only live traffic can establish provider performance.
+
+### 2027-01-01 · Reader ledger and reuse (#145 C4–C5)
+
+- One simulated [admission run](../plans/rca-reader/experiments/C4.cast) took 1.28 s. Two simultaneous workers used one remaining slot. Restart retained the interrupted call.
+- One recorded [reuse run](../plans/rca-reader/experiments/C5.cast) took 2.16 s. It used five playback calls across the baseline, explanation edit and identical replay, saving four of nine. Zero provider calls. Keep per-stage reuse.
+
+### 2027-01-01 · Historical scorecards (#145 D1)
+
+- [Two local CLI reads](../plans/rca-reader/experiments/D1.cast) produced byte-identical results over 59 archived observations with zero new calls. Keep this cheap scoring check ahead of any new inference.
+
+### 2027-01-01 · Experiment comparison (#145 D2)
+
+- [Local browser](../plans/rca-reader/experiments/D2.cast) checked five matched cases and Back in 1.4 s, private drill-down in 5.7 s, zero fresh calls. Keep the aggregate separate from payload storage and link by invocation.
+
+### 2027-01-01 · Selection policy (#145 D3)
+
+- [Seven isolated decisions](../plans/rca-reader/experiments/D3.cast) used zero fresh invocations. Keep automatic promotion behind matched regression checks and persist selection and rollback in the same transaction.
+
+### 2027-01-01 · Native screen pilot (#145 E1)
+
+- [First matched pair](../plans/rca-reader/experiments/E1a.cast) used 16,465 and 34,700 reported tokens. Sonnet low took 10.45 s and Sol low 20.07 s on one Oranges capture. Both passed five examples. Count these calls in the screen and resume without repeating them.
+
+### 2027-01-01 · Hybrid screen (#145 E1)
+
+- [36 native receipts](../plans/rca-reader/experiments/screen.md) include the pilot. 35 passed and 29 finished by 30 seconds. Pick Sonnet medium and Sol low for focused repetitions. Keep the two subscriptions independent and update usage estimates from hybrid observations.
+
+### 2027-01-01 · Hybrid finalists (#145 E2)
+
+- [Eight revisions, eight repetitions and two independent vision calls](../plans/rca-reader/experiments/finalists.md) brought exploration to 54/60. Sol low passed 12/12 versus 10/12 for Sonnet medium. Only 1/4 assessed screens passed beginner review. Stop exploration and retain the incumbent.
+
+### 2027-01-01 · Entry point prompt (#145 E3)
+
+- [Comparison](../plans/rca-reader/experiments/optimization.md) used 4 generations and 2 reviews in 133 seconds, 165,875 reported tokens. Both prompts passed both code checks and failed both visual checks. Keep the original and stop. Five graph replays and a restored decision spent zero calls.
+
+### 2027-01-01 · Held-out Python replay (#145 F1)
+
+- [7.3 second offline check](../plans/rca-reader/experiments/F1.cast) accepted three references and rejected all three seeded regressions plus an incomplete map. Use local sandbox checks without another model sweep.
+
+### 2027-01-02 · Reader teaching prompt and Sol Fast
+
+- [Two matched problems](../plans/rca-reader/experiments/teaching.md) used 8 answers and 4 paired reviews, 370,726 reported tokens. Sonnet median completion fell from 10.43 to 8.25 seconds with the revised prompt and Sol from 18.57 to 14.77 with Fast. All code passed, but all eight beginner reviews failed. Keep defaults and stop at 12 calls.
+
+### 2027-01-02 · Inspect saved Reader answers
+
+- A private `wf rca experiment dashboard` replay recovered code and explanation for 64/64 measured answers and 16 saved visual reviews with zero new model calls. Keep answer inclusion opt-in and reuse the scored outputs for dashboard iteration.
+
+### 2027-01-02 · Reader visual refinement
+
+Six matched generations and four independent paired reviews reported 338,753 tokens.
+Both pictograms failed. The labeled bar example passed after rerendering the two
+Sol Fast answers with an explicit trace. Reusing the exact answers for the last
+review saved two fresh generations. Keep rerender separate from generation scores.
+
+### 2027-01-02 · Reader dashboard on a phone
+
+The iPhone 14 Pro browser journey opened the Water comparison, expanded settings
+and review screenshots and returned to the comparison in 5.0 s. The direct
+failure-to-revision journey took 8.0 s and the archived Words replay took 8.2 s.
+All three used saved evidence with zero inference. Keep the saved comparisons
+for testing navigation independently from live model runs.
+
+### 2027-01-02 · Reader failure investigations
+
+- The plan preview made zero calls. The first investigation used seven generations and five paired visual reviews, reporting 347,295 tokens. All seven passed deterministic checks but all four design explanations failed.
+- Limit the second pass to design notes. Four generations and two paired reviews reported 164,286 tokens. Two layout reviews of those same answers reported 62,915 tokens. The latest independently graded result was five of seven. The two Sol design answers remained below the reviewer threshold.
+- Keep the bounded investigations and separate ungraded previews. Replaying all seven final layouts on a browser device and browsing the archived comparisons used zero additional model calls. Totals include reported input and cached usage and are not a billing estimate. See the [failure analysis](../plans/rca-reader/experiments/investigations.md).
+
+### 2027-01-02 · Browser visibility across a document change
+
+- A phone traversal of the Reader history lost its execution context during a visibility wait. The observer flow reproduced this once with the fake daemon and failed in 10.19 s. With document replacement handled inside the original deadline, the whole flow passed in 10.60 s, including the remaining checks.
+- Keep the bounded observer retry. The unchanged phone journey passed locally in 13.21 s of script time and on the hosted dashboard. Zero model calls. See the [walkthrough reports](../plans/rca-reader/benchmarks/publication-reports.json).
+
+### 2027-01-02 · Reader campaign registration
+
+- The new command verified 12 captures, 33 historical identities and two sealed commitments in about 0.25 s with zero inference. Three CLI flow checks passed in 1.49 s. Keep registration separate from live dispatch so a changed input can fail before charging a call. See the [terminal recording](../plans/rca-reader/benchmarks/registration.cast).
+
+### 2027-01-02 · Reader stage execution
+
+- One recorded code-first run parsed code at 447 ms and explanation at 479 ms. Reversing the order yielded the same sections. A concurrent follow-up previously returned busy. It queued for 8 ms and completed in 89 ms in the recorded control. Keep the per-subscription queue and separate milestones. Six controls, 38 dashboard checks and the admission race used zero inference. These timings include fixture playback. See [the stage observations](../plans/rca-reader/benchmarks/stage-check.json).
+
+### 2027-01-02 · Matched Reader review (#148)
+
+Ferris Wheel used four generation calls and one blind visual review for
+three settings. The review used 57,614 reported tokens. Grouping by input
+saved two review invocations versus separate reviews. Retain the immutable
+frames and check the verdict against execution. The targeted split replay
+reused code, spent one explanation call (10,848 tokens) and earned no fresh
+latency score. Four sandbox edge cases per alias program and a reference
+plus six CSV mutants per test suite required no model tokens.
+
+### 2027-01-02 · Reader validation and teaching (#148)
+
+The four fresh teaching pairs used eight generations. The original prompt
+passed three visual checks, the revised one zero. Reject the revision.
+A single 27,684-token consistency review of six saved answers took 11.86 s.
+It caught four conflicts, including two the conditional rule missed. It
+overlooked a reciprocal unit. Do not put that delay on every live request.
+The saved code plus fresh sequential explanation cost 10,394 tokens.
+Two corrected calendar scores needed zero new invocations.
+
+### 2027-01-02 · Reader verification window (#148)
+
+The rejected unfrozen assignment and substituted private checker cost zero model calls. Five CLI flow tests passed in 1.60 seconds. Three combined answers and three paired reviews used six calls. Nine deployed attempts brought the window to 56/60. Both players and all three review pairs passed on the hosted dashboard in 1.8 seconds on desktop and 19.0 seconds on the phone frame without repeating inference. Preserve the answer receipt independently from the model-call ID.
+
+### 2027-01-02 · Reader promotion rule (#148)
+
+Six experiment flow tests passed in 3.95 seconds. Replaying all three pairs through the confirmation command used zero model calls. The gate found two distinct quality gains and retained the incumbent because beginner verification failed and both matched medians lacked timing evidence. Do not assign a completion time to a missing answer.
+
+### 2027-01-02 · Reader live trace feed
+
+One local `wf test publish --reader-log` snapshot of 26 calls took 0.06 seconds wall time and zero model calls. A 34-call snapshot including the bundled Reader renderer took 0.35 seconds. The iPhone 14 Pro browser flow took 2.17 seconds to inspect a saved answer, an executor rejection and the response, context and prompt. Keep the 100-call metadata feed separate from scored runs. Fetch private details only for the selected call.
+
+### 2027-01-02 · Browser device frame on scrolled traces
+
+One iPhone 14 Pro browser journey per variant, with the same saved hybrid trace and zero model calls. At 3×, the scrolled Context screenshot contained 524 black pixels per lower corner beyond the 55-point display radius plus a one-point antialiasing margin. Inheriting the radius alone left all 1,048. Masking the iframe with the inherited radius reduced that count to zero across Request, Context and the header. Keep the mask on full-screen frames only.

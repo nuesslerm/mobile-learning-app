@@ -30,7 +30,8 @@ impl Running {
         for (key, value) in env {
             command.env(key, value);
         }
-        let child = command.stdout(Stdio::from(std::fs::File::create(&out).expect("no log file"))).stderr(Stdio::from(std::fs::File::create(&err).expect("no log file"))).spawn().unwrap_or_else(|e| panic!("cannot start {binary}: {e}"));
+        command.stdout(Stdio::from(std::fs::File::create(&out).expect("no log file"))).stderr(Stdio::from(std::fs::File::create(&err).expect("no log file")));
+        let child = waits::spawn(&mut command).unwrap_or_else(|e| panic!("cannot start {binary}: {e}"));
         let mut running = Running { child, dir, base: format!("http://127.0.0.1:{port}"), client: reqwest::Client::new() };
         let ready = waits::wait_until_async(&format!("{binary} answering {ready_path}"), READY_WITHIN, async || {
             if let Some(status) = running.child.try_wait().expect("cannot poll the service") {

@@ -40,14 +40,23 @@ function useRenderer(): Renderer | null {
   return useSyncExternalStore(subscribe, () => renderer, () => null);
 }
 
-export function MascotFigure(props: MascotFigureProps) {
+// Skia's web canvas drops a testID, so the box around it carries the name.
+export function MascotFigure({ testID, ...props }: MascotFigureProps) {
   const loaded = useRenderer();
   const side = props.size + (props.pad ?? 0) * 2;
-  return loaded ? <loaded.MascotFigure {...props} /> : <View pointerEvents="none" style={{ width: side, height: side }} testID={props.testID} />;
+  return (
+    <View pointerEvents="none" style={{ width: side, height: side }} testID={testID}>
+      {loaded ? <loaded.MascotFigure {...props} /> : null}
+    </View>
+  );
 }
 
-export function MascotStrip(props: MascotStripProps) {
+export function MascotStrip({ testID, ...props }: MascotStripProps) {
   const loaded = useRenderer();
   const width = props.poses.length * props.size + (props.poses.length - 1) * props.gap;
-  return loaded ? <loaded.MascotStrip {...props} /> : <View pointerEvents="none" style={{ width, height: props.size }} testID={props.testID} />;
+  return (
+    <View pointerEvents="none" style={{ width, height: props.size }} testID={testID}>
+      {loaded ? <loaded.MascotStrip {...props} /> : null}
+    </View>
+  );
 }

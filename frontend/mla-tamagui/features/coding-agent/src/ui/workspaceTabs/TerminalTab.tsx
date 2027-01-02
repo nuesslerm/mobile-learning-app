@@ -1,5 +1,4 @@
 import { type WorkspaceTabInputHandle } from '@lib/skin';
-import { Button } from '@lib/skin/ui';
 import {
   lazy,
   Suspense,
@@ -18,14 +17,14 @@ import type { Pairing } from '../../domain/mobile';
 import type {
   WorkspaceLayout,
   WorkspaceTab,
-  WorkspaceTabsPort,
 } from '../../domain/workspaceTabs/tabs';
 import { Logger } from '@lib/logging';
 
 import { TerminalMedia } from './TerminalMedia';
-import { createTerminalConnectionStore, type TerminalSnapshot } from '../../state/workspaceTabs/terminalConnectionStore';
+import { createTerminalConnectionStore, type TerminalSnapshot } from '../../domain/workspaceTabs/terminalConnectionStore';
+import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
-import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
+import { TabFailure, TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
 
 const TerminalScreen = lazy(() => import('./TerminalScreen'));
 
@@ -41,19 +40,23 @@ function terminalSize({ width, height }: { width: number; height: number }, fit:
 }
 
 type Props = {
-  api: WorkspaceTabsPort;
   pair: Pairing;
   layout: WorkspaceLayout;
   tab: WorkspaceTab;
 };
-export function TerminalTab({ api, pair, layout, tab }: Props) {
+export function TerminalTab({ pair, layout, tab }: Props) {
+  const { run } = useCodingAgent();
   const dimensions = useRef(initialSize);
   const viewport = useRef({ width: 440, height: 0 });
   const [size, setSize] = useState(initialSize);
   const [command, setCommand] = useState('');
   const [fit, setFit] = useState(true);
   const previousFrame = useRef<Pick<TerminalSnapshot, 'output' | 'snapshot'>>({ output: '', snapshot: 0 });
-  const stream = useMemo(() => createTerminalConnectionStore(api, pair, layout, tab, () => dimensions.current, previousFrame.current), [api, pair, layout, tab]);
+  const stream = useMemo(() => createTerminalConnectionStore(
+    (events) => run({ kind: 'OpenTerminal', pair, layout, tab, ...events }),
+    () => dimensions.current,
+    previousFrame.current,
+  ), [run, pair, layout, tab]);
   const currentFrame = useSyncExternalStore(stream.subscribe, stream.snapshot, stream.serverSnapshot);
   const { output, snapshot, ready, error } = currentFrame;
   previousFrame.current = { output, snapshot };
@@ -117,14 +120,7 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
           />
         </Suspense>
       </View>
-      {!!error && (
-        <>
-          <Text accessibilityRole="alert" style={{ color: 'white' }}>
-            {error}
-          </Text>
-          <Button label="Reconnect" onPress={() => stream.reconnect()} />
-        </>
-      )}
+      {!!error && <TabFailure message={error} color={c.terminal.foreground} action="Reconnect" onAction={() => stream.reconnect()} />}
       <View
         style={{
           backgroundColor: c.bg,
@@ -162,14 +158,15 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
             terminal
             label="Paste"
             onPress={() =>
-              void import('expo-clipboard')
-                .then((m) => m.getStringAsync())
+              void run({ kind: 'PasteText' })
                 .then((value) => {
+                  setMediaError('');
                   if (value) stream.current()?.write(value);
                 })
-                .catch((e) =>
-                  Logger.withError(e).warn('coding_agent.terminal_paste_failed')
-                )
+                .catch((e) => {
+                  Logger.withError(e).warn('coding_agent.terminal_paste_failed');
+                  setMediaError(e instanceof Error ? e.message : 'Could not paste clipboard text.');
+                })
             }
           />
           {Object.entries({
@@ -274,7 +271,6 @@ export function TerminalTab({ api, pair, layout, tab }: Props) {
           <TerminalMedia
             pair={pair}
             checkout={layout.checkout}
-            api={api}
             editable={ready}
             insert={(value) => {
               setMediaError('');

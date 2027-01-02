@@ -1,0 +1,32 @@
+[package]
+name = "use-case"
+version = "0.2.0"
+edition = "2021"
+publish = false
+description = "A use case and the one way to run it, which traces it (issue 121)"
+# What a published crate holds: fixtures, cassettes and tests stay out unless named here (`wf lib release` refuses a manifest without it).
+include = ["src/**", "Cargo.toml"]
+
+# Its own workspace and lockfile: every consumer takes it from the mla registry, like telemetry.
+[workspace]
+
+[features]
+# Reads the use cases that ran out of the trace, for a consumer's flow test.
+testing = ["dep:tracing-subscriber"]
+
+[dependencies]
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"], optional = true }
+
+[dev-dependencies]
+use-case = { path = ".", features = ["testing"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "macros"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+
+[package.metadata.arch]
+type = "rust-lib"
+noConsumerDeps = true
+
+[package.metadata.flow]
+inputs = ["../../logging/spans.json"]

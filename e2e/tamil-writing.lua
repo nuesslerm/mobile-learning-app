@@ -4,6 +4,7 @@ against: export
 timeout: 180
 units: part=vowels letters=1-2; part=vowels letters=3-4; part=vowels letters=5-6; part=write; part=words word=word-uyir-a; part=words word=word-uyir-aa; part=words word=word-uyir-i
 focus: true
+deal: units
 features: tamil-writing
 ---]]
 local base = env.base or "http://127.0.0.1:8800/mla-tamagui"

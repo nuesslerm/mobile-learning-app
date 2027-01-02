@@ -37,6 +37,8 @@ Choose the skin when the app is built, and let screens import it statically.
 - The Tamagui skin's boxes are `styled(XStack, { variants })` in a module that holds nothing else. The compiler evaluates
   the module a component is imported from, so it must load without the rest of the skin. Name box props so that no
   design-system shorthand shadows a variant (`fill` and `distribute`, not `grow` and `justify`).
+  A variant that does carry a style prop's name must set the longhand (`paddingTop`, not `pt`), or Tamagui drops it, and
+  the compiler's plan cache (`node_modules/.cache/tamagui`) hides the fix until it is removed.
 - What must wrap the whole app is the skin's too: the root mounts `RootProvider` of `@lib/skin/ui`, which is Tamagui's
   provider in one skin and nothing in the other.
 - When a screen needs more than the contract names, widen the contract with a named, optional look

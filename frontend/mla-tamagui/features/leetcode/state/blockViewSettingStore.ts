@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-export const DEFAULT_BLOCK_VIEW = false;
+import { DEFAULT_BLOCK_VIEW } from '../domain/editor-settings/defaults';
+
 const blockViewSchema = z.boolean();
 
 type BlockViewSettingState = {

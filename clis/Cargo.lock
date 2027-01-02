@@ -210,7 +210,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -701,7 +701,7 @@ dependencies = [
  "sha2 0.10.9",
  "tiny_http",
  "tracing",
- "waits 0.3.1",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -757,6 +757,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-cache"
+version = "0.1.0"
+dependencies = [
+ "blob-cache",
+ "ci-database",
+ "ci-host",
+ "cli-http",
+ "secrets",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "toolchain",
+ "waits 0.3.3",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -796,7 +814,7 @@ dependencies = [
  "tiny_http",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -865,10 +883,50 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 
 [[package]]
+name = "ci-database"
+version = "0.1.0"
+dependencies = [
+ "blob-cache",
+ "chacha20poly1305",
+ "ci-host",
+ "ci-store",
+ "cli-http",
+ "flate2",
+ "getrandom 0.4.3",
+ "hex",
+ "perf-store",
+ "secrets",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "telemetry",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "use-case",
+ "waits 0.3.3",
+ "wf-kit",
+ "wf-testkit",
+]
+
+[[package]]
+name = "ci-host"
+version = "0.1.0"
+dependencies = [
+ "cli-http",
+ "serde_json",
+ "tempfile",
+ "tiny_http",
+ "waits 0.3.3",
+ "wf-kit",
+]
+
+[[package]]
 name = "ci-store"
-version = "0.5.3"
+version = "0.13.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "097bb7e003b57d85114812105480e700c3cda9092ba8022a20f8c63570efe1fc"
+checksum = "13c753d85af11442e77ae32316ceca4906d43395e5587276652a88b4994f681f"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -877,6 +935,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]
@@ -965,7 +1024,8 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "use-case",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -1205,6 +1265,7 @@ name = "deploy"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
  "cli-http",
  "hex",
  "pipeline",
@@ -1213,8 +1274,8 @@ dependencies = [
  "secrets",
  "serde_json",
  "tempfile",
- "waits 0.3.1",
- "wf-bucket",
+ "toolchain",
+ "waits 0.3.3",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -1372,7 +1433,8 @@ name = "electron-run"
 version = "0.1.0"
 dependencies = [
  "serde_json",
- "waits 0.3.1",
+ "waits 0.3.3",
+ "wf-kit",
 ]
 
 [[package]]
@@ -1479,9 +1541,9 @@ dependencies = [
 
 [[package]]
 name = "exec-proc"
-version = "0.1.1"
+version = "0.1.5"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "83f8bcb511678477d5de83a37130c527121b23d428d15e72bc9cb6d70ecd4ea0"
+checksum = "9896ebd995fde9c6efe9c6bd9b505b1e7e23c96bdd308069da37483cf8a86ea4"
 dependencies = [
  "exec-proto",
  "serde",
@@ -1512,14 +1574,15 @@ dependencies = [
 
 [[package]]
 name = "exec-testkit"
-version = "0.1.2"
+version = "0.1.4"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "d9ee3156d389d6761b6210358a55f6badede9520be5a045067f6125f52c79b03"
+checksum = "0145a81c98aca58f191dcc91c025a1fbf697c2ed5ada0822cbe1f56e7690d49d"
 dependencies = [
  "serde",
  "serde_json",
  "tempfile",
  "tungstenite 0.30.0",
+ "waits 0.2.3",
 ]
 
 [[package]]
@@ -1677,9 +1740,9 @@ dependencies = [
 
 [[package]]
 name = "fuzzer-store"
-version = "0.1.5"
+version = "0.1.6"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "d45097c9adb9b7933a575e5492abae3f22657ebb60afba05c557085db4bc4856"
+checksum = "a9c585e9078653cd4656735bff7b66c0339d7400c0cb5a38e6d2371d45cff477"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -1764,7 +1827,7 @@ dependencies = [
  "harness-core",
  "libc",
  "serde_json",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -1783,8 +1846,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "tiny_http",
- "ureq",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
  "wf-testkit",
 ]
@@ -1795,6 +1857,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cdp",
+ "ci-database",
  "cli-http",
  "device-api",
  "mime_guess",
@@ -1808,8 +1871,8 @@ dependencies = [
  "signal-hook",
  "sourcemap",
  "tempfile",
- "waits 0.3.1",
- "wf-bucket",
+ "waits 0.3.3",
+ "wf-fixtures",
  "wf-kit",
  "wf-tailnet",
 ]
@@ -1821,7 +1884,8 @@ dependencies = [
  "cdp",
  "harness-core",
  "serde_json",
- "waits 0.3.1",
+ "toolchain",
+ "waits 0.3.3",
  "wf-kit",
  "wf-testkit",
 ]
@@ -2265,12 +2329,14 @@ dependencies = [
 name = "knowledge"
 version = "0.1.0"
 dependencies = [
+ "ci-host",
  "cli-http",
  "rca-core",
  "regex",
  "serde_json",
  "tempfile",
- "waits 0.3.1",
+ "toolchain",
+ "waits 0.3.3",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -2518,6 +2584,7 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
+ "use-case",
 ]
 
 [[package]]
@@ -2533,27 +2600,29 @@ dependencies = [
 
 [[package]]
 name = "mimic-script-host"
-version = "0.1.14"
+version = "0.1.15"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "a9b3087a8f1931e425080508fdbfe6fd25b79f6e2ba66bbcd24b936259263d25"
+checksum = "4f8f615d2ff1edab03c1b86e0d8e457cc2ab56ac53998a4db90f0c6f35c86945"
 dependencies = [
  "mimic-core",
  "mimic-script-core",
  "mimic-script-net",
  "serde_json",
  "sha2 0.10.9",
+ "waits 0.3.3",
 ]
 
 [[package]]
 name = "mimic-script-net"
-version = "0.1.5"
+version = "0.1.6"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "ff7d099c3cbf663527a526f575e4e95ebad7d4d18ba1d89c4e128bcf631b2b24"
+checksum = "5cf41a7a78df3ea23f7a8da57cd654025fcd8d7ddbcefa3392313fbf1c5d8372"
 dependencies = [
  "flate2",
  "mimic-script-core",
  "serde_json",
  "tungstenite 0.30.0",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -2645,7 +2714,7 @@ dependencies = [
  "agent-api-client",
  "agent-api-runs",
  "serde_json",
- "waits 0.3.1",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -2827,7 +2896,7 @@ dependencies = [
  "orca-core",
  "orca-map-accounts",
  "serde_json",
- "waits 0.2.3",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -2846,7 +2915,7 @@ dependencies = [
  "orca-map-workspace",
  "serde_json",
  "sha2 0.10.9",
- "waits 0.2.3",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -2950,7 +3019,7 @@ dependencies = [
  "orca-map-terminal",
  "orca-map-workspace",
  "serde_json",
- "waits 0.2.3",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -3007,7 +3076,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -3115,9 +3184,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "perf-store"
-version = "0.1.1"
+version = "0.3.0"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "34687262b75fbfe2381ac4000f366907a15596a797d5449c1b1e0d8071f444e6"
+checksum = "75570080342b74981209cbcf485d555e51d07eb90521492b43f1eaaf5e47b611"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -3126,6 +3195,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "ts-rs",
+ "use-case",
 ]
 
 [[package]]
@@ -3136,6 +3206,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tiny_http",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -3158,6 +3229,9 @@ name = "pipeline"
 version = "0.1.0"
 dependencies = [
  "blob-cache",
+ "build-cache",
+ "ci-database",
+ "ci-host",
  "cli-http",
  "device-api",
  "harness-core",
@@ -3169,18 +3243,21 @@ dependencies = [
  "pipeline-architecture",
  "pipeline-reporting",
  "png",
+ "push-review",
  "rca-core",
  "regex",
  "secrets",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "sourcemap",
  "tempfile",
  "toml",
- "waits 0.3.1",
- "wf-bucket",
+ "toolchain",
+ "waits 0.3.3",
  "wf-harness",
  "wf-kit",
+ "wf-run",
  "wf-tailnet",
  "wf-testkit",
  "yaml-rust2",
@@ -3190,12 +3267,16 @@ dependencies = [
 name = "pipeline-architecture"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "regex",
  "serde_json",
+ "syn 2.0.119",
  "tempfile",
  "toml",
- "waits 0.3.1",
+ "toolchain",
+ "waits 0.3.3",
  "wf-kit",
+ "yaml-rust2",
 ]
 
 [[package]]
@@ -3309,6 +3390,25 @@ dependencies = [
  "syn 2.0.119",
  "version_check",
  "yansi",
+]
+
+[[package]]
+name = "push-review"
+version = "0.1.0"
+dependencies = [
+ "agent-api-runs",
+ "ci-host",
+ "cli-http",
+ "hex",
+ "model-call",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tiny_http",
+ "tungstenite 0.30.0",
+ "waits 0.3.3",
+ "wf-kit",
 ]
 
 [[package]]
@@ -3430,13 +3530,15 @@ dependencies = [
  "rca-ladder",
  "regex",
  "secrets",
+ "serde",
  "serde_json",
  "serve-lifecycle",
  "signal-hook",
  "tempfile",
+ "toolchain",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -3450,7 +3552,8 @@ dependencies = [
  "model-call",
  "serde_json",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "waits 0.3.3",
+ "wf-kit",
 ]
 
 [[package]]
@@ -3488,21 +3591,20 @@ dependencies = [
  "tempfile",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
 [[package]]
 name = "rca-ladder"
-version = "0.1.2"
+version = "0.2.2"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "0b70de66ea3c305ac1d45d08b5271d7059b28a30fa23891f0f4c2f67f192ff80"
+checksum = "6bdc34cf50bf215c9272b8ae82cc7db646e543eebd021373ecd9d34adabf44d3"
 dependencies = [
  "rca-core",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "time",
 ]
 
 [[package]]
@@ -3921,6 +4023,7 @@ name = "secrets"
 version = "0.1.0"
 dependencies = [
  "chacha20poly1305",
+ "ci-host",
  "cli-http",
  "getrandom 0.4.3",
  "hex",
@@ -3929,7 +4032,8 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
- "waits 0.3.1",
+ "toolchain",
+ "waits 0.3.3",
  "wf-kit",
  "wf-testkit",
  "yaml-rust2",
@@ -4061,7 +4165,7 @@ dependencies = [
  "signal-hook",
  "tokio",
  "tungstenite 0.30.0",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -4536,7 +4640,9 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "t3-contracts",
+ "t3-core",
  "tracing",
+ "use-case",
 ]
 
 [[package]]
@@ -4550,7 +4656,7 @@ dependencies = [
  "t3-core",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.3.1",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -4594,7 +4700,7 @@ dependencies = [
  "toml",
  "tracing",
  "tungstenite 0.30.0",
- "waits 0.2.3",
+ "waits 0.3.3",
  "wf-kit",
 ]
 
@@ -4607,6 +4713,7 @@ dependencies = [
  "t3-core",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4866,6 +4973,16 @@ name = "toml_write"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
+
+[[package]]
+name = "toolchain"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "waits 0.3.3",
+ "yaml-rust2",
+]
 
 [[package]]
 name = "tower"
@@ -5143,6 +5260,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "use-case"
+version = "0.2.0"
+source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
+checksum = "3b02acab47397a80adfa8147241e99ca94251d61c3a2d2bf05dbf39639148a5c"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "utf8-zero"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5198,9 +5325,12 @@ checksum = "33e1beb5a0c9543bc2078396d74df3f76ccd0613f31d12e44a38e3411e947d0b"
 
 [[package]]
 name = "waits"
-version = "0.3.1"
+version = "0.3.3"
 source = "sparse+https://raw.githubusercontent.com/nuesslerm/mobile-learning-app/dev/registry/index/"
-checksum = "ca936cce364fc3d3e0e79937216b7fcf12bfb750f0754641eff938b1e9aeac0d"
+checksum = "038ede9c4ba09e8272d576bc6e52061035a6aae974c6dee0b1c1f5818065cb5a"
+dependencies = [
+ "tracing",
+]
 
 [[package]]
 name = "walkdir"
@@ -5316,11 +5446,13 @@ version = "0.1.0"
 dependencies = [
  "agent-config-sync",
  "base64 0.22.1",
+ "build-cache",
+ "ci-database",
+ "ci-host",
  "cli-http",
  "deploy",
  "fuzzer-store",
  "harness-flow",
- "knowledge",
  "perf-stream",
  "pipeline",
  "rca",
@@ -5330,13 +5462,16 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tokio",
- "waits 0.3.1",
+ "toolchain",
+ "waits 0.3.3",
  "wf-bench",
- "wf-bucket",
+ "wf-design",
+ "wf-fixtures",
  "wf-harness",
  "wf-kit",
  "wf-lib",
  "wf-login",
+ "wf-run",
  "wf-tailnet",
  "wf-testkit",
 ]
@@ -5345,6 +5480,8 @@ dependencies = [
 name = "wf-bench"
 version = "0.1.0"
 dependencies = [
+ "ci-database",
+ "ci-host",
  "cli-http",
  "flate2",
  "libc",
@@ -5355,36 +5492,49 @@ dependencies = [
  "serde_json",
  "sourcemap",
  "tempfile",
- "waits 0.3.1",
- "wf-bucket",
+ "toolchain",
+ "waits 0.3.3",
  "wf-harness",
  "wf-kit",
  "wf-testkit",
 ]
 
 [[package]]
-name = "wf-bucket"
+name = "wf-design"
 version = "0.1.0"
 dependencies = [
- "blob-cache",
- "chacha20poly1305",
- "ci-store",
- "cli-http",
- "flate2",
- "getrandom 0.4.3",
- "hex",
- "perf-store",
- "secrets",
+ "base64 0.22.1",
+ "cdp",
+ "harness-browser",
+ "harness-core",
+ "regex",
  "serde_json",
  "sha2 0.10.9",
- "sqlx",
- "telemetry",
+ "tempfile",
+ "ureq",
+ "use-case",
+ "waits 0.3.3",
+ "wf-design",
+ "wf-kit",
+ "wf-login",
+ "wf-testkit",
+]
+
+[[package]]
+name = "wf-fixtures"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "cli-http",
+ "mlua",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tiny_http",
- "tokio",
- "waits 0.3.1",
+ "uuid",
+ "waits 0.3.3",
  "wf-kit",
- "wf-testkit",
 ]
 
 [[package]]
@@ -5392,6 +5542,7 @@ name = "wf-harness"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
  "harness-android",
  "harness-browser",
  "harness-core",
@@ -5401,8 +5552,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "ureq",
- "waits 0.3.1",
- "wf-bucket",
+ "waits 0.3.3",
  "wf-harness",
  "wf-kit",
  "wf-testkit",
@@ -5421,7 +5571,7 @@ dependencies = [
  "telemetry",
  "tempfile",
  "tracing",
- "waits 0.3.1",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -5429,7 +5579,7 @@ name = "wf-lazy"
 version = "0.1.0"
 dependencies = [
  "tempfile",
- "waits 0.3.1",
+ "waits 0.3.3",
 ]
 
 [[package]]
@@ -5446,7 +5596,7 @@ dependencies = [
  "tiny_http",
  "toml",
  "toml_edit 0.22.27",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
  "wf-lib",
  "wf-testkit",
@@ -5470,7 +5620,7 @@ dependencies = [
  "tiny_http",
  "ureq",
  "uuid",
- "waits 0.3.1",
+ "waits 0.3.3",
  "wf-kit",
  "wf-tailnet",
  "wf-testkit",
@@ -5481,6 +5631,8 @@ name = "wf-mimic"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "ci-database",
+ "ci-host",
  "cli-http",
  "mimic-core",
  "mimic-coverage-core",
@@ -5502,11 +5654,26 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "toml",
- "waits 0.3.1",
+ "toolchain",
+ "use-case",
+ "waits 0.3.3",
  "webpki-roots",
- "wf-bucket",
  "wf-kit",
  "wf-mimic",
+ "wf-testkit",
+]
+
+[[package]]
+name = "wf-run"
+version = "0.1.0"
+dependencies = [
+ "build-cache",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toolchain",
+ "waits 0.3.3",
+ "wf-kit",
  "wf-testkit",
 ]
 
@@ -5538,7 +5705,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tiny_http",
- "waits 0.2.3",
+ "waits 0.3.3",
 ]
 
 [[package]]

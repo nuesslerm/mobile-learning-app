@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const presets = require('../depcruise.presets.cjs');
+const presets = require('../depcruise.presets.cts');
 const planted = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'planted');
 
 async function violations(preset: string, variant: 'clean' | 'dirty', config: unknown, entries: string[]): Promise<string[]> {
@@ -98,9 +98,13 @@ const kit = path.join(planted, '..', '..');
 const frontend = path.join(kit, '..');
 
 function oxlintRules(variant: 'clean' | 'dirty', fixture = 'oxlint', config = path.join(frontend, '.oxlintrc.json')): Record<string, string[]> {
+  return lintedWith(config, (dir) => cpSync(path.join(planted, fixture, variant), dir, { recursive: true }));
+}
+
+function lintedWith(config: string, plant: (dir: string) => void): Record<string, string[]> {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'oxlint-planted-'));
   try {
-    cpSync(path.join(planted, fixture, variant), dir, { recursive: true });
+    plant(dir);
     const configText = readFileSync(config, 'utf8')
       .replace('./libraries/lint-rules', path.join(frontend, 'libraries', 'lint-rules'))
       .replace('"typeAware": true', '"typeAware": false');
@@ -136,6 +140,19 @@ describe('oxlint arch overrides', () => {
   });
 });
 
+describe('the complexity limit of both lint configs', () => {
+  const branches = (count: number) => `export const f = (a: number) => { ${'if (a > 1) a += 1; '.repeat(count)}return a; };\n`;
+  const wideSwitch = `export function f(a: number) { switch (a) { ${Array.from({ length: 40 }, (_, i) => `case ${i}: return ${i};`).join(' ')} default: return a; } }\n`;
+  for (const config of [path.join(frontend, '.oxlintrc.json'), path.join(frontend, '..', '.oxlintrc.json')]) {
+    it(`Given functions at the limit, over it and in a test, When linted with ${path.relative(path.join(frontend, '..'), config)}, Then only the one over it is reported`, () => {
+      const reported = lintedWith(config, (dir) => {
+        for (const [file, code] of Object.entries({ 'atLimit.ts': branches(19), 'over.ts': branches(20), 'wideSwitch.ts': wideSwitch, 'over.test.ts': branches(20) })) writeFileSync(path.join(dir, file), code);
+      });
+      assert.deepEqual(reported, { 'over.ts': ['complexity'] });
+    });
+  }
+});
+
 describe('oxlint type-4 tool rules (.oxlintrc.arch.json)', () => {
   const arch = path.join(frontend, '..', '.oxlintrc.arch.json');
   it('Given a core that uses node:path, node:url and node:crypto, When linted, Then nothing is reported', () => {
@@ -151,5 +168,25 @@ describe('oxlint type-4 tool rules (.oxlintrc.arch.json)', () => {
       'src/core/toAdapter.mjs': ['no-restricted-imports'],
       'src/ui/toAdapter.mjs': ['no-restricted-imports'],
     });
+  });
+});
+
+
+describe('Node native TypeScript config loading', () => {
+  it('Given a typed CommonJS config, When the real cruiser CLI reads it, Then the configured dependency rule is enforced', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'depcruise-cts-'));
+    try {
+      writeFileSync(path.join(dir, 'a.ts'), "export { value } from './b';\n");
+      writeFileSync(path.join(dir, 'b.ts'), 'export const value = 1;\n');
+      writeFileSync(path.join(dir, '.dependency-cruiser.cts'), "const name: string = 'typed-config'; module.exports = { forbidden: [{ name, severity: 'error', from: { path: 'a' }, to: { path: 'b' } }] };\n");
+      const cli = path.join(kit, 'node_modules/dependency-cruiser/bin/dependency-cruise.mjs');
+
+      const result = spawnSync(process.execPath, [cli, 'a.ts', '--config', '.dependency-cruiser.cts', '--output-type', 'err-long'], { cwd: dir, encoding: 'utf8' });
+
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stdout + result.stderr, /typed-config/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

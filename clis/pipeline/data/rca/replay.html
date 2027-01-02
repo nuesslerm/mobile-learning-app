@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Reader replay · RCA</title>
+    <style>
+      /* FONT */
+      /* CSS */
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a id="back" href="report.html">← Back</a>
+        <div class="brand" id="crumb"></div>
+        <!-- performance -->
+        <details id="more">
+          <summary>More</summary>
+          <div class="menu">
+            <button id="latest">Latest runs</button>
+            <a id="original" target="_blank" rel="noopener">Full video ↗</a>
+            <a id="report">Harness report ↗</a>
+            <section id="groups">
+              <details id="recent">
+                <summary id="recentCount"></summary>
+                <div id="recentRuns"></div>
+              </details>
+              <label
+                >Experiment
+                <select id="experiment"></select
+              ></label>
+              <details id="summary">
+                <summary id="cohort"></summary>
+                <div class="scroll"><table id="comparison"></table></div>
+                <p>
+                  Recovered counts cases needing a second press to get a correct
+                  answer. Lost counts regressions on that press. Times show
+                  median / p95 and sample count for the first press. Model work
+                  sums recorded calls across both presses, including overlapping
+                  attempts. Matching requires the same task, source browser, RCA
+                  deployment and Reader device.
+                </p>
+                <p>
+                  Each input shows the initial capture first, then its
+                  follow-up. Results score the answer. Incomplete means RCA
+                  stopped before finishing. Select a result for details.
+                </p>
+                <div class="scroll"><table id="cases"></table></div>
+              </details>
+            </section>
+            <section class="choose">
+              <button id="prev" title="Previous run" aria-label="Previous run">
+                ‹
+              </button>
+              <select id="runs" aria-label="Select run"></select>
+              <button id="next" title="Next run" aria-label="Next run">
+                ›
+              </button>
+              <span id="count"></span>
+            </section>
+
+            <div class="meta">
+              <span id="revision"></span><span id="date"></span
+              ><span id="device"></span>
+            </div>
+          </div>
+        </details>
+      </header>
+      <div class="intro">
+        <h1 id="case"></h1>
+        <strong id="verdict"></strong><span id="status"></span>
+      </div>
+      <div id="trial" hidden></div>
+      <details id="investigation" hidden></details>
+      <section id="metrics" aria-label="Time from first submission"></section>
+      <div class="grid">
+        <div class="reader">
+          <section class="view">
+            <div class="top">
+              <h2>Reader</h2>
+              <output id="time"></output><span id="total"></span>
+            </div>
+            <div id="mask" hidden>
+              Public copy · startup and source text masked
+            </div>
+            <div id="review-media" hidden></div>
+            <div id="frame" class="scrub" aria-label="Reader recording">
+              <video id="video" playsinline muted preload="auto"></video>
+              <p id="missing" hidden>
+                Video unavailable. The timing trace is still accessible.
+              </p>
+            </div>
+            <section class="toolbar">
+              <button id="play">▶ Play</button>
+              <select id="speed" aria-label="Playback speed">
+                <option>0.25×</option>
+                <option>0.5×</option>
+                <option selected>1×</option>
+                <option>2×</option>
+                <option>4×</option>
+              </select>
+
+              <input
+                id="seek"
+                type="range"
+                min="0"
+                step="1"
+                value="0"
+                aria-label="Replay position"
+              />
+            </section>
+
+            <div id="presses"></div>
+          </section>
+          <div id="answers"></div>
+        </div>
+        <div class="trace-column">
+          <section class="waterfall">
+            <div class="top">
+              <h2>Latency waterfall</h2>
+              <span id="axis"></span>
+              <div class="controls">
+                <button id="zoomOut" aria-label="Zoom out">−</button
+                ><button id="fit">Fit</button
+                ><button id="zoomIn" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div class="legend" id="legend"></div>
+            <div id="chart">
+              <div id="rows"></div>
+              <div id="track" class="scrub">
+                <div id="surface"></div>
+                <i id="cursor"></i>
+              </div>
+            </div>
+
+            <div class="foot">
+              <span><span id="eventsCount"></span> · <span id="calls"></span></span><span id="position"></span>
+            </div>
+          </section>
+          <article>
+            <div id="phase"></div>
+            <strong id="active"></strong>
+            <p id="detail"></p>
+            <button id="inspect" hidden>View prompt &amp; context</button>
+            <small id="unavailable" hidden></small>
+          </article>
+          <section class="requests">
+            <div class="top">
+              <h2>Model requests</h2>
+            </div>
+            <div id="models"></div>
+          </section>
+          <details id="logbook">
+            <summary>Events and model requests</summary>
+            <div id="log-rows"></div>
+          </details>
+        </div>
+      </div>
+      <footer>
+        <span id="id"></span> / <span id="note"></span
+        ><span id="reason" role="status" hidden></span>
+      </footer>
+      <details id="filmstrip">
+        <summary>Filmstrip and keyboard controls</summary>
+        <div id="strip" class="scrub" aria-label="Filmstrip">
+          <div id="film"></div>
+          <i></i>
+        </div>
+        <div class="hint">
+          Scroll or drag across the video or timeline. Use ← and → for 100 ms
+          steps.
+        </div>
+      </details>
+    </main>
+    <section id="events" hidden>
+      <h2>Events and model requests</h2>
+      <p>Times relative to submission. Expand a row for details.</p>
+      <div id="entries"></div>
+    </section>
+    <dialog id="context" aria-labelledby="contextTitle">
+      <div class="top">
+        <h2 id="contextTitle">Prompt &amp; context</h2>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+      <p id="source"></p>
+      <div id="parts"></div>
+    </dialog>
+    <script type="application/json" id="data">
+      /* RUNS */
+    </script>
+    <script type="module">
+      /* IDENTITY */
+      /* ANSWERS */
+      /* BENCHMARKS */
+      /* PAIRED */
+      /* JS */
+    </script>
+  </body>
+</html>

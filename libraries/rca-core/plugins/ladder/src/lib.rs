@@ -5,5 +5,5 @@
 mod domain;
 pub mod testing;
 
-pub use domain::{ladder, ords_store, pool_ledger, run, store};
+pub use domain::{entry, ladder, ords_store, pool_ledger, run, store, subscription, table};
 pub use testing::file_store;

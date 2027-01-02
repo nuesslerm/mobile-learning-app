@@ -1,6 +1,8 @@
 //! `wf rca ask --runbook <name> [--runbook-cli opencode|claude] [--steps-file <path>]`: a runbook (`docs/runbooks/<name>.md`)
 //! is driven by an agent, which reports one JSON array of step results; the run is judged: every UI-affecting step needs
 //! screenshot evidence (else the run is rejected outright), every step must pass.
+use crate::infrastructure::dispatch_run;
+use rca_ladder::subscription::Route;
 use wf_kit::args::{parse_spec, Positional, Spec};
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -81,16 +83,14 @@ fn write_transcript(path: &str, d: &Driven) -> Result<(), String> {
 }
 
 fn drive_opencode(prompt: String) -> Result<Driven, String> {
-    match crate::infrastructure::dispatch_run::dispatch_runbook(prompt) {
-        Some(Ok(text)) => Ok(Driven { final_text: text.clone(), transcript: text, subtype: None, is_error: None }),
-        Some(Err(e)) => Err(e),
-        None => Err("opencode dispatch could not start".into()),
-    }
+    let text = dispatch_run::dispatch_runbook(prompt)?;
+    Ok(Driven { final_text: text.clone(), transcript: text, subtype: None, is_error: None })
 }
 
 /// The `claude` CLI one-shot, with the Anthropic credentials stripped from its environment.
 fn drive_claude(prompt: String) -> Result<Driven, String> {
-    let model = "claude-sonnet-5";
+    let (_, rungs) = dispatch_run::runbook_rungs(Route::Claude)?;
+    let model = rungs[0].split_once('/').map_or(rungs[0].as_str(), |(_, name)| name);
     eprintln!("{}", wf_kit::logfmt::line("info", "runbook.agent.claude", "driving claude agent sdk", &[("model", model.to_string())]));
     let mut cmd = Command::new("claude");
     cmd.args(["-p", &prompt, "--model", model, "--output-format", "json"]).env_remove("ANTHROPIC_API_KEY").env_remove("ANTHROPIC_AUTH_TOKEN").stdin(Stdio::null());

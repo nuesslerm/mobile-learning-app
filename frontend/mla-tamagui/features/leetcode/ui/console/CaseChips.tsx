@@ -28,6 +28,24 @@ const DARK_GLASS_ACTION = '#252427';
 const CHIP_TEXT = { fontSize: 13, fontWeight: '500' } as const;
 const FLOATING_CHIP_TEXT = { fontSize: 14.5, lineHeight: 18, fontWeight: '600', transform: [{ translateY: 1 }] } as const;
 
+function ChipActions({ neutral, darkGlass, editing, atCap, onAdd, onEdit }: Required<Pick<Props, 'neutral' | 'darkGlass' | 'editing' | 'atCap' | 'onAdd' | 'onEdit'>>) {
+  const look = {
+    iconSize: neutral ? 15 : undefined,
+    variant: 'secondary',
+    surfaceColor: darkGlass ? DARK_GLASS_ACTION : undefined,
+    size: 'sm',
+  } as const;
+  const edit = editing
+    ? ({ icon: 'check', symbol: 'checkmark', label: 'Done editing test cases' } as const)
+    : ({ icon: 'pencil', symbol: 'pencil', label: 'Edit this case' } as const);
+  return (
+    <>
+      <IconButton testID="ConsoleChipAdd" icon="plus" systemSymbol={neutral ? 'plus' : undefined} {...look} disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
+      <IconButton testID="ConsoleChipEdit" icon={edit.icon} systemSymbol={neutral ? edit.symbol : undefined} {...look} accessibilityLabel={edit.label} onPress={onEdit} />
+    </>
+  );
+}
+
 /** One chip per case in a plain horizontal scroller (the sheet's one registered scrollable is its body), with + and the pencil pinned at the right. */
 export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass = false, editing = false, onSelect, onAdd, onEdit, onRemove }: Props) {
   const scrollRef = React.useRef<ScrollViewInstance>(null);
@@ -113,8 +131,7 @@ export function CaseChips({ cases, selectedId, atCap, neutral = false, darkGlass
           );
         })}
       </ChipScroller>
-      <IconButton testID="ConsoleChipAdd" icon="plus" iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? 'plus' : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" disabled={atCap} accessibilityLabel="Add a case" onPress={onAdd} />
-      <IconButton testID="ConsoleChipEdit" icon={editing ? 'check' : 'pencil'} iconSize={neutral ? 15 : undefined} systemSymbol={neutral ? (editing ? 'checkmark' : 'pencil') : undefined} variant="secondary" surfaceColor={darkGlass ? DARK_GLASS_ACTION : undefined} size="sm" accessibilityLabel={editing ? 'Done editing test cases' : 'Edit this case'} onPress={onEdit} />
+      <ChipActions neutral={neutral} darkGlass={darkGlass} editing={editing} atCap={atCap} onAdd={onAdd} onEdit={onEdit} />
     </View>
   );
 }

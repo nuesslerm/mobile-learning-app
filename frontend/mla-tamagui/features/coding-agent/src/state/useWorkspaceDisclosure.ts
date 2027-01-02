@@ -2,17 +2,17 @@ import { Logger } from '@lib/logging';
 import { queryOptions, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { Pairing } from '../domain/mobile';
-import type { T3MobilePort } from '../domain/t3Mobile';
-import { queryIdentity } from './queryIdentity';
+import { queryIdentity } from '../domain/queryIdentity';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 type DisclosureChange = { key: string; collapsed: boolean };
 
-function workspaceDisclosureQuery(api: T3MobilePort, pair: Pairing) {
+function workspaceDisclosureQuery(run: CodingAgent['run'], pair: Pairing) {
   return queryOptions({
-    queryKey: ['coding-agent', 'workspace-disclosure', queryIdentity(api), queryIdentity(pair)],
+    queryKey: ['coding-agent', 'workspace-disclosure', queryIdentity(pair)],
     queryFn: async ({ signal }) => {
       try {
-        return await api.workspaceDisclosure(pair, signal);
+        return await run({ kind: 'LoadCollapsedGroups', pair, signal });
       } catch (error) {
         if (!signal.aborted) Logger.withError(error).warn('coding_agent.workspace_disclosure.load_failed');
         throw error;
@@ -21,8 +21,9 @@ function workspaceDisclosureQuery(api: T3MobilePort, pair: Pairing) {
   });
 }
 
-export function useWorkspaceDisclosure(api: T3MobilePort, pair: Pairing) {
-  const options = workspaceDisclosureQuery(api, pair);
+export function useWorkspaceDisclosure(pair: Pairing) {
+  const { run } = useCodingAgent();
+  const options = workspaceDisclosureQuery(run, pair);
   const { queryKey } = options;
   const client = useQueryClient();
   const query = useQuery(options);
@@ -31,7 +32,7 @@ export function useWorkspaceDisclosure(api: T3MobilePort, pair: Pairing) {
     scope: { id: JSON.stringify(queryKey) },
     mutationFn: async ({ key, collapsed }: DisclosureChange) => {
       try {
-        return await api.setWorkspaceDisclosure(pair, key, collapsed);
+        return await run({ kind: 'CollapseGroup', pair, key, collapsed });
       } catch (error) {
         Logger.withError(error).warn('coding_agent.workspace_disclosure.save_failed');
         throw error;

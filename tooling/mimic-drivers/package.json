@@ -26,6 +26,7 @@
   "nx": {
     "targets": {
       "test:flow": {
+        "metadata": { "tools": ["references"] },
         "cache": true,
         "inputs": [
           "default",

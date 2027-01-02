@@ -2,7 +2,7 @@
 //! `HEALTH_RPT` user. One table, `HOST_SAMPLES`; nothing is rolled up in advance, the longer windows are averaged by the query.
 use service_kit::outbound::TracedSend;
 use async_trait::async_trait;
-use reporting_core::application::{MetricsStore, PortError};
+use reporting_core::application::ports::{MetricsStore, PortError};
 use reporting_core::domain::sample::{Sample, SeriesPoint, SeriesQuery};
 use reporting_core::domain::window::granularity_for;
 use serde_json::Value;

@@ -1,62 +1,26 @@
 {
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "@lib/tamagui-design-system",
-  "metadata": {
-    "layerChecks": {
-      "sharedInputs": "unitShared"
-    }
-  },
   "namedInputs": {
     "unitShared": [
       "{projectRoot}/vitest*.ts",
       "{projectRoot}/tsconfig*.json",
       "{projectRoot}/package.json",
       "{workspaceRoot}/tsconfig.json",
-      "{workspaceRoot}/nx.json",
-      "{workspaceRoot}/pnpm-lock.yaml",
-      "{workspaceRoot}/pnpm-workspace.yaml",
       "toolchain"
     ]
   },
   "targets": {
-    "lint:core": {
+    "test:flow": {
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/core/**/*",
-        "sharedGlobals",
-        "archRules"
-      ],
-      "options": {
-        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/core",
-        "cwd": "frontend/libraries/tamagui-design-system"
-      }
-    },
-    "lint:ui": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{projectRoot}/src/ui/**/*",
-        "sharedGlobals",
-        "archRules"
-      ],
-      "options": {
-        "command": "oxlint -c ../../.oxlintrc.json --deny-warnings --no-error-on-unmatched-pattern src/ui",
-        "cwd": "frontend/libraries/tamagui-design-system"
-      }
-    },
-    "test:unit:ui": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "inputs": [
-        "{projectRoot}/src/molecules/**/*",
-        "{projectRoot}/src/organisms/**/*",
-        "{projectRoot}/src/core/**/*",
+        "{projectRoot}/src/**/*",
         "unitShared",
         "^production"
       ],
       "options": {
-        "command": "vitest run --root ../../.. frontend/libraries/tamagui-design-system/src/organisms/__tests__",
+        "command": "vitest run --config vitest.config.ts frontend/libraries/tamagui-design-system/src/atoms/text.flow.test.tsx frontend/libraries/tamagui-design-system/src/molecules/__tests__/Tabs.flow.test.tsx",
         "cwd": "frontend/libraries/tamagui-design-system"
       }
     }

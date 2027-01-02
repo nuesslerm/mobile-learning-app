@@ -11,7 +11,7 @@ fn job(name: &str, ts: i64, conclusion: &str, steps: Vec<CiReportStep>) -> CiRep
 }
 
 fn run(id: &str, ts: i64, jobs: Vec<CiReportJob>) -> CiReportRun {
-    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     CiReportRun { run: bare, sha: String::new(), ts, jobs, commands_kept: true }
 }
 

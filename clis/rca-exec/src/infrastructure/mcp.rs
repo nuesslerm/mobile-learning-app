@@ -48,7 +48,7 @@ pub fn server_of(config: &str, name: &str) -> ExecResult<Server> {
 pub fn request(args: &McpRequest, server: &Server, root: &Path, search: &str, home: &Path) -> ExecResult<McpAnswer> {
     let mut command = Command::new(&server.command);
     command.args(&server.args).env_clear().env("PATH", search).env("HOME", home).envs(server.env.iter().cloned()).current_dir(root);
-    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0).spawn().map_err(|e| match e.kind() {
+    let mut child = waits::spawn(command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0)).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => ExecError::new(Code::NotFound, format!("the program of server {:?} is not installed here", args.server)),
         _ => io(e),
     })?;

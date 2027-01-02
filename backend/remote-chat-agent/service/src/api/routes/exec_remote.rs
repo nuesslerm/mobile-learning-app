@@ -1,4 +1,4 @@
-//! `/exec/v2` and `/mcp`: the executor channel (`docs/plans/rca-client/protocol.md`). `rca-exec` opens `GET /exec/v2/executors?workspace=[&executor=]`
+//! `/exec/v2` and `/mcp`: the executor channel (`docs/solutions/architecture/rca-executor-channel.md`). `rca-exec` opens `GET /exec/v2/executors?workspace=[&executor=]`
 //! and performs every action there: the executor is `executor`, else the workspace's own id, and `workspace` is its root workspace. A turn of `agent.threads` (`turn.start` on `/agent/v1`) starts the CLI with its own file and shell tools off and
 //! `POST /mcp/{thread}`, served on loopback only, as its tool server, which forwards each `tools/call` over the thread's workspace executor.
 //! The socket's lifecycle is `infrastructure::ws_channel`'s; these handlers authenticate, validate and hand over.

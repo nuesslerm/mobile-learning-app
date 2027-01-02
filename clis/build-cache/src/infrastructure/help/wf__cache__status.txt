@@ -1,0 +1,17 @@
+Usage: wf cache status [options]
+
+What the build cache holds against its caps: the bytes stored in the Azure
+container `clis/blob-cache/data/store-prices.json` names, against
+clis/blob-cache/data/budget.json. Exits 1 above the cap. Needs the `az` CLI and
+`az login`; nothing unattended depends on it.
+
+Output: one JSON object on stdout, with or without --json: {ok, storedBytes,
+storedBytesCap, objects, requestsThisMonth (null when the store reports none),
+requestsPerMonthCap, layers, over: ["storedBytes" | "requestsPerMonth"]}. ok is false
+when over is not empty. layers is one row per layer (targets, compiler, probe)
+with {bytes, objects, ttlDays} from one object listing, or null when the listing
+is unavailable. A failure (no az, no login, a call refused) prints
+{ok: false, error} and exits 1.
+
+Options:
+  -h, --help  display help for command

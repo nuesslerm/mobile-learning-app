@@ -12,6 +12,7 @@ features: leetcode
 -- the compile error; a design (Trie), a tree and a graph problem are Accepted. Waits are on visible elements, never on how fast a run was.
 -- wf browser test e2e/js-local-run.lua --env base=http://127.0.0.1:8800/mla-tamagui
 -- wf android test e2e/js-local-run.lua --env base=exp://u.expo.dev/<projectId>/group/<group>/--
+local choose_runner = dofile("e2e/support/choose-runner.lua")
 local android = device.platform == "android"
 local base = env.base or (not android and "http://127.0.0.1:8800/mla-tamagui" or nil)
 assert_true(base, "pass --env base=<update link>; wf test run does")
@@ -106,20 +107,11 @@ end
 local function choose_device()
   open("/leetcode/settings", 'LeetcodeListRunnerRow')
   if android then
-    device:tap_on({id='LeetcodeListRunnerDevice'})
+    device:tap_on({id='LeetcodeListRunner-device'})
     return
   end
   device:clear_logs()
-  local function got_it()
-    for _, l in ipairs(device:get_logs{level='info'}) do
-      if l:find('leetcode.list.runner_tap', 1, true) then return true end
-    end
-  end
-  for _ = 1, 10 do
-    device:tap_on({id='LeetcodeListRunnerDevice'})
-    if device:extended_wait_until{condition=got_it, timeout=2000, interval=250, optional=true} then return end
-  end
-  error("the runner choice never reached the screen")
+  choose_runner(device, 'device')
 end
 
 local ACCEPTED = { id = 'ConsoleResultVerdict', text = 'Accepted', label = 'Accepted' }

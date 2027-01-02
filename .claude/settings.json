@@ -97,7 +97,8 @@
       "mcp__mobbin",
       "mcp__basic-memory",
       "mcp__buoy",
-      "mcp__cua-driver"
+      "mcp__cua-driver",
+      "mcp__claude_ai_Figma"
     ]
   },
   "hooks": {

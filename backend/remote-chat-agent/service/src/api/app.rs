@@ -3,25 +3,26 @@
 //! since the orchestrators and the edit-stats writer spawn tasks.
 
 use super::{cors, ws};
-use rca_service_core::application::edit_stats::EditStats;
-use rca_service_core::application::environment::Environment;
+use rca_service_core::infrastructure::ask::Ask;
+use rca_service_core::infrastructure::edits::{EditStats, Planner};
+use rca_service_core::infrastructure::OneShotRuns;
+use rca_service_core::application::ports::environment::Environment;
 use rca_service_core::application::ports::{Gateway, Ports};
-use remote_chat_agent_core::application::ports::{Commands, DocumentText, Ledgers, Outbound, SpeechToText};
-use rca_service_core::application::ask::Ask;
-use rca_service_core::application::voice_planner::Planner;
-use rca_service_core::application::opencode_client::Client;
+use remote_chat_agent_core::application::ports::{Commands, DocumentText, Outbound, SpeechToText};
+use rca_service_core::application::ports::opencode_client::Client;
 use crate::ports::{AgentSocketPort, ExecutorSocketPort, McpAddress};
 use rca_agent_core::DeviceBearers;
-use rca_service_core::application::agent_groups::EngineThreads;
+use rca_service_core::infrastructure::EngineThreads;
 use rca_exec_channel::mcp::ServiceTools;
 use rca_exec_channel::Registry;
-use remote_chat_agent_core::application::reactor::Orchestrator;
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
 use std::sync::Arc;
 use std::time::Duration;
 
 /// What the composition root registers on `/agent/v1`: the executors the groups reach (the same ones `/exec/v2` and `/mcp` use), the device
 /// bearers that open the socket, the address of the MCP server a turn's CLI is given, the thread engine's adapter (which the service starts), and the groups.
 pub struct AgentApi {
+    pub mobile_chat: Option<Arc<rca_service_core::infrastructure::problems::MobileChat>>,
     pub executors: Arc<Registry>,
     pub bearers: Arc<dyn DeviceBearers>,
     pub mcp: Arc<dyn McpAddress>,
@@ -32,9 +33,9 @@ pub struct AgentApi {
     pub tools: Arc<dyn ServiceTools>,
     pub groups: rca_agent_core::AgentApi,
     /// A model turn run on the thread backend: the agent group's methods, the lifecycle group that deletes the thread afterwards, and the engine whose log they write.
-    pub ask_threads: (Arc<rca_group_agent::AgentThreadsGroup>, Arc<rca_group_agent::AgentLifecycleGroup>, Arc<dyn rca_group_agent::port::ThreadEngine>),
+    pub ask_threads: (Arc<rca_group_agent::AgentThreadsGroup>, Arc<rca_group_agent::AgentLifecycleGroup>, Arc<dyn rca_group_agent::ThreadEngine>),
     /// The schedules the `schedules` groups answer for, which the clock tick and the webhook route reach too.
-    pub schedules: Arc<rca_service_core::application::agent_groups::Schedules>,
+    pub schedules: Arc<rca_service_core::infrastructure::Schedules>,
     /// The model gateway `/gateway` answers for.
     pub model_gateway: Arc<rca_group_gateway::Gateway>,
 }
@@ -44,6 +45,8 @@ pub struct Config {
     pub allowed_origins: Vec<String>,
     /// `CHAT_AGENT_API_SECRET`; routes that check it refuse everything when it is not set.
     pub api_secret: Option<String>,
+    pub reader_password: Option<String>,
+    pub reader_tailscale_login: Option<String>,
     pub commit: String,
     /// `RCA_DEFAULT_CWD`: the directory sessions are created in, mounted at the same path in this container and opencode's.
     pub default_cwd: String,
@@ -79,6 +82,10 @@ impl Config {
             port: s.port,
             allowed_origins: cors::parse_allowed_origins(s.allowed_origins.as_deref()),
             api_secret: s.api_secret,
+            reader_password: s.reader_password,
+            reader_tailscale_login: s.reader_tailscale_login.filter(|login| {
+                !login.trim().is_empty() && matches!(env.var("RCA_BIND").as_deref(), Some("127.0.0.1" | "::1"))
+            }),
             commit: s.git_commit,
             default_cwd: s.default_cwd.unwrap_or_else(|| env.current_dir_or("/")),
             hard_timeout_ms: s.hard_timeout_ms,
@@ -98,6 +105,7 @@ impl Config {
 }
 
 pub struct App {
+    pub reader_route: Option<serde_json::Value>,
     pub config: Config,
     /// The machine's environment the routes read their settings from.
     pub env: Arc<dyn Environment>,
@@ -106,13 +114,9 @@ pub struct App {
     pub commands: Arc<dyn Commands>,
     /// Every HTTP service besides opencode the routes post to.
     pub outbound: Arc<dyn Outbound>,
-    /// The shared pool cooldowns a one-shot run reads and writes.
-    pub ledgers: Arc<dyn Ledgers>,
+    /// The one-shot runs, over the files, commands, ledger and host of the ladder.
+    pub runs: OneShotRuns,
     pub files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
-    /// What the one-shot ladder reads and writes its staging, run log and ledger files with, and runs its diff stat with.
-    pub ask_files: Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>,
-    pub ask_commands: Arc<dyn Commands>,
-    pub hosts: Arc<dyn rca_service_core::application::runs::RunHosts>,
     /// Text out of the PDFs, Word documents and pictures the routes and attachments read.
     pub documents: Arc<dyn DocumentText>,
     /// The words in a recording.
@@ -133,7 +137,7 @@ pub struct App {
     /// The groups `/agent/v1` answers with, as the composition root registered them.
     pub agent_groups: rca_agent_core::AgentApi,
     /// The schedules: `main` runs their clock, and `/hooks/v1/schedules` starts their webhook runs.
-    pub schedules: Arc<rca_service_core::application::agent_groups::Schedules>,
+    pub schedules: Arc<rca_service_core::infrastructure::Schedules>,
     /// The device bearers that open `/agent/v1/socket`, and that the service secret mints and revokes.
     pub bearers: Arc<dyn DeviceBearers>,
     /// The pairing codes open for redeeming.
@@ -154,24 +158,26 @@ pub struct App {
 impl App {
     /// `agent_api` is what the composition root registered on `/agent/v1`.
     pub fn new(config: Config, ports: Ports, agent_api: AgentApi) -> Self {
+        let runs = OneShotRuns::new((&ports).into());
         let client = ports.client;
         let orch = ports.orch;
-        let ask = Ask::new(client.clone(), Arc::clone(&ports.ask_commands), Arc::clone(&ports.ledgers), Arc::clone(&ports.ask_files), Arc::clone(&ports.hosts), orch.engine.ids());
-        let planner = Planner::new(client.clone(), ask.clone());
-        let ws = Arc::new(ws::Context { orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
-        let edit_stats = EditStats::new(rca_service_core::application::edit_stats::host_name(ports.files.as_ref()));
-        Self { config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, ledgers: ports.ledgers, files: ports.files, ask_files: ports.ask_files, ask_commands: ports.ask_commands, hosts: ports.hosts, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
+        let ask = Ask::new(&runs);
+        let planner = Planner::new(client.clone(), &ask);
+        let reader = config.api_secret.as_ref().filter(|s| !s.is_empty()).and(agent_api.mobile_chat);
+        let ws = Arc::new(ws::Context { reader, orch: Arc::clone(&orch), opencode: client.clone(), version: "1.0.0", secret: config.api_secret.clone(), heartbeat: config.heartbeat });
+        let edit_stats = EditStats::new(ports.files.as_ref());
+        Self { reader_route: None, config, env: ports.env, opencode: client, commands: ports.commands, outbound: ports.outbound, files: ports.files, runs, ask, documents: ports.documents, speech: ports.speech, edit_stats, orch, gateway: ports.gateway, planner, executors: agent_api.executors, sockets: agent_api.sockets, agent_socket: agent_api.agent_socket, agent_groups: agent_api.groups, schedules: agent_api.schedules, bearers: agent_api.bearers, invites: Arc::default(), service_tools: agent_api.tools, model_gateway: agent_api.model_gateway, agent_threads: agent_api.threads, mcp: agent_api.mcp, ws }
     }
 
     /// Loads the threads on disk and interrupts the turns a crash left running.
     pub fn start(&self) {
         match self.orch.engine.start() {
             Ok(stale) => self.orch.recover(stale),
-            Err(e) => rca_service_core::application::log::error!("engine.start_failed", err = e),
+            Err(e) => rca_service_log::error!("engine.start_failed", err = e),
         }
         match self.agent_threads.start() {
-            Ok(interrupted) => rca_service_core::application::log::info!("agent_threads.started", interrupted = interrupted),
-            Err(e) => rca_service_core::application::log::error!("agent_threads.start_failed", err = e),
+            Ok(interrupted) => rca_service_log::info!("agent_threads.started", interrupted = interrupted),
+            Err(e) => rca_service_log::error!("agent_threads.start_failed", err = e),
         }
     }
 
@@ -187,7 +193,11 @@ impl App {
 
     /// Serves an upgraded agent API socket until it closes: its requests answered by the registered groups, the streams they open pushed on it.
     pub async fn serve_agent_socket(&self, socket: axum::extract::ws::WebSocket) {
-        self.agent_socket.serve(&self.agent_groups, rca_agent_core::Build { version: env!("CARGO_PKG_VERSION"), commit: &self.config.commit }, socket).await;
+        self.serve_socket_with(&self.agent_groups, socket).await;
+    }
+
+    pub(crate) async fn serve_socket_with(&self, api: &rca_agent_core::AgentApi, socket: axum::extract::ws::WebSocket) {
+        self.agent_socket.serve(api, rca_agent_core::Build { version: env!("CARGO_PKG_VERSION"), commit: &self.config.commit }, socket).await;
     }
 
     pub fn ws_context(&self) -> Arc<ws::Context> {

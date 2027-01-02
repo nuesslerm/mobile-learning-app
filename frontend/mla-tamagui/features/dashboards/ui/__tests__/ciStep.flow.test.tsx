@@ -30,6 +30,7 @@ describe('CI step page (fixture gateway, no network)', () => {
   it('given the leaderboard, when a row is pressed, then the step page of that step is opened and each sparkline says what it plots', async () => {
     const router = routerHarness();
     await open(real, '/dashboards/ci');
+    await userEvent.click(await screen.findByTestId('CiPart-history'));
     await waitFor(() => expect(screen.getByTestId('CiLeader-0')).toBeTruthy());
     await userEvent.click(screen.getByTestId('CiLeaderboard-Sort-p95'));
     await waitFor(() => expect(text('CiLeader-0-Step')).toBe('Run learner journeys'));
@@ -107,7 +108,7 @@ describe('CI step page (fixture gateway, no network)', () => {
 
 describe('CI run trace (fixture gateway, no network)', () => {
   it('given a run, when its page opens, then the trace lists its jobs and the steps of the slowest job, and a job bar opens that job instead', async () => {
-    await open(real, `/dashboards/ci/run/${BROKEN_DOWN_RUN}`);
+    await open(real, `/dashboards/ci/steps/${BROKEN_DOWN_RUN}`);
     await waitFor(() => expect(screen.getByTestId('CiRunTrace-Chart')).toBeTruthy());
 
     expect(screen.getByTestId('CiRunTrace-Chart-Group-Jobs')).toBeTruthy();
@@ -124,7 +125,7 @@ describe('CI run trace (fixture gateway, no network)', () => {
 
   it('given the trace on a desktop, when a step bar is pressed, then the step panel shows that step', async () => {
     viewport(1280);
-    await open(real, `/dashboards/ci/run/${BROKEN_DOWN_RUN}`);
+    await open(real, `/dashboards/ci/steps/${BROKEN_DOWN_RUN}`);
     await waitFor(() => expect(screen.getByTestId('CiRunTrace-Chart-Segment-job:browser-e2e-tests (1/2)')).toBeTruthy());
     await userEvent.click(screen.getByTestId('CiRunTrace-Chart-Segment-job:browser-e2e-tests (1/2)'));
     await waitFor(() => expect(screen.getByTestId('CiRunTrace-Chart-Segment-step:browser-e2e-tests (1/2)#24')).toBeTruthy());

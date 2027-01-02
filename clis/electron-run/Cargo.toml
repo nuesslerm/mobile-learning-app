@@ -18,5 +18,6 @@ test = false
 type = "rust-cli"
 
 [dependencies]
-waits = { version = "0.3", registry = "mla" }
+wf-kit = { path = "../wf-kit" }
+waits = { version = "0.3.3", registry = "mla" }
 serde_json = "1"

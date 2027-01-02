@@ -61,7 +61,7 @@ describe('the aiEdit flag', () => {
     expect(screen.queryByTestId('ProblemEditorVoiceStartButton')).toBeNull();
     expect(screen.queryByTestId('ProblemEditorTextEditStartButton')).toBeNull();
     expect(screen.queryByTestId('ProblemWorkspaceTab-plan')).toBeNull();
-    expect(screen.queryByTestId('ProblemWorkspaceTabs')).toBeNull();
+    expect(screen.getByTestId('ProblemWorkspaceTab-code')).toBeTruthy();
     expect(screen.getByTestId('ConsoleBarSubmit')).toBeTruthy();
     await userEvent.click(screen.getByTestId('ProblemEditorMenuButton'));
     await waitFor(() => expect(screen.getByTestId('ProblemEditorMenuButtonContent')).toBeTruthy());

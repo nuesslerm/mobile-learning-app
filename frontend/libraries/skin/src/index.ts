@@ -32,6 +32,10 @@ export {
   SkinProvider,
   useSkin,
 } from './core/SkinContext';
+export { ROOT_MARKER, markRoot, markRoots } from './core/rootMarker';
+export { TabDock } from './core/tabDock';
+export { parseMarkdownBlocks, type MarkdownBlock } from './core/markdownBlocks';
+export { CollectionHero } from './core/collectionHero';
 
 export type { ChatTextPreference, ChatToolActivityProps, ChatImageProps, ChatImageViewerProps, ComposerSuggestion, ComposerSuggestions, ComposerProps, ComposerAddButtonProps, ComposerSuggestionListProps, ComposerSendButtonProps, MessageBubbleProps } from './ports/ChatComponents';
 export type { PairingScreenProps, PairingCodeSheetProps } from './ports/PairingComponents';
@@ -66,16 +70,19 @@ export { PanZoomImage } from './core/image/PanZoomImage';
 export { IMAGE_ACTIONS, useImageActions, type ImageAction } from './core/imageActions';
 export { useComposerOptions } from './core/composerOptions';
 export { useHeldTouchGuard, useWorkspaceRename } from './core/workspaceActions';
-export { commitAge, fileReviewHeading, fileStatusLetter, fileTotals, foldedRows, pullRequestFacts, sourceControlHeading, useLinkPullRequest } from './core/sourceControl';
+export { commitAge, fileReviewHeading, fileStatusLetter, fileTotals, foldedRows, pullRequestFacts, changedFilesLabel, commitsLabel, sourceControlHeading, sourceControlLists, useLinkPullRequest } from './core/sourceControl';
 export type { FoldedRow, SourcePullRequest } from './core/sourceControl';
 export { fileName, sessionStatus, tabCountLabel, useFilePreview, useFileTree, useSessionMenu, useTabStrip } from './core/sessionHeader';
 export type { FileTreeRow, SessionFileEntry, SessionFileSource, SessionMenuPage } from './core/sessionHeader';
 export { ADD_CHOICES, fileToken, suggestionTrigger, useComposerEditing, useComposerSuggestionRows } from './core/composer';
 export { GALLERY_ENTRIES, GALLERY_SECTIONS, SkinGallery } from './core/gallery';
 export type { GallerySection } from './core/gallery';
-export type { ShowcaseGroupId, ShowcaseItem } from './core/showcase/catalog';
-export { SHOWCASE_GROUPS } from './core/showcase/catalog';
+export type { ShowcaseGroupId, ShowcaseItem, ShowcaseState } from './core/showcase/catalog';
+export { SHOWCASE_CATALOG, SHOWCASE_GROUPS } from './core/showcase/catalog';
 export { SHOWCASE_ITEMS } from './core/showcase/items';
+export type { IsolatedShowcaseStateProps } from './core/showcase/IsolatedShowcaseState';
+export { IsolatedShowcaseState } from './core/showcase/IsolatedShowcaseState';
+export { ScreenFrame } from './core/showcase/ScreenFrame';
 export { ShowcaseSheetBody, ShowcaseSheetRows } from './core/showcase/items/sheets';
 export type { SkinShowcaseProps } from './core/showcase/SkinShowcase';
 export { SkinShowcase } from './core/showcase/SkinShowcase';
@@ -145,6 +152,9 @@ export type {
   CollapsingHeaderProps,
   GlassFillProps,
   MarqueeLabelProps,
+  TabDockItem,
+  TabDockProps,
+  CollectionHeroProps,
 } from './ports/Chrome';
 export type { BarChartProps, ChartBand, ChartColor, ChartHeader, ChartRule, Lane, LaneChartProps, LaneSegment, LineChartProps, PieChartProps, SparklineProps, StackedBar, StackedBarChartProps, StackedBarSegment, TimeSeriesChartProps } from './ports/Charts';
 export { axisScale, nearestIndex, chartSummary, type AxisScale } from './core/charts/geometry';

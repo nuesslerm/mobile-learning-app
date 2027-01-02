@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use std::process::Command;
+use ci_host::artifacts;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const RENDER_PACKAGES: &[&str] = &["mla-tamagui", "@feature/coding-agent"];
@@ -34,7 +34,7 @@ fn stream(args: &[String]) -> Option<i32> {
 }
 
 fn history(args: &[String]) -> Option<i32> {
-    use wf_bucket::frame_history;
+    use ci_database::frame_history;
     let parsed = parse_spec(args, &Spec {
         values: &["import", "ci-run", "profile"],
         flags: &["sync", "share"],
@@ -70,7 +70,7 @@ const REPORT_OPTIONS: Spec = Spec {
 };
 
 fn report(args: &[String]) -> Option<i32> {
-    use wf_bucket::frame_history::{self, BaselineChoice, ReportRequest};
+    use ci_database::frame_history::{self, BaselineChoice, BuildPerfReports};
     let parsed = parse_spec(args, &REPORT_OPTIONS)?;
     let number = |name: &str, default: f64| -> Result<f64, String> {
         match parsed.val(name) {
@@ -84,7 +84,7 @@ fn report(args: &[String]) -> Option<i32> {
             Some("main") => BaselineChoice::Main,
             Some(id) => BaselineChoice::Run(id.to_string()),
         };
-        let request = ReportRequest {
+        let request = BuildPerfReports {
             ci_run: parsed.val("run").map(String::from),
             journey: parsed.val("journey").map(String::from),
             platform: parsed.val("platform").map(String::from),
@@ -96,11 +96,12 @@ fn report(args: &[String]) -> Option<i32> {
         if !path.exists() {
             return Err(format!("no performance database at {}; record a run with `wf perf frames --journey tamil-review` or import one with `wf perf history --import <frames.json>`", path.display()));
         }
-        let reports = frame_history::build_reports(&path, &request)?;
-        if reports.is_empty() {
-            let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
-                .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
-            return Err(format!("no performance runs{} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", if filters.is_empty() { String::new() } else { format!(" for{filters}") }, path.display()));
+        let filters = [("run", &request.ci_run), ("journey", &request.journey), ("platform", &request.platform)].iter()
+            .filter_map(|(name, value)| value.as_ref().map(|v| format!(" --{name} {v}"))).collect::<String>();
+        let reports = frame_history::build_reports(&path, request)?;
+        // a database without runs is a valid report of none; a filter that matches nothing is a mistake
+        if reports.is_empty() && !filters.is_empty() {
+            return Err(format!("no performance runs for{filters} in {}; list what it holds with `wf perf history`, then record a run with `wf perf frames --journey tamil-review`", path.display()));
         }
         let generated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let document = frame_history::report_model::document(&path.display().to_string(), generated_at, reports);
@@ -138,14 +139,17 @@ fn write_atomically(path: &std::path::Path, text: &str) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| io(path, e))
 }
 
-fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocument) -> String {
+fn report_text(document: &ci_database::frame_history::report_model::PerfReportDocument) -> String {
     use std::fmt::Write;
     let mut out = String::new();
+    if document.reports.is_empty() {
+        out.push_str("no performance runs yet; record one with `wf perf frames --journey tamil-review`\n");
+    }
     for report in &document.reports {
         let run = &report.run;
-        let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, wf_bucket::frame_history::iso(run.recorded_at), run.ci_run_id);
+        let _ = writeln!(out, "{} {} run {} (sha {}, {}, ci run {})", report.platform, report.journey, run.id, run.app_sha, ci_database::frame_history::iso(run.recorded_at), run.ci_run_id);
         match &report.baseline {
-            Some(base) => { let _ = writeln!(out, "  baseline {} (sha {}, {})", base.id, base.app_sha, wf_bucket::frame_history::iso(base.recorded_at)); }
+            Some(base) => { let _ = writeln!(out, "  baseline {} (sha {}, {})", base.id, base.app_sha, ci_database::frame_history::iso(base.recorded_at)); }
             None => { let _ = writeln!(out, "  baseline none: no earlier run measured the same way"); }
         }
         for r in &report.regressions {
@@ -160,7 +164,7 @@ fn report_text(document: &wf_bucket::frame_history::report_model::PerfReportDocu
 
 fn seal(args: &[String]) -> Option<i32> {
     use std::io::{Read, Write};
-    use wf_bucket::{ci_db, frame_history, seal_filter};
+    use ci_database::{ci_db, frame_history, seal_filter};
     let (step, options) = args.split_first()?;
     let spec = Spec { values: &["wf", "path"], positional: Positional::None, ..Spec::NONE };
     let filter = |smudge: bool| -> Result<(), String> {
@@ -219,53 +223,36 @@ fn seal(args: &[String]) -> Option<i32> {
 }
 
 fn share_history(path: &std::path::Path) -> Result<usize, String> {
-    use wf_bucket::{ci_db, frame_history};
-    let attempt = || {
-        let work = ci_db::Working::fetch()?;
-        let shared = frame_history::copy(&work.path, path, true)?;
-        if shared > 0 {
-            work.publish("ci db: share local frame benchmarks")?;
-        }
-        Ok(shared)
-    };
-    let mut result = attempt();
-    for _ in 0..2 {
-        if !result.as_ref().is_err_and(|error: &String| error.contains("changed while preparing the update")) {
-            break;
-        }
-        result = attempt();
+    use ci_database::{ci_store, frame_history};
+    let work = ci_store::pull()?;
+    let shared = frame_history::copy(&work.path, path, true)?;
+    if shared > 0 {
+        ci_store::push(&work, "ci db: shared frame history")?;
     }
-    result
+    Ok(shared)
 }
 
 fn sync_history(path: &std::path::Path) -> Result<Value, String> {
-    let ids = wf_bucket::frame_history::ci_run_ids(path, "android")?;
+    let ids = ci_database::frame_history::ci_run_ids(path, "android")?;
     let known: std::collections::BTreeSet<_> = ids.iter().map(String::as_str).collect();
     // Runs before the rename (10-day retention) still hold their artifact under the old name.
-    let mut artifacts = Vec::new();
+    let mut kept = Vec::new();
     for name in ["android-performance", "redroid-performance"] {
-        let listing = waits::output(Command::new("gh").args(["api", &format!("repos/{{owner}}/{{repo}}/actions/artifacts?name={name}&per_page=50")]), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
-        if !listing.status.success() {
-            return Err(format!("cannot list benchmark artifacts: {}", String::from_utf8_lossy(&listing.stderr).trim()));
-        }
-        let catalog: Value = serde_json::from_slice(&listing.stdout).map_err(|e| e.to_string())?;
-        artifacts.extend(catalog["artifacts"].as_array().cloned().into_iter().flatten().map(|a| (name, a)));
+        kept.extend(artifacts::runs_with(name)?.into_iter().map(|run| (name, run)));
     }
     let mut runs = std::collections::BTreeSet::new();
     let (mut added, mut unavailable) = (0, Vec::new());
-    for (name, artifact) in artifacts.iter().filter(|(_, item)| item["expired"] == false) {
-        let Some(id) = artifact["workflow_run"]["id"].as_u64().map(|id| id.to_string()) else { continue };
+    for (name, id) in kept {
         if known.contains(id.as_str()) || !runs.insert(id.clone()) {
             continue;
         }
         let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let downloaded = waits::output(Command::new("gh").args(["run", "download", &id, "--name", name, "--dir"]).arg(dir.path()), std::time::Duration::from_secs(600)).map_err(|e| e.to_string())?;
-        let result = downloaded.status.success().then(|| std::fs::read(dir.path().join("frames.json")).ok()).flatten()
+        let result = artifacts::download(&id, name, dir.path()).ok().and_then(|()| std::fs::read(dir.path().join("frames.json")).ok())
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
         match result.filter(|report| report["ok"] == true) {
             Some(report) => {
                 let profile = report["env"]["profile"].as_str().unwrap_or("sdk-emulator-480x1040-60hz");
-                added += wf_bucket::frame_history::import(path, &report, Some(&id), Some(profile))?;
+                added += ci_database::frame_history::import(path, &report, Some(&id), Some(profile))?;
             }
             None => unavailable.push(id),
         }
@@ -311,24 +298,8 @@ fn renders(args: &[String]) -> Option<i32> {
     let jsonl = report_dir.as_ref().map(|d| d.path().join("screens.jsonl"));
     let mut failed = Vec::new();
     for package in RENDER_PACKAGES {
-        let mut cmd = Command::new("pnpm");
-        cmd.current_dir(&root)
-            .args([
-                "--filter",
-                package,
-                "--fail-if-no-match",
-                "exec",
-                "vitest",
-                "run",
-            ])
-            .args([
-                "--config",
-                "vitest.flow.config.ts",
-                "--configLoader",
-                "runner",
-                "renderBudgets.flow.test.tsx",
-            ])
-            .env("FLOW_SKIN", skin);
+        let mut cmd = toolchain::suite_runner::flow_of(&root, package, &["renderBudgets.flow.test.tsx"]);
+        cmd.env("FLOW_SKIN", skin);
         if let Some(path) = &jsonl {
             cmd.env("WF_REACT_BUDGETS_REPORT", path);
         }
@@ -337,7 +308,7 @@ fn renders(args: &[String]) -> Option<i32> {
             Ok(status) if status.success() => {}
             Ok(_) => failed.push(*package),
             Err(error) => {
-                eprintln!("cannot run pnpm: {error}");
+                eprintln!("cannot run the flow tests: {error}");
                 return Some(1);
             }
         }
@@ -382,13 +353,10 @@ fn renders(args: &[String]) -> Option<i32> {
 fn review_renders(skin: &str, output: Option<&str>) -> Result<Value, String> {
     let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
     let report = temp.path().join("review-performance.json");
-    let status = waits::status(Command::new("pnpm")
-        .current_dir(wf_kit::root::repo_root())
-        .args(["--dir", "frontend/mla-tamagui", "exec", "vitest", "run"])
-        .args(["--config", "vitest.flow.config.ts", "--configLoader", "runner"])
-        .arg("features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx")
+    let app = wf_kit::root::repo_root().join("frontend/mla-tamagui");
+    let status = waits::status(toolchain::suite_runner::flow_in(&app, &["features/tamil-writing/ui/__tests__/reviewPerformance.flow.test.tsx"])
         .env("FLOW_SKIN", skin)
-        .env("WF_REACT_PERF_REPORT", &report), std::time::Duration::from_secs(1800)).map_err(|error| format!("cannot run pnpm: {error}"))?;
+        .env("WF_REACT_PERF_REPORT", &report), std::time::Duration::from_secs(1800)).map_err(|error| format!("cannot run the flow tests: {error}"))?;
     if !status.success() {
         return Err(format!("Tamil Review benchmark exited with {status}"));
     }

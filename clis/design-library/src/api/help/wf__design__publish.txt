@@ -1,0 +1,29 @@
+Usage: wf design publish [--file <key>] [--profile <name>] [--fingerprints <file>] [--record <file.mp4>] [--sign-in]
+
+Publishes the library file: opens it in a browser inside a Linux container, opens Assets > Libraries > Publish, reads
+the changes the dialog lists, writes the commit and the changed names into the description and presses Publish. It then
+waits for the entry in the file's version history that opens with that description. No window can show on the screen:
+the browser is windowed on a screen of the container's own (Figma refuses a headless browser), and the run ends by
+quitting it, which removes the container. Figma has no call for publishing and gives no version number: the history
+entry is the version, and rolling back is restoring an older entry and publishing again. With nothing unpublished it
+presses nothing.
+
+It needs a container runtime (OrbStack or Docker) and runs the stock image mcr.microsoft.com/playwright as it is; no
+image is built. The Figma sign-in is saved in the browser's profile, a volume of the runtime named wf-design-<profile>,
+outside the repository. A signed-out browser ends the run with "sign in once".
+
+  --file          the library file's key (default: `file` in the record)
+  --profile       the browser profile that holds the sign-in (default: figma-student)
+  --fingerprints  the record that names the file (default: frontend/libraries/skin/figma/fingerprints.json)
+  --record        record the browser's page during the publish to this file. It shows the signed-in account's name: look
+                  before it goes anywhere public. Needs ffmpeg
+  --sign-in       instead of publishing: open the container's browser on Figma's sign-in page, show it through the
+                  viewer of `wf secret login show` and print `sign in to Figma at <link>` on stderr (a tailnet https
+                  link when this machine is on a tailnet, so a phone reaches it), wait up to twelve hours until
+                  Figma is signed in there, then quit the browser; the link says "Signed in" from then on. It holds its own
+                  token: give it to the owner, never to an issue, a commit or a log
+
+Result: {published, commit, description, history, changes}: `published` counts the changes, `changes` lists each as
+{group, name, change}, `description` is what was written, and `history` is the version-history entry found for it. With
+nothing to publish `published` is 0 and `description` and `history` are null. With --record also
+`recording`, the file or null. With --sign-in: {signed_in}, the profile.

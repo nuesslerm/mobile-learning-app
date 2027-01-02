@@ -1,0 +1,19 @@
+Usage: wf design refresh --out <file> [--check]
+
+Writes the script that brings a file that uses the library to the library's published version. Figma leaves an instance
+on the version of its component it was placed from, also after a publish, until someone takes the update. The script
+looks up every instance on every page whose component comes from a library, imports each of those components again by
+its key, and swaps each instance on an older version to the new one. An instance keeps its place, its name and what was
+set on it by hand. It also reads each one back. One script serves every file, and a second run finds nothing to swap.
+
+Run it in each file that uses the library after `wf design publish`, never in the library itself.
+
+  --out    the file the script goes to
+  --check  the script swaps nothing and only reports
+
+Result: {script, chars, check}. An agent runs the script through the Figma connector's use_figma with the key of the
+file to refresh. It answers {check, instances, components, swapped, old, unavailable}: how many instances come from a
+library and of how many components, `swapped` the instances brought up to date by component, `old` each instance still
+on an older version as {page, id, name, component}, and `unavailable` each one whose component Figma cannot import, with
+its reason as `why`. `old` is empty after a run without --check. Figma goes on importing a component its library removed
+where a file already holds it, so such an instance counts as current.

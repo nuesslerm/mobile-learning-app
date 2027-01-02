@@ -28,7 +28,7 @@ Without `CODEX_HOME` pointing at a directory named `codex` that holds an `auth.j
 
 ## The wiring: `wf mimic exec --clis real:codex-ci`
 
-The test never touches the vault. The launcher does (`clis/mimic/cli/src/exec_verb.rs`, `real_clis.rs`):
+The test never touches the vault. The launcher does (`clis/mimic/cli/src/infrastructure/verbs/exec_verb.rs`, `real_clis.rs`):
 
 - Reads `CODEX_CI_OAUTH_JSON_B64` in memory (`secrets::load_values`), decodes it to `<private home>/providers/codex/auth.json`: directory 0700, file 0600, and `CODEX_HOME` names that directory. The command gets the default-deny child environment (never `BWS_*`, never the login as a variable) and `MIMIC_REAL_CLI_DIR` (the pinned binary).
 - `--skip-when-empty`: a missing or blank secret skips the run: exit 0, `{"ran": false, "skipped": "<KEY> holds no value ... wf secret login codex-ci"}`, the message also on stderr, the command never starts. Without the flag it fails with exit 2.
@@ -40,14 +40,7 @@ The test never touches the vault. The launcher does (`clis/mimic/cli/src/exec_ve
 
 ## The CI job
 
-`pipeline.yml` job `codex-session-proof`, in the backend build and deploy workflow's run (`stages: deploy`), after `integration-tests` (it runs when that passed or was skipped):
-
-- Only `github.event_name == 'push'` on `refs/heads/dev` of a repository that is not a fork, at the head of dev (`plan.outputs.is_head`), when the service stage runs; the repository variable `CODEX_CI_PROOF=off` switches it off. No pull request, dispatch or fork path reaches it.
-- `concurrency: group: codex-ci-login, cancel-in-progress: false`: one job holds the login at a time across every run; a pending job is replaced by a newer one (it ends cancelled, never started), a running one is never cancelled.
-- Keys: `CODEX_CI_OAUTH_JSON_B64` plus the usage pair (`job-scopes.json`, `pipeline.yml:codex-session-proof`, scope `ci-deploy`), read only by the verb in the one step that holds the vault token.
-- The pinned binary comes from `tooling/real-backends/run_leg.py --install codex --into <dir>` (the sha256 of `tooling/mimic-drivers/provision/real-agents-pin.json`).
-- The model: the repository variable `CODEX_CI_MODEL` (read as `WF_CODEX_CI_MODEL`); empty means the account's default. Set it to the cheapest model the account lists. No model name is in the code.
-- Output: the step summary (the skip reason, or exit, write-back outcome and the tail of the log), the artifact `codex-session-proof` (the result shape, 14 days).
+None: the CI job that ran this proof (`codex-session-proof`) was removed on 16 Dec 2026 with the workflow that carried it. The verb (`wf mimic exec --clis real:codex-ci`) and the login write-back still work when run by hand.
 
 ## Run it by hand against a stub
 

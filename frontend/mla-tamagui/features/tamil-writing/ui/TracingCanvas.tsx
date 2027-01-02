@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 import { recordReviewRender } from './reviewRenderCounts';
 import { TracingCanvasSkia } from './TracingCanvasSkia';
-import { TracingCanvasSvg, type TracingCanvasProps } from './TracingCanvasSvg';
+import { TracingCanvasSvg } from './TracingCanvasSvg';
+import type { TracingCanvasProps } from './useTracingPad';
 
 const Renderer = process.env.EXPO_PUBLIC_TAMIL_CANVAS === 'skia' ? TracingCanvasSkia : TracingCanvasSvg;
 const subscribeNever = () => () => undefined;

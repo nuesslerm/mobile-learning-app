@@ -6,6 +6,8 @@ use std::time::Duration;
 
 fn request(port: u16, head: &str, body: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
     write!(stream, "{head} HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     let mut out = String::new();
     stream.read_to_string(&mut out).unwrap();
@@ -16,7 +18,7 @@ fn start() -> u16 {
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let store = Arc::new(LogStore::new(None).unwrap());
     std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, None, Default::default()).unwrap());
-    std::thread::sleep(Duration::from_millis(200));
+    waits::wait_until("perf stream listener", Duration::from_secs(5), || TcpStream::connect(("127.0.0.1", port)).ok()).unwrap();
     port
 }
 
@@ -24,7 +26,6 @@ fn start() -> u16 {
 fn given_a_waiting_viewer_when_samples_are_posted_then_the_poll_returns_them_at_once_and_the_summary_counts_them() {
     let port = start();
     let waiting = std::thread::spawn(move || request(port, "GET /poll?from=0", ""));
-    std::thread::sleep(Duration::from_millis(300));
     let posted = request(port, "POST /samples", r#"[{"t":1,"jsFps":58,"uiFps":60,"cpu":12,"memMb":50,"commits":3,"renders":9,"renderMs":2.5,"top":[{"name":"render","selfMs":4}]}]"#);
     assert!(posted.contains(r#"{"ok":true}"#), "{posted}");
     let polled = waiting.join().unwrap();
@@ -48,7 +49,7 @@ fn given_a_site_directory_when_the_root_is_requested_then_its_index_is_served_an
     let store = Arc::new(LogStore::new(None).unwrap());
     let site = Some(dir.clone());
     std::thread::spawn(move || server::serve(&format!("127.0.0.1:{port}"), store, site, Default::default()).unwrap());
-    std::thread::sleep(Duration::from_millis(200));
+    waits::wait_until("perf stream listener", Duration::from_secs(5), || TcpStream::connect(("127.0.0.1", port)).ok()).unwrap();
     assert!(request(port, "GET /", "").contains("<h1>dash</h1>"));
     assert!(request(port, "GET /../Cargo.toml", "").starts_with("HTTP/1.1 404"));
 }

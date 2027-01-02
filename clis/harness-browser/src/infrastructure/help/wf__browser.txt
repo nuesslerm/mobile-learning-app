@@ -7,12 +7,13 @@ failure {ok:false, ..., error, next} with exit 1; a usage error {ok:false, error
 and ignored. `wf browser <command> --help` prints one in full.
 
 Devices:
-  start-device --device N [--screen-size P] [--frame F] [--color-scheme S] [--tailnet] [--plain] [--headless]
+  start-device --device N [--screen-size P] [--orientation portrait|landscape] [--frame F] [--color-scheme S] [--tailnet] [--plain] [--headless]
                          opens session N (starts the daemon when none runs)
   stop-device [--device N | --all]
                          closes the session, or every session
   list-devices           the daemon, the open sessions (with the pid of a test that owns one) and the screen presets
   hierarchy [--device N] [--interactive] [--diff] inspect elements or changes
+  layers --id T [--page] | --member M | --screen [--out F]    one element, or the screen, as a tree of drawn layers
   set-camera-input <file> [--grant-permission] [--device N] supplies a test image or video to the session's camera
 
 Tests:

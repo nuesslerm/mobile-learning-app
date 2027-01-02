@@ -1,16 +1,29 @@
 //! Request parsing, routing and responses.
 use crate::infrastructure::socket;
-use serde_json::{json, Value};
-use std::io::{Read, Write};
+use serde_json::{Value, json};
 use serve_lifecycle::traffic::Stream;
+use std::io::{Read, Write};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;
 use t3_contracts::wire;
-use t3_core::usecases::attachments::{ASSET_PREFIX, MAX_UPLOAD_BYTES, UPLOAD_PREFIX};
-use t3_core::usecases::history::EnvironmentRequest;
-use t3_core::usecases::voice::MAX_BODY_BYTES as MAX_VOICE_BYTES;
+use t3_contracts::environment::ORCHESTRATION_PROTOCOL_HEADER;
 use t3_core::{Refusal, Service};
+use t3_core::application::access::gates::EnvironmentRequest;
+use t3_core::application::access::guests::{RedeemGuestLink, SubmitAsGuest};
+use t3_core::application::access::pairing::MintPairingCode;
+use t3_core::application::access::sessions::{ExchangePairingCode, IssueTicket, OpenBrowserSession, ReadSession, RevokeClient, RevokeOtherClients, RevokePairingLink};
+use t3_core::application::attachments::{ASSET_PREFIX, MAX_UPLOAD_BYTES, OpenAsset, ReadAsset, UPLOAD_PREFIX, UploadAttachment};
+use t3_core::application::host::machine::DescribeServer;
+use t3_core::application::mobile::checkouts::{EditCheckoutNote, LinkCheckoutPullRequest, ListCheckoutBranches, ReadCheckoutChanges, ReadCheckoutCommit, ReadCheckoutFile, ReadCheckoutHistory, ReadCheckoutPullRequest, ReadThreadCheckout, SwitchCheckoutBranch};
+use t3_core::application::mobile::preferences::EditWorkspacePreferences;
+use t3_core::application::mobile::sessions::ReadSessionContext;
+use t3_core::application::mobile::tabs::{EditWorkspaceTabs, SendTerminalImage};
+use t3_core::application::mobile::workspaces::{EditDisclosure, EditWorkspace, ListAgents, ListWorkspaces, ReadHome, ReadWorkspaceStatuses};
+use t3_core::application::pull_requests::one::DownloadPullRequestDiff;
+use t3_core::application::threads::history::{ReadHistory, ReadTranscript};
+use t3_core::application::threads::snapshots::{ReadProjects, ReadShell, ReadThread};
+use t3_core::application::voice::{CancelVoiceDownload, DownloadVoiceModel, ListVoiceModels, MAX_BODY_BYTES as MAX_VOICE_BYTES, ReadVoiceStatus, RefuseLongRecording, SelectVoiceModel, TranscribeVoice};
+use t3_core::ports::NoteAction;
 
 const MAX_HEAD: usize = 16 * 1024;
 const MAX_BODY: usize = 64 * 1024;
@@ -20,6 +33,7 @@ const UPLOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const HOOKS: &str = "/api/hooks/";
 /// `GET /api/orchestration/threads/:threadId/history` and `.../transcript`.
 const THREADS: &str = "/api/orchestration/threads/";
+const MOBILE: &str = "/api/mobile/";
 const VOICE_TRANSCRIBE: &str = "/api/voice/transcribe";
 
 pub struct Request {
@@ -35,6 +49,10 @@ pub struct Request {
 impl Request {
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+
+    fn param(&self, name: &str) -> Option<&str> {
+        self.query.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
     }
 }
 
@@ -182,7 +200,7 @@ fn respond_empty(stream: &mut Stream, status: u16) {
 
 /// `GET /api/assets/<token>/<name>`: the headers from what the attachment is, then its bytes chunk by chunk as the agent API gives them.
 fn send_asset(stream: &mut Stream, svc: &Service, token: &str) {
-    let asset = match svc.asset_open(token) {
+    let asset = match svc.run(OpenAsset(token)) {
         Ok(asset) => asset,
         Err(failure) => return respond_text(stream, failure.status, &failure.text),
     };
@@ -200,7 +218,7 @@ fn send_asset(stream: &mut Stream, svc: &Service, token: &str) {
     let (mut offset, mut done) = (asset.first.len() as u64, asset.eof);
     while !done {
         // A failure part way ends the connection short of its Content-Length, which a client reads as a failed download
-        let Ok((bytes, eof)) = svc.asset_read(&asset.id, offset) else { return };
+        let Ok((bytes, eof)) = svc.run(ReadAsset { id: &asset.id, offset }) else { return };
         if bytes.is_empty() || stream.write_all(&bytes).is_err() {
             return;
         }
@@ -243,14 +261,7 @@ fn refused(stream: &mut Stream, r: Refusal, extra: &str) {
     respond_with(stream, r.status, &r.body, extra);
 }
 
-fn voice_answer(stream: &mut Stream, answer: Result<Value, Refusal>) {
-    match answer {
-        Ok(body) => respond(stream, 200, &body),
-        Err(r) => refused(stream, r, ""),
-    }
-}
-
-fn guest_error(stream: &mut Stream, r: t3_core::usecases::guest::GuestRefusal) {
+fn guest_error(stream: &mut Stream, r: t3_core::application::access::guests::GuestRefusal) {
     respond_with(stream, r.status, &json!({"reason": r.reason, "message": r.message}), NO_STORE);
 }
 
@@ -262,7 +273,7 @@ fn cookie<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
 /// `204` with the guest's session cookie: one per share, readable by no script, sent only to the guest routes.
 fn respond_joined(stream: &mut Stream, share: &str, token: &str) {
     record_status(204);
-    let head = format!("HTTP/1.1 204 No Content\r\n{COMMON}{NO_STORE}Set-Cookie: t3_guest_{share}={token}; HttpOnly; Secure; SameSite=Strict; Path=/api/guest; Max-Age={}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", t3_core::usecases::guest::TTL_MS / 1000);
+    let head = format!("HTTP/1.1 204 No Content\r\n{COMMON}{NO_STORE}Set-Cookie: t3_guest_{share}={token}; HttpOnly; Secure; SameSite=Strict; Path=/api/guest; Max-Age={}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", t3_core::application::access::guests::TTL_MS / 1000);
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.flush());
 }
 
@@ -306,6 +317,244 @@ fn route_name(path: &str) -> &str {
     }
 }
 
+fn answer(stream: &mut Stream, result: Result<Value, Refusal>, extra: &str) {
+    match result {
+        Ok(body) => respond_with(stream, 200, &body, extra),
+        Err(r) => refused(stream, r, extra),
+    }
+}
+
+fn no_route(stream: &mut Stream) {
+    respond(stream, 404, &json!({"code": "not_found", "message": "No such route."}));
+}
+
+/// What a POST sends and a GET does not; none when the body was refused and answered.
+fn change(stream: &mut Stream, request: &Request) -> Option<Option<Value>> {
+    if request.method == "POST" {
+        json_object(stream, request).map(Some)
+    } else {
+        Some(None)
+    }
+}
+
+fn token_form(request: &Request) -> Vec<(String, String)> {
+    if !request.header("content-type").is_some_and(|t| t.contains("json")) {
+        return pairs(&String::from_utf8_lossy(&request.body));
+    }
+    let Ok(Value::Object(fields)) = serde_json::from_slice::<Value>(&request.body) else { return Vec::new() };
+    fields.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string()))).collect()
+}
+
+fn auth_routes(stream: &mut Stream, request: &Request, svc: &Service) {
+    let auth = request.header("authorization");
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/api/auth/session") => respond(stream, 200, &svc.answer(ReadSession(auth))),
+        ("POST", "/oauth/token") => answer(stream, svc.run(ExchangePairingCode(&token_form(request))), NO_STORE),
+        ("POST", "/api/auth/websocket-ticket") => answer(stream, svc.run(IssueTicket { header: auth, use_: "rpc" }), NO_STORE),
+        ("POST", "/api/auth/pairing-token") => {
+            if !is_json(request) {
+                return respond_unsupported(stream);
+            }
+            let body = if request.body.is_empty() { Some(json!({})) } else { serde_json::from_slice::<Value>(&request.body).ok().filter(Value::is_object) };
+            let Some(body) = body else { return respond_bare(stream, 400) };
+            answer(stream, svc.run(MintPairingCode { header: auth, body: &body }), NO_STORE);
+        }
+        ("POST", path @ ("/api/auth/browser-session" | "/api/auth/clients/revoke" | "/api/auth/pairing-links/revoke")) => {
+            let Some(body) = json_object(stream, request) else { return };
+            let result = match path {
+                "/api/auth/browser-session" => svc.run(OpenBrowserSession(&body)),
+                "/api/auth/clients/revoke" => svc.run(RevokeClient { header: auth, body: &body }),
+                _ => svc.run(RevokePairingLink { header: auth, body: &body }),
+            };
+            answer(stream, result, "");
+        }
+        ("POST", "/api/auth/clients/revoke-others") => answer(stream, svc.run(RevokeOtherClients(auth)), ""),
+        ("POST", path) => match path.strip_prefix("/api/auth/websocket-ticket/") {
+            Some(use_) => answer(stream, svc.run(IssueTicket { header: auth, use_ }), NO_STORE),
+            None => no_route(stream),
+        },
+        _ => no_route(stream),
+    }
+}
+
+fn notes(stream: &mut Stream, request: &Request, svc: &Service) {
+    let auth = request.header("authorization");
+    if request.method == "GET" {
+        let action = NoteAction::Read { path: request.param("path").unwrap_or("").into() };
+        return answer(stream, svc.run(EditCheckoutNote { auth, checkout: request.param("checkout").unwrap_or(""), action }), NO_STORE);
+    }
+    let Some(body) = json_object(stream, request) else { return };
+    let action = if request.method == "POST" {
+        NoteAction::Create
+    } else if let (Some(path), Some(previous), Some(content)) = (body["path"].as_str(), body["previous"].as_str(), body["content"].as_str()) {
+        NoteAction::Save { path: path.into(), previous: previous.into(), content: content.into() }
+    } else {
+        return refused(stream, Refusal { status: 422, body: Value::Null }, NO_STORE);
+    };
+    answer(stream, svc.run(EditCheckoutNote { auth, checkout: body["checkout"].as_str().unwrap_or(""), action }), NO_STORE);
+}
+
+fn source_control(stream: &mut Stream, request: &Request, svc: &Service, view: &str) {
+    let auth = request.header("authorization");
+    let checkout = request.param("checkout");
+    let result = match (request.method.as_str(), view) {
+        ("GET", "checkout") => {
+            let Some(thread) = request.param("thread").filter(|id| !id.is_empty()) else { return respond(stream, 400, &json!({})) };
+            return answer(stream, svc.run(ReadThreadCheckout { auth, thread, selected: checkout }), NO_STORE);
+        }
+        ("POST", "pull-request") => {
+            let Some(body) = json_object(stream, request) else { return };
+            return answer(stream, svc.run(LinkCheckoutPullRequest { auth, body }), NO_STORE);
+        }
+        ("POST", "branches") => {
+            let Some(body) = json_object(stream, request) else { return };
+            return answer(stream, svc.run(SwitchCheckoutBranch { auth, body }), NO_STORE);
+        }
+        ("GET", "pull-request") => svc.run(ReadCheckoutPullRequest { auth, checkout }),
+        ("GET", "branches") => svc.run(ListCheckoutBranches { auth, checkout }),
+        ("GET", "file") => svc.run(ReadCheckoutFile { auth, checkout, head: request.param("head"), base: request.param("base"), path: request.param("path"), old_path: request.param("oldPath") }),
+        ("GET", "commit") => svc.run(ReadCheckoutCommit { auth, checkout, sha: request.param("sha") }),
+        ("GET", "changes") => svc.run(ReadCheckoutChanges { auth, checkout }),
+        ("GET", "history") => svc.run(ReadCheckoutHistory { auth, checkout, head: request.param("head"), base: request.param("base"), offset: request.param("offset") }),
+        _ => return no_route(stream),
+    };
+    match result {
+        Ok(body) => source_control_response(stream, request, body),
+        Err(r) => refused(stream, r, NO_STORE),
+    }
+}
+
+fn mobile_routes(stream: &mut Stream, request: &Request, svc: &Service, route: &str) {
+    let auth = request.header("authorization");
+    if let Some(view) = route.strip_prefix("source-control/") {
+        return source_control(stream, request, svc, view);
+    }
+    match (request.method.as_str(), route) {
+        ("GET" | "POST", "workspace-tabs") => {
+            let Some(mutation) = change(stream, request) else { return };
+            answer(stream, svc.run(EditWorkspaceTabs { auth, checkout: request.param("checkout").unwrap_or(""), body: mutation }), NO_STORE);
+        }
+        ("POST", "terminal-images") => answer(stream, svc.run(SendTerminalImage { auth, checkout: request.param("checkout").unwrap_or(""), jpeg: &request.body }), NO_STORE),
+        ("GET" | "POST" | "PUT", "notes") => notes(stream, request, svc),
+        ("GET", "agents") => answer(stream, svc.run(ListAgents(auth)), NO_STORE),
+        ("GET", "home") => answer(stream, svc.run(ReadHome(auth)), NO_STORE),
+        ("GET", "workspace-statuses") => answer(stream, svc.run(ReadWorkspaceStatuses(auth)), NO_STORE),
+        ("POST", "workspaces") => {
+            let Some(body) = json_object(stream, request) else { return };
+            answer(stream, svc.run(EditWorkspace { auth, body }), NO_STORE);
+        }
+        ("GET", "workspaces") => answer(stream, svc.run(ListWorkspaces { auth, checkout: request.param("checkout") }), NO_STORE),
+        ("GET" | "POST", "workspace-disclosure") => {
+            let Some(edit) = change(stream, request) else { return };
+            answer(stream, svc.run(EditDisclosure { auth, edit: edit.as_ref() }), NO_STORE);
+        }
+        ("GET" | "POST", "workspace-preferences") => {
+            let Some(patch) = change(stream, request) else { return };
+            answer(stream, svc.run(EditWorkspacePreferences { authorization: auth, patch: patch.as_ref() }), "");
+        }
+        _ => no_route(stream),
+    }
+}
+
+fn guest_routes(stream: &mut Stream, request: &Request, svc: &Service) {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("POST", "/api/guest/redeem") => {
+            let Some(body) = json_object(stream, request) else { return };
+            match svc.run(RedeemGuestLink(&body)) {
+                Ok((token, share)) => respond_joined(stream, &share, &token),
+                Err(r) => guest_error(stream, r),
+            }
+        }
+        ("POST", "/api/guest/messages") => {
+            let Some(body) = json_object(stream, request) else { return };
+            let share = request.param("share").unwrap_or("");
+            let session = cookie(request, &format!("t3_guest_{share}")).unwrap_or("");
+            match svc.run(SubmitAsGuest { session, share_param: share, body: &body }) {
+                Ok(()) => respond_with(stream, 204, &Value::Null, NO_STORE),
+                Err(r) => guest_error(stream, r),
+            }
+        }
+        _ => no_route(stream),
+    }
+}
+
+fn voice_routes(stream: &mut Stream, request: &Request, svc: &Service) {
+    let auth = request.header("authorization");
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/api/voice/status") => answer(stream, svc.run(ReadVoiceStatus(auth)), ""),
+        ("GET", "/api/voice/models") => answer(stream, svc.run(ListVoiceModels { authorization: auth, query: &request.query }), ""),
+        ("POST", path @ ("/api/voice/models/select" | "/api/voice/models/download" | "/api/voice/models/cancel")) => {
+            if !is_json(request) {
+                return respond_unsupported(stream);
+            }
+            let result = match path {
+                "/api/voice/models/select" => svc.run(SelectVoiceModel { authorization: auth, body: &request.body }),
+                "/api/voice/models/download" => svc.run(DownloadVoiceModel { authorization: auth, body: &request.body }),
+                _ => svc.run(CancelVoiceDownload { authorization: auth, body: &request.body }),
+            };
+            answer(stream, result, "");
+        }
+        ("POST", VOICE_TRANSCRIBE) => {
+            if !is_octet_stream(request) {
+                return respond_unsupported(stream);
+            }
+            if request.oversized {
+                return refused(stream, svc.answer(RefuseLongRecording(auth)), "");
+            }
+            answer(stream, svc.run(TranscribeVoice { authorization: auth, body: &request.body }), "");
+        }
+        _ => no_route(stream),
+    }
+}
+
+fn thread_routes(stream: &mut Stream, request: &Request, svc: &Service, route: &str) {
+    let env = environment(request);
+    let on = |name: &str| request.query.iter().any(|(key, value)| key == name && value == "1");
+    let result = match route.split_once('/') {
+        Some((thread, "history")) => svc.run(ReadHistory { request: &env, thread: &percent_decode(thread), query: &request.query }),
+        Some((thread, "transcript")) => svc.run(ReadTranscript { request: &env, thread: &percent_decode(thread) }),
+        Some((thread, "session-context")) => svc.run(ReadSessionContext { request: &env, thread: &percent_decode(thread), saved_tabs: on("savedTabs") }),
+        Some((thread, "bounded")) => svc.run(ReadThread { request: &env, thread: &percent_decode(thread), include_layout: on("rcaChatLayout") }),
+        _ => return no_route(stream),
+    };
+    answer(stream, result, "");
+}
+
+fn environment(request: &Request) -> EnvironmentRequest<'_> {
+    EnvironmentRequest { authorization: request.header("authorization"), protocol: request.header(ORCHESTRATION_PROTOCOL_HEADER) }
+}
+
+fn names_a_hook(path: &str) -> bool {
+    path.strip_prefix(HOOKS).and_then(|rest| rest.split_once('/')).is_some_and(|(hook, token)| !hook.is_empty() && !token.is_empty() && !token.contains('/'))
+}
+
+fn environment_routes(stream: &mut Stream, request: &Request, svc: &Service) {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET" | "POST" | "PUT" | "PATCH", path) if names_a_hook(path) => respond_with(stream, 404, &json!({"error": "hook_not_found"}), "x-t3-hook-outcome: not_found\r\n"),
+        ("GET", "/api/projects") => answer(stream, svc.run(ReadProjects(request.header("authorization"))), ""),
+        ("GET", "/api/orchestration/shell") => answer(stream, svc.run(ReadShell(&environment(request))), ""),
+        ("POST", "/api/pull-requests/diff") => {
+            if !is_json(request) {
+                return respond_unsupported(stream);
+            }
+            answer(stream, svc.run(DownloadPullRequestDiff { request: &environment(request), body: &request.body }), "");
+        }
+        ("GET", path) if path.starts_with(THREADS) => thread_routes(stream, request, svc, &path[THREADS.len()..]),
+        ("POST", path) if path.starts_with(&format!("{UPLOAD_PREFIX}/")) => {
+            let length = request.header("content-length").and_then(|v| v.parse::<u64>().ok());
+            match svc.run(UploadAttachment { token: &path[UPLOAD_PREFIX.len() + 1..], body: &request.body, content_length: length }) {
+                Ok(()) => respond_empty(stream, 204),
+                Err(failure) => respond_text(stream, failure.status, &failure.text),
+            }
+        }
+        ("GET", path) if path.starts_with(&format!("{ASSET_PREFIX}/")) => match path[ASSET_PREFIX.len() + 1..].split_once('/') {
+            Some((token, _name)) if !token.is_empty() => send_asset(stream, svc, token),
+            _ => respond_text(stream, 404, "Not Found"),
+        },
+        _ => no_route(stream),
+    }
+}
+
 pub fn handle(mut stream: Stream, svc: &Service, stop: &AtomicBool) {
     // Accepted sockets can inherit the listener's nonblocking mode on macOS.
     if stream.set_nonblocking(false).is_err() {
@@ -318,195 +567,11 @@ pub fn handle(mut stream: Stream, svc: &Service, stop: &AtomicBool) {
     };
     let method = match request.method.as_str() { m @ ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS") => m, _ => "OTHER" };
     let span = tracing::info_span!("t3.http", otel.name = %format!("t3.http.{method} {}", route_name(&request.path)), http.response.status_code = tracing::field::Empty).entered();
-    let auth = request.header("authorization");
     match (request.method.as_str(), request.path.as_str()) {
         ("OPTIONS", _) => respond(&mut stream, 204, &Value::Null),
         ("GET", "/health") => respond(&mut stream, 200, &json!({"ok": true, "service": "t3-serve", "version": env!("CARGO_PKG_VERSION"), "commit": std::env::var("GIT_COMMIT").ok().filter(|c| !c.is_empty()).unwrap_or_else(|| "unknown".into())})),
-        ("GET", "/.well-known/t3/environment") => respond(&mut stream, 200, &svc.descriptor()),
-        ("GET", "/api/auth/session") => respond(&mut stream, 200, &svc.session(auth)),
-        ("POST", "/oauth/token") => {
-            let form = if request.header("content-type").is_some_and(|t| t.contains("json")) {
-                serde_json::from_slice::<Value>(&request.body).ok().and_then(|v| v.as_object().cloned()).map(|o| o.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string()))).collect()).unwrap_or_default()
-            } else {
-                pairs(&String::from_utf8_lossy(&request.body))
-            };
-            match svc.exchange(&form) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", path) if path == "/api/auth/websocket-ticket" || path.starts_with("/api/auth/websocket-ticket/") => {
-            let use_ = path.strip_prefix("/api/auth/websocket-ticket/").unwrap_or("rpc");
-            match svc.ticket(auth, use_) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", "/api/auth/pairing-token") => {
-            if !is_json(&request) {
-                return respond_unsupported(&mut stream);
-            }
-            let body = if request.body.is_empty() { Some(json!({})) } else { serde_json::from_slice::<Value>(&request.body).ok().filter(Value::is_object) };
-            let Some(body) = body else { return respond_bare(&mut stream, 400) };
-            match svc.pairing_credential(auth, &body) {
-                Ok(answer) => respond_with(&mut stream, 200, &answer, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", path @ ("/api/auth/browser-session" | "/api/auth/clients/revoke" | "/api/auth/pairing-links/revoke")) => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            let answer = match path {
-                "/api/auth/browser-session" => svc.browser_session(&body),
-                "/api/auth/clients/revoke" => svc.revoke_client(auth, &body),
-                _ => svc.revoke_pairing_link(auth, &body),
-            };
-            match answer {
-                Ok(body) => respond(&mut stream, 200, &body),
-                Err(r) => refused(&mut stream, r, ""),
-            }
-        }
-        ("POST", "/api/auth/clients/revoke-others") => match svc.revoke_other_clients(auth) {
-            Ok(body) => respond(&mut stream, 200, &body),
-            Err(r) => refused(&mut stream, r, ""),
-        },
-        ("GET" | "POST" | "PUT" | "PATCH", path) if path.strip_prefix(HOOKS).and_then(|rest| rest.split_once('/')).is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && !b.contains('/')) => {
-            respond_with(&mut stream, 404, &json!({"error": "hook_not_found"}), "x-t3-hook-outcome: not_found\r\n")
-        }
-        ("GET", "/api/mobile/source-control/checkout") => {
-            let param = |name: &str| request.query.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str());
-            let Some(thread) = param("thread").filter(|id| !id.is_empty()) else { return respond(&mut stream, 400, &json!({})); };
-            match svc.thread_checkout_http(auth, thread, param("checkout")) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET" | "POST", "/api/mobile/workspace-tabs") => {
-            let checkout = request.query.iter().find(|(k, _)| k == "checkout").map(|(_,v)| v.as_str()).unwrap_or("");
-            let mutation = if request.method == "POST" {
-                let Some(body) = json_object(&mut stream, &request) else { return };
-                Some(body)
-            } else { None };
-            match svc.workspace_tabs_http(auth, checkout, mutation) {
-                Ok(layout) => respond_with(&mut stream, 200, &layout, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", "/api/mobile/terminal-images") => {
-            let checkout = request.query.iter().find(|(k,_)| k=="checkout").map(|(_,v)|v.as_str()).unwrap_or("");
-            match svc.terminal_image(auth, checkout, &request.body) {
-                Ok(image) => respond_with(&mut stream, 200, &image, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET", "/api/mobile/notes") => {
-            let query = |key: &str| request.query.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or("");
-            let action = t3_core::ports::NoteAction::Read { path: query("path").into() };
-            match svc.checkout_note_http(auth, query("checkout"), action) {
-                Ok(doc) => respond_with(&mut stream, 200, &doc, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        (method @ ("POST" | "PUT"), "/api/mobile/notes") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            let action = if method == "POST" {
-                t3_core::ports::NoteAction::Create
-            } else if let (Some(path), Some(previous), Some(content)) = (body["path"].as_str(), body["previous"].as_str(), body["content"].as_str()) {
-                t3_core::ports::NoteAction::Save { path: path.into(), previous: previous.into(), content: content.into() }
-            } else {
-                return refused(&mut stream, Refusal::bare(422), NO_STORE);
-            };
-            match svc.checkout_note_http(auth, body["checkout"].as_str().unwrap_or(""), action) {
-                Ok(doc) => respond_with(&mut stream, 200, &doc, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET", "/api/mobile/agents") => match svc.mobile_agents_http(auth) {
-            Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-            Err(r) => refused(&mut stream, r, NO_STORE),
-        },
-        ("GET", "/api/mobile/home") => match svc.mobile_home_http(auth) {
-            Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-            Err(r) => refused(&mut stream, r, NO_STORE),
-        },
-        ("GET", path @ ("/api/mobile/source-control/history" | "/api/mobile/source-control/commit" | "/api/mobile/source-control/changes" | "/api/mobile/source-control/file" | "/api/mobile/source-control/branches" | "/api/mobile/source-control/pull-request")) => {
-            let param = |key: &str| request.query.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
-            let result = if path.ends_with("/pull-request") {
-                svc.checkout_pull_request_http(auth, param("checkout"))
-            } else if path.ends_with("/branches") {
-                svc.checkout_branches_http(auth, param("checkout"))
-            } else if path.ends_with("/file") {
-                svc.checkout_file_http(auth, param("checkout"), param("head"), param("base"), param("path"), param("oldPath"))
-            } else if path.ends_with("/commit") {
-                svc.checkout_commit_http(auth, param("checkout"), param("sha"))
-            } else if path.ends_with("/changes") {
-                svc.checkout_changes_http(auth, param("checkout"))
-            } else {
-                svc.checkout_history_http(auth, param("checkout"), param("head"), param("base"), param("offset"))
-            };
-            match result {
-                Ok(body) => source_control_response(&mut stream, &request, body),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", "/api/mobile/source-control/pull-request") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            match svc.link_checkout_pull_request_http(auth, body) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", "/api/mobile/source-control/branches") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            match svc.switch_checkout_branch_http(auth, body) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET", "/api/mobile/workspace-statuses") => {
-            match svc.workspace_statuses_http(auth) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("POST", "/api/mobile/workspaces") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            match svc.edit_mobile_workspace(auth, body) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET", "/api/mobile/workspaces") => {
-            let checkout = request.query.iter().find(|(k, _)| k == "checkout").map(|(_, v)| v.as_str());
-            match svc.mobile_workspaces_http(auth, checkout) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET" | "POST", "/api/mobile/workspace-disclosure") => {
-            let change = if request.method == "POST" {
-                let Some(body) = json_object(&mut stream, &request) else { return };
-                Some(body)
-            } else { None };
-            match svc.workspace_disclosure_http(auth, change.as_ref()) {
-                Ok(body) => respond_with(&mut stream, 200, &body, NO_STORE),
-                Err(r) => refused(&mut stream, r, NO_STORE),
-            }
-        }
-        ("GET" | "POST", "/api/mobile/workspace-preferences") => {
-            let patch = if request.method == "POST" {
-                let Some(body) = json_object(&mut stream, &request) else { return };
-                Some(body)
-            } else { None };
-            match svc.workspace_preferences_http(auth, patch.as_ref()) {
-                Ok(body) => respond(&mut stream, 200, &body),
-                Err(r) => refused(&mut stream, r, ""),
-            }
-        }
-        ("GET", "/api/projects") => match svc.projects_snapshot_http(auth) {
-            Ok(body) => respond(&mut stream, 200, &body),
-            Err(r) => refused(&mut stream, r, ""),
-        },
-        ("GET", "/api/preview-stream/ws") => match svc.preview_viewer(&request.query) {
+        ("GET", "/.well-known/t3/environment") => respond(&mut stream, 200, &svc.answer(DescribeServer)),
+        ("GET", "/api/preview-stream/ws") => match svc.view_preview(&request.query) {
             Ok(viewer) => socket::preview(stream, &request, viewer, stop, span),
             Err(r) => refused(&mut stream, r, NO_STORE),
         },
@@ -514,87 +579,12 @@ pub fn handle(mut stream: Stream, svc: &Service, stop: &AtomicBool) {
             Ok(connection) => socket::upgrade(stream, &request, connection, stop, span),
             Err(r) => refused(&mut stream, r, ""),
         },
-        ("GET", "/api/orchestration/shell") => {
-            let env = EnvironmentRequest { authorization: auth, protocol: request.header(ORCHESTRATION_PROTOCOL_HEADER) };
-            match svc.shell_snapshot_http(&env) {
-                Ok(body) => respond(&mut stream, 200, &body),
-                Err(r) => refused(&mut stream, r, ""),
-            }
-        }
-        ("POST", "/api/pull-requests/diff") => {
-            if !is_json(&request) {
-                return respond_unsupported(&mut stream);
-            }
-            let env = EnvironmentRequest { authorization: auth, protocol: request.header(ORCHESTRATION_PROTOCOL_HEADER) };
-            match svc.pull_request_diff_http(&env, &request.body) {
-                Ok(body) => respond(&mut stream, 200, &body),
-                Err(r) => refused(&mut stream, r, ""),
-            }
-        }
-        ("GET", path) if path.starts_with(THREADS) => {
-            let env = EnvironmentRequest { authorization: auth, protocol: request.header(ORCHESTRATION_PROTOCOL_HEADER) };
-            let answer = match path[THREADS.len()..].split_once('/') {
-                Some((thread, "history")) => svc.thread_history_page(&env, &percent_decode(thread), &request.query),
-                Some((thread, "transcript")) => svc.thread_transcript(&env, &percent_decode(thread)),
-                Some((thread, "session-context")) => svc.session_context_http(&env, &percent_decode(thread), request.query.iter().any(|(key, value)| key == "savedTabs" && value == "1")),
-                Some((thread, "bounded")) => svc.thread_bounded_snapshot(&env, &percent_decode(thread), request.query.iter().any(|(key, value)| key == "rcaChatLayout" && value == "1")),
-                _ => return respond(&mut stream, 404, &json!({"code": "not_found", "message": "No such route."})),
-            };
-            match answer {
-                Ok(body) => respond(&mut stream, 200, &body),
-                Err(r) => refused(&mut stream, r, ""),
-            }
-        }
-        ("POST", "/api/guest/redeem") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            match svc.guest_redeem(&body) {
-                Ok((token, share)) => respond_joined(&mut stream, &share, &token),
-                Err(r) => guest_error(&mut stream, r),
-            }
-        }
-        ("POST", "/api/guest/messages") => {
-            let Some(body) = json_object(&mut stream, &request) else { return };
-            let share = request.query.iter().find(|(k, _)| k == "share").map_or("", |(_, v)| v.as_str());
-            let session = cookie(&request, &format!("t3_guest_{share}")).unwrap_or("");
-            match svc.guest_submit(session, share, &body) {
-                Ok(()) => respond_with(&mut stream, 204, &Value::Null, NO_STORE),
-                Err(r) => guest_error(&mut stream, r),
-            }
-        }
-        ("GET", "/api/voice/status") => voice_answer(&mut stream, svc.voice_status(auth)),
-        ("GET", "/api/voice/models") => voice_answer(&mut stream, svc.voice_models(auth, &request.query)),
-        ("POST", path @ ("/api/voice/models/select" | "/api/voice/models/download" | "/api/voice/models/cancel")) => {
-            if !is_json(&request) {
-                return respond_unsupported(&mut stream);
-            }
-            let answer = match path {
-                "/api/voice/models/select" => svc.voice_select_model(auth, &request.body),
-                "/api/voice/models/download" => svc.voice_download_model(auth, &request.body),
-                _ => svc.voice_cancel_model_download(auth, &request.body),
-            };
-            voice_answer(&mut stream, answer)
-        }
-        ("POST", VOICE_TRANSCRIBE) => {
-            if !is_octet_stream(&request) {
-                return respond_unsupported(&mut stream);
-            }
-            if request.oversized {
-                return refused(&mut stream, svc.voice_body_too_large(auth), "");
-            }
-            voice_answer(&mut stream, svc.voice_transcribe(auth, &request.body))
-        }
-        ("POST", path) if path.starts_with(&format!("{UPLOAD_PREFIX}/")) => {
-            let length = request.header("content-length").and_then(|v| v.parse::<u64>().ok());
-            match svc.attachment_upload(&path[UPLOAD_PREFIX.len() + 1..], &request.body, length) {
-                Ok(()) => respond_empty(&mut stream, 204),
-                Err(failure) => respond_text(&mut stream, failure.status, &failure.text),
-            }
-        }
-        ("GET", path) if path.starts_with(&format!("{ASSET_PREFIX}/")) => match path[ASSET_PREFIX.len() + 1..].split_once('/') {
-            Some((token, _name)) if !token.is_empty() => send_asset(&mut stream, svc, token),
-            _ => respond_text(&mut stream, 404, "Not Found"),
-        },
-        _ => respond(&mut stream, 404, &json!({"code": "not_found", "message": "No such route."})),
+        (_, "/oauth/token") => auth_routes(&mut stream, &request, svc),
+        (_, path) if path.starts_with("/api/auth/") => auth_routes(&mut stream, &request, svc),
+        (_, path) if path.starts_with(MOBILE) => mobile_routes(&mut stream, &request, svc, &path[MOBILE.len()..]),
+        (_, path) if path.starts_with("/api/voice/") => voice_routes(&mut stream, &request, svc),
+        (_, path) if path.starts_with("/api/guest/") => guest_routes(&mut stream, &request, svc),
+        _ => environment_routes(&mut stream, &request, svc),
     }
 }
 

@@ -26,10 +26,15 @@ type Props = {
   panelRef?: Ref<ComponentRef<typeof View>>;
   avoidKeyboard?: boolean;
   keyboardInset?: number;
+  testID?: string;
 };
 
 export function BottomSheet({ visible = true, onDismiss, ...props }: Props) {
   const close = useRef<() => void>(props.onClose);
+  // A sheet that has not opened yet draws no modal: on the web each one is a portal, which a pre-rendered page cannot hold.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!opened) return null;
   return (
     <Modal
       visible={visible}
@@ -53,6 +58,7 @@ function SheetSurface({
   panelRef,
   avoidKeyboard,
   keyboardInset,
+  testID,
   backHandler,
 }: Props & { backHandler: { current: () => void } }) {
   const reduced = useReducedMotionEnabled();
@@ -137,6 +143,7 @@ function SheetSurface({
       />
       <Animated.View
         ref={panelRef}
+        testID={testID}
         accessibilityViewIsModal
         onLayout={measure}
         style={[

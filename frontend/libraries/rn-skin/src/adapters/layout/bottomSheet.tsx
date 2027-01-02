@@ -9,6 +9,10 @@ type Dismiss = (after?: () => void) => void;
 /** A panel that slides up over a dimmed screen; a tap outside, or the system back, slides it away. */
 export function BottomSheet({ visible = true, onDismiss, ...props }: BottomSheetProps) {
   const close = useRef<() => void>(props.onClose);
+  // A sheet that has not opened yet draws no modal: on the web each one is a portal, which a pre-rendered page cannot hold.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  if (!opened) return null;
   return (
     <Modal visible={visible} transparent animationType="none" onDismiss={onDismiss} onRequestClose={() => close.current()}>
       {visible && <SheetSurface {...props} backHandler={close} />}
@@ -16,7 +20,7 @@ export function BottomSheet({ visible = true, onDismiss, ...props }: BottomSheet
   );
 }
 
-function SheetSurface({ children, onClose, onBack, label = 'Dismiss', style, onLayout, panelRef, avoidKeyboard, keyboardInset, backHandler }: Omit<BottomSheetProps, 'visible' | 'onDismiss'> & { backHandler: { current: () => void } }) {
+function SheetSurface({ children, onClose, onBack, label = 'Dismiss', style, onLayout, panelRef, avoidKeyboard, keyboardInset, testID, backHandler }: Omit<BottomSheetProps, 'visible' | 'onDismiss'> & { backHandler: { current: () => void } }) {
   const reduced = useReducedMotion();
   const [progress] = useState(() => new Animated.Value(0));
   const [height, setHeight] = useState(0);
@@ -51,7 +55,7 @@ function SheetSurface({ children, onClose, onBack, label = 'Dismiss', style, onL
     <KeyboardAvoidingSurface style={[styles.overlay, keyboardInset ? { paddingBottom: keyboardInset } : undefined]} enabled={!!avoidKeyboard} behavior={avoidKeyboard && Platform.OS === 'ios' ? 'padding' : undefined}>
       <Animated.View pointerEvents="none" style={[styles.backdrop, { opacity: progress }]} />
       <Pressable accessibilityRole="button" accessibilityLabel={label} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
-      <Animated.View ref={panelRef as React.Ref<ComponentRef<typeof View>> | undefined} onLayout={measure} style={[style, { transform: [{ translateY: height > 0 ? offset : 10000 }] }]}>
+      <Animated.View ref={panelRef as React.Ref<ComponentRef<typeof View>> | undefined} testID={testID} onLayout={measure} style={[style, { transform: [{ translateY: height > 0 ? offset : 10000 }] }]}>
         {children(dismiss) as ReactNode}
       </Animated.View>
     </KeyboardAvoidingSurface>

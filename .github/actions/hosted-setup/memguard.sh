@@ -48,7 +48,7 @@ state_text() {
         echo
         echo "$(basename "$f"), the last test lines of it:"
         # only lines about tests and tasks, never a masked value (`::add-mask::` lines carry them) or a long token-like string: this text is public on a public repository
-        grep -E 'test .* \.\.\. |has been running for over|Running target|^wf: nx cost' "$f" 2> /dev/null | grep -v 'add-mask' | sed -E 's/[A-Za-z0-9+\/=-]{24,}/***/g' | tail -n "${HEARTBEAT_LINES:-8}" | cut -c1-200
+        grep -E 'test .* \.\.\. |has been running for over|Running target|^wf: targets cost' "$f" 2> /dev/null | grep -v 'add-mask' | sed -E 's/[A-Za-z0-9+\/=-]{24,}/***/g' | tail -n "${HEARTBEAT_LINES:-8}" | cut -c1-200
       done
     fi
   } 2> /dev/null

@@ -12,8 +12,8 @@ pub use harness_core::{device, golden, pixelmatch, run, run_report, run_stop, st
 #[cfg(feature = "testing")]
 pub use harness_browser::testing;
 
-/// What the thin binary mounts: the two device nouns, the browser daemon, which `wf browser` starts again through the executable, and
-/// the verb of `wf test` that turns a published run's screenshots into goldens.
+/// What the thin binary mounts: the two device nouns, the browser daemon, which `wf browser` starts again through the executable,
+/// and the verb of `wf test` that turns a published run's screenshots into goldens.
 pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[("android", android::run), ("ios", ios::run), ("browser", browser::run), ("browser-daemon", browser_daemon::run), ("test", run_test)];
 
 /// `wf test goldens <run>`: the words after `test`, for the router of `wf` and the thin binary.

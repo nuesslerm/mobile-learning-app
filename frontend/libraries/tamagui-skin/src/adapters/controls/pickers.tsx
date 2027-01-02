@@ -23,6 +23,7 @@ export function Chip(props: ChipProps) {
       icon={props.icon ? glyph(props.icon) : undefined}
       selected={props.selected}
       size={props.size}
+      strong={props.strong}
       onPress={props.onPress}
       testID={props.testID}
     />

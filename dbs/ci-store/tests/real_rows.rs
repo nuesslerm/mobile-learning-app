@@ -38,7 +38,6 @@ fn given_real_rows_of_every_model_when_read_and_written_back_then_no_field_is_lo
     assert_round_trip::<CiJobResources>("CiJobResources");
     assert_round_trip::<CiStepResources>("CiStepResources");
     assert_round_trip::<CiTaskResources>("CiTaskResources");
-    assert_round_trip::<CiMissReason>("CiMissReason");
     assert_round_trip::<CiJobHitRate>("CiJobHitRate");
 }
 
@@ -54,11 +53,10 @@ async fn given_real_tasks_stored_without_their_derived_columns_when_the_derived_
     std::fs::create_dir_all(&dir).unwrap();
     let store = ci_store::open(&dir.join("real.sqlite")).await.unwrap();
     let real: Vec<CiTask> = rows("CiTask");
-    let bare: Vec<CiTask> = real.iter().cloned().map(|t| CiTask { miss_reason: None, miss_detail: None, cores_used: None, concurrent: None, cpu_avg: None, mem_peak_mb: None, ..t }).collect();
+    let bare: Vec<CiTask> = real.iter().cloned().map(|t| CiTask { cores_used: None, concurrent: None, cpu_avg: None, mem_peak_mb: None, ..t }).collect();
 
     store.write(&CiReport { tasks: bare, ..CiReport::default() }).await.unwrap();
     store.set_task_resources(&rows::<CiTaskResources>("CiTaskResources")).await.unwrap();
-    store.set_miss_reasons(&rows::<CiMissReason>("CiMissReason")).await.unwrap();
 
     let mut read = store.tasks(None, None).await.unwrap();
     let mut expected = real;

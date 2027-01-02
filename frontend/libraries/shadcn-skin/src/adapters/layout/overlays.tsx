@@ -47,7 +47,7 @@ export function Sheet(props: SheetProps) {
 
 export function SheetScroll(props: SheetScrollProps) {
   return (
-    <ScrollView testID={props.testID} contentContainerStyle={props.contentContainerStyle} keyboardShouldPersistTaps={props.tapsReachControls ? 'handled' : 'never'}>
+    <ScrollView testID={props.testID} contentContainerStyle={[styles.scrolled, props.contentContainerStyle]} keyboardShouldPersistTaps={props.tapsReachControls ? 'handled' : 'never'}>
       {props.children}
     </ScrollView>
   );
@@ -232,6 +232,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   handle: { alignItems: 'center', paddingBottom: 8 },
   handleBar: { width: 36, height: 4, borderRadius: 2 },
+  scrolled: { paddingHorizontal: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   headerBody: { flex: 1, minWidth: 0 },
   page: { flex: 1, paddingTop: 12, paddingHorizontal: 16 },

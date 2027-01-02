@@ -165,6 +165,11 @@ export function buildBlockModel(input: { readonly text: string; readonly tree: T
         items.push({ row, locatable: row.movable });
       }
     }
+    addSlots(items, owner, { blockIndex, depth, startGap, cutShort: isRoot && !tree.complete });
+  };
+
+  const addSlots = (items: readonly Item[], owner: Owner | null, block: { blockIndex: number; depth: number; startGap: number; cutShort: boolean }): void => {
+    const { blockIndex, depth, startGap, cutShort } = block;
     // taking the only statement out of a Python block leaves its header without a body, which the engine refuses: such a statement can be a reference but not be moved
     const only = owner !== null && items.length === 1 ? items[0] : undefined;
     if (only) only.row.movable = false;
@@ -178,7 +183,7 @@ export function buildBlockModel(input: { readonly text: string; readonly tree: T
       return;
     }
     add(0, into ?? { before: first.row.range }, into ? startGap : first.row.index, first.locatable && (owner === null || owner.open));
-    items.forEach(({ row, locatable }, index) => add(index + 1, { after: row.range }, row.subtreeEnd, locatable && !(isRoot && !tree.complete && index === items.length - 1)));
+    items.forEach(({ row, locatable }, index) => add(index + 1, { after: row.range }, row.subtreeEnd, locatable && !(cutShort && index === items.length - 1)));
   };
 
   if (tree.root) walk(outline('python', tree.root), null, 0, 0, 0, true);

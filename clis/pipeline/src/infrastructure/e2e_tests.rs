@@ -1,11 +1,9 @@
-//! The e2e tests (`e2e/*.lua`, each a scripted Lua test with a metadata header) and how a change picks them: `wf ci plan tests` lists
-//! them with every other test a push needs, marking the focused ones a change reaches (or all focused ones, or named focused ones), and
-//! `wf test run --stage` runs one stage of such a plan (`test_plan.rs`).
-use wf_kit::args::Parsed;
+//! The e2e tests (`e2e/*.lua`, each a scripted Lua test with a metadata header) and which of them a request names: `wf ci plan tests` lists them
+//! all and marks the focused ones it picked.
+use wf_kit::args::{parse_spec, Parsed, Positional, Spec};
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 /// What an e2e test declares in its header.
 #[derive(Debug, PartialEq, Clone)]
@@ -26,7 +24,7 @@ pub struct E2eTest {
     pub deal_units: bool,
 }
 
-/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its Nx project's name without `e2e-`.
+/// The name of one unit dealt on its own: the test and the unit's `k=v` pairs (`skin-gallery--skin-tamagui`), which is also its project's name without `e2e-`.
 pub fn unit_test_name(test: &str, pairs: &[String]) -> String {
     let tail: String = pairs.iter().map(|a| a.replace(['=', '/', ' '], "-")).collect::<Vec<_>>().join("-");
     format!("{test}--{tail}")
@@ -64,11 +62,6 @@ fn parse_test(path: &str, text: &str, include_candidates: bool) -> Option<E2eTes
         deal_units: get("deal").is_some_and(|v| v == "units"),
         units,
     })
-}
-
-/// The focused tests with a script: focus alone picks what CI runs (owner, 18 Oct), not the files a change touched.
-fn select(runbooks: &[E2eTest]) -> Vec<&E2eTest> {
-    runbooks.iter().filter(|r| r.script.is_some() && r.focus).collect()
 }
 
 /// The repository the queue reads: `WF_TEST_REPO`, the worker's own clone on the VM, or the checkout we run in.
@@ -119,7 +112,7 @@ fn against_for(raw: &str, platform: &str) -> String {
 }
 
 pub(crate) fn git(args: &[&str]) -> Option<String> {
-    Command::new("git").args(args).current_dir(repo()).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    waits::output(Command::new("git").args(args).current_dir(repo()), waits::TOOL_DEADLINE).ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
 pub fn head_sha() -> String {
@@ -143,7 +136,7 @@ fn test_json(r: &E2eTest, selected: bool) -> Value {
     json!({ "name": r.name, "script": r.script, "platform": r.platform, "against": r.against, "focus": r.focus, "selected": selected })
 }
 
-/// Which runbooks a request names: explicit names, `--all`, or those a change touches (`--changed [--base <ref>]`).
+/// Which runbooks a request names: explicit names, or every focused one (`--all`, `--changed`).
 pub fn pick(p: &Parsed, books: &[E2eTest]) -> Result<Vec<usize>, String> {
     let named: Vec<&str> = p.positional.iter().skip(1).map(String::as_str).collect();
     if !named.is_empty() {
@@ -161,198 +154,40 @@ pub fn pick(p: &Parsed, books: &[E2eTest]) -> Result<Vec<usize>, String> {
         }
         return Ok(picked);
     }
-    if p.flag("all") {
+    // focus alone picks what CI runs (owner, 18 Oct), not the files a change touched
+    if p.flag("all") || p.flag("changed") {
         return Ok((0..books.len()).filter(|i| books[*i].script.is_some() && books[*i].focus).collect());
-    }
-    if p.flag("changed") {
-        let picked: HashSet<String> = select(books).iter().map(|r| r.name.clone()).collect();
-        return Ok((0..books.len()).filter(|i| picked.contains(&books[*i].name)).collect());
     }
     Ok(Vec::new())
 }
 
-/// `--base last-green`: the newest commit on dev whose CI run passed, so a run GitHub cancelled or a red one leaves its
-/// tests to the next push; `<sha>~1` when gh cannot answer or none is an ancestor. Default HEAD~1.
-pub(crate) fn resolve_base(raw: Option<&str>, sha: &str) -> String {
-    match raw {
-        None => "HEAD~1".to_string(),
-        Some("last-green") => last_green(sha).unwrap_or_else(|| format!("{sha}~1")),
-        Some(b) => b.to_string(),
-    }
-}
+const LIST: Spec = Spec { values: &["sha", "platform"], flags: &["json", "changed", "all"], positional: Positional::Any, ..Spec::NONE };
 
-/// The workflow file this run belongs to (the caller's, `GITHUB_WORKFLOW_REF` names it): the one hosted workflow's last green is the last run in which every area passed. `ci-compiled-graph.yml` outside Actions.
-fn workflow_file(reference: Option<&str>) -> String {
-    reference.and_then(|r| r.split_once(".github/workflows/")).and_then(|(_, rest)| rest.split('@').next()).filter(|f| f.starts_with("ci-compiled") && f.ends_with(".yml")).map_or_else(|| "ci-compiled-graph.yml".to_string(), str::to_string)
-}
-
-fn last_green(sha: &str) -> Option<String> {
-    let repo_name = std::env::var("GITHUB_REPOSITORY").ok()?;
-    let workflow = workflow_file(std::env::var("GITHUB_WORKFLOW_REF").ok().as_deref());
-    let _span = wf_kit::performance::external("gh");
-    let out = Command::new("gh")
-        .args(["run", "list", "-R", &repo_name, "--workflow", &workflow, "--branch", "dev", "--status", "success", "--limit", "30", "--json", "headSha", "--jq", ".[].headSha"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|o| o.status.success())?;
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(str::trim)
-        .find(|green| !green.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", green, sha]).current_dir(repo()).status().is_ok_and(|s| s.success()))
-        .map(str::to_string)
-}
-
-/// `wf ci plan tests`: every stage's tests as JSON, or the e2e tests with the picked ones marked.
-pub(crate) fn plan(p: &Parsed) -> i32 {
-    let sha = p.val("sha").map(str::to_string).unwrap_or_else(head_sha);
+/// `wf ci plan tests`: every e2e test with a script, each with whether the request picks it.
+pub(crate) fn list(args: &[String]) -> Option<i32> {
+    let words: Vec<String> = std::iter::once("tests".to_string()).chain(args.iter().cloned()).collect();
+    let p = parse_spec(&words, &LIST)?;
     let books = e2e_tests();
-    let mut picked = match pick(p, &books) {
-        Ok(v) => v,
-        Err(e) => {
-            wf_kit::wf_err!("wf: {e}");
-            return 1;
+    let mut picked = match pick(&p, &books) {
+        Ok(picked) => picked,
+        Err(why) => {
+            wf_kit::wf_err!("wf: {why}");
+            return Some(1);
         }
     };
     if let Some(platform) = p.val("platform") {
         picked.retain(|i| books[*i].platform == platform);
     }
-    let scripted: Vec<usize> = (0..books.len()).filter(|i| books[*i].script.is_some()).collect();
-    let rows: Vec<Value> = scripted.iter().map(|i| test_json(&books[*i], picked.contains(i))).collect();
-    // every stage's tests, package tests included (crate::infrastructure::test_plan)
-    let named: Vec<String> = p.positional.iter().skip(1).cloned().collect();
-    let base = resolve_base(p.val("base"), &sha);
-    let scope = if !named.is_empty() {
-        crate::infrastructure::test_plan::Scope::Named(named)
-    } else if p.flag("all") {
-        crate::infrastructure::test_plan::Scope::All
-    } else if p.flag("changed") {
-        match git(&["diff", "--name-only", "--no-renames", "-z", &base, &sha]) {
-            Some(out) => crate::infrastructure::test_plan::Scope::Changed(out.split_terminator('\0').map(str::to_string).collect()),
-            None => {
-                println!("{}", json!({ "error": format!("cannot plan: git diff {base} {sha} failed") }));
-                return 1;
-            }
-        }
+    let scripted = (0..books.len()).filter(|i| books[*i].script.is_some());
+    if p.flag("json") {
+        let tests: Vec<Value> = scripted.map(|i| test_json(&books[i], picked.contains(&i))).collect();
+        println!("{}", json!({ "sha": p.val("sha").map_or_else(head_sha, str::to_string), "tests": tests }));
     } else {
-        crate::infrastructure::test_plan::Scope::Named(Vec::new())
-    };
-    let packages = match crate::infrastructure::verify::planned_packages(&repo()) {
-        Ok(v) => v,
-        Err(e) => {
-            println!("{}", json!({ "error": format!("cannot plan: the workspace packages are unreadable: {e}") }));
-            return 1;
-        }
-    };
-    let mut planned = match crate::infrastructure::test_plan::plan(&repo(), &sha, p.flag("changed").then_some(base.as_str()), &scope, &books, &packages) {
-        Ok(v) => v,
-        Err(e) => {
-            println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-            return 1;
-        }
-    };
-    if let Some(list) = p.val("force") {
-        let names: Vec<String> = list.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect();
-        match crate::infrastructure::test_plan::plan(&repo(), &sha, None, &crate::infrastructure::test_plan::Scope::All, &books, &packages) {
-            Ok(everything) => crate::infrastructure::test_plan::force(&mut planned, &everything, &names),
-            Err(e) => {
-                println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-                return 1;
-            }
+        for i in scripted {
+            println!("{} {} {} {}", if picked.contains(&i) { "*" } else { " " }, books[i].name, books[i].platform, books[i].script.as_deref().unwrap_or(""));
         }
     }
-    if let Some(area) = p.val("area").filter(|a| *a != "all") {
-        if !crate::infrastructure::test_plan::AREAS.contains(&area) {
-            println!("{}", json!({ "error": format!("--area {area}: one of all, {}", crate::infrastructure::test_plan::AREAS.join(", ")) }));
-            return 2;
-        }
-        crate::infrastructure::test_plan::retain_area(&mut planned, area);
-    }
-    planned["tests"] = json!(rows);
-    if p.flag("github-output") {
-        let Some(path) = std::env::var_os("GITHUB_OUTPUT") else {
-            wf_kit::wf_err!("wf: --github-output needs GITHUB_OUTPUT");
-            return 1;
-        };
-        use std::io::Write;
-        let written = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| f.write_all(crate::infrastructure::test_plan::github_output(&planned).as_bytes()));
-        if let Err(e) = written {
-            wf_kit::wf_err!("wf: cannot write GITHUB_OUTPUT: {e}");
-            return 1;
-        }
-    }
-    if p.flag("json") || p.flag("github-output") {
-        println!("{planned}");
-    } else {
-        for i in &scripted {
-            println!("{} {} {} {}", if picked.contains(i) { "*" } else { " " }, books[*i].name, books[*i].platform, books[*i].script.as_deref().unwrap_or(""));
-        }
-    }
-    0
-}
-
-/// `wf test run --stage <stage> [--plan <file>] [other run flags]`: the stage's tests from the plan CI wrote (or, without
-/// `--plan`, from a plan of this commit's change against HEAD~1).
-pub(crate) fn run_stage(args: &[String]) -> i32 {
-    let mut stage = None;
-    let mut plan_file = None;
-    let mut rest = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--stage" => {
-                stage = args.get(i + 1).cloned();
-                i += 2;
-            }
-            "--plan" => {
-                plan_file = args.get(i + 1).cloned();
-                i += 2;
-            }
-            _ => {
-                rest.push(args[i].clone());
-                i += 1;
-            }
-        }
-    }
-    let Some(stage) = stage.filter(|s| crate::infrastructure::test_plan::STAGES.contains(&s.as_str())) else {
-        println!("{}", json!({ "error": "--stage wants one of the plan's stages", "next": crate::infrastructure::test_plan::STAGES.join(" | ") }));
-        return 2;
-    };
-    let plan: Value = match plan_file {
-        Some(f) => match std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()) {
-            Some(v) => v,
-            None => {
-                println!("{}", json!({ "error": format!("cannot read the plan {f}"), "next": "wf ci plan tests --changed --base <ref> --json > plan.json" }));
-                return 1;
-            }
-        },
-        None => {
-            let sha = head_sha();
-            let files: Vec<String> = git(&["diff", "--name-only", "HEAD~1", &sha]).unwrap_or_default().lines().map(str::to_string).collect();
-            let packages = crate::infrastructure::verify::planned_packages(&repo()).unwrap_or_default();
-            match crate::infrastructure::test_plan::plan(&repo(), &sha, Some("HEAD~1"), &crate::infrastructure::test_plan::Scope::Changed(files), &e2e_tests(), &packages) {
-                Ok(v) => v,
-                Err(e) => {
-                    println!("{}", json!({ "error": format!("cannot plan: {e}") }));
-                    return 1;
-                }
-            }
-        }
-    };
-    crate::infrastructure::test_plan::run_stage(&stage, &plan, &rest)
-}
-
-#[cfg(test)]
-mod workflow_file_tests {
-    use super::workflow_file;
-
-    #[test]
-    fn given_the_workflow_ref_of_a_caller_when_the_file_is_read_then_the_hosted_workflow_is_its_own_and_anything_else_is_the_default() {
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/ci-compiled-graph.yml@refs/heads/dev")), "ci-compiled-graph.yml");
-        assert_eq!(workflow_file(Some("o/r/.github/workflows/cold-ci.yml@refs/heads/dev")), "ci-compiled-graph.yml");
-        assert_eq!(workflow_file(None), "ci-compiled-graph.yml");
-    }
+    Some(0)
 }
 
 #[cfg(test)]

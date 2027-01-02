@@ -18,8 +18,9 @@ import { DEFAULT_EDITOR_PREFERENCES } from '../../domain/editor-settings/editorP
 import { resetGroups } from '../../domain/editor-settings/symbolGroups';
 import { useCodeHistoryStore } from '../../state/codeHistoryStore';
 import { useEditorPreferencesStore } from '../../state/editor/editorPreferencesStore';
-import { DEFAULT_SYMBOL_BAR_SHOWN, useSymbolBarStore } from '../../state/editor/symbolBarStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useSymbolBarStore } from '../../state/editor/symbolBarStore';
+import { DEFAULT_RUNNER, DEFAULT_SYMBOL_BAR_SHOWN } from '../../domain/editor-settings/defaults';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
 import { useToolbarConfigStore } from '../../state/toolbarConfigStore';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 

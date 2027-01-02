@@ -3,7 +3,7 @@ packages:
   - clis/*
   - clis/harness-browser/plugins/device-frame-ui
   - dbs/*/ts
-  - frontend/ci-dashboard
+  - frontend/interaction-map
   - frontend/perf-dashboard
   - frontend/feature-kit
   - frontend/mla-tamagui
@@ -17,6 +17,7 @@ packages:
   - frontend/libraries/shadcn-skin
   - frontend/libraries/tamagui-skin
   - frontend/libraries/app-di
+  - frontend/libraries/build-graph
   - frontend/libraries/app-platform
   - frontend/libraries/code-editor-api
   - frontend/libraries/effects
@@ -32,6 +33,7 @@ packages:
   - libraries/hook-runtime
   - libraries/logging/ts
   - libraries/logging/ts-tracing
+  - libraries/use-case/ts
   - frontend/libraries/remote-chat-agent-contracts
   - frontend/libraries/tamagui-design-system
   - frontend/libraries/webview-rpc
@@ -116,6 +118,7 @@ overrides:
   '@react-types/switch': 3.5.17
 
 patchedDependencies:
+  dependency-cruiser@17.4.3: patches/dependency-cruiser@17.4.3.patch
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
   react-native-css-interop@0.2.5: patches/react-native-css-interop@0.2.5.patch
   # lucide-react-native's exports map stops at `.` and `./icons`, both of which

@@ -1,4 +1,7 @@
+pub mod measured;
 pub mod records;
+pub mod regression;
+pub mod report;
 
 #[cfg(test)]
 mod tests {

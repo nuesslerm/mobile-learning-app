@@ -1,0 +1,8 @@
+{
+  "conductor-serve": "conductor-serve",
+  "orca-serve": "orca-serve",
+  "t3": "t3-serve",
+  "exec": "rca-exec",
+  "mimic": "wf-mimic",
+  "knowledge": "knowledge"
+}

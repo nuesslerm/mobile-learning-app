@@ -1,23 +1,24 @@
 //! The web export the browser e2e tests run against: `wf test prepare --web` builds it and stamps what it was built
 //! from, `wf test run` serves it on loopback and refuses one that is missing or older than the tree.
+use toolchain::packages;
 use wf_kit::args::{parse_spec, Positional, Spec};
-use harness_core::staticd::{Listener, Reply};
+pub use harness_core::export_site::{serve, ExportServer, BASE_PATH};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Instant;
 
 const SPEC: Spec = Spec { flags: &["web", "force"], positional: Positional::None, ..Spec::NONE };
 
-/// The app, its export dir and the base path its `experiments.baseUrl` serves it under.
+/// The app whose export this is; `BASE_PATH` is the path its `experiments.baseUrl` serves it under.
 const APP: &str = "frontend/mla-tamagui";
-pub const BASE_PATH: &str = "mla-tamagui";
 const STAMP: &str = "wf-export.json";
+const TARGET: &str = "mla-tamagui:export:web";
 
-/// What an export is built from: the app, its libraries, and what pnpm links them with. The app's other workspace links
+/// What an export is built from: the app, its libraries, and what links them. The app's other workspace links
 /// (the lockfile names them, e.g. `frontend/libraries/remote-chat-agent-contracts`) come on top.
-const INPUT_ROOTS: [&str; 8] = ["frontend", "libraries", "patches", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "babel.config.cjs"];
+const INPUT_ROOTS: [&str; 9] = ["frontend", "libraries", "patches", "package.json", packages::LOCK_FILE, packages::WORKSPACE_FILE, "tsconfig.json", "tsconfig.base.json", "babel.config.cjs"];
 
 /// Source maps go into the export: the browser debugger resolves logpoints and failure stacks through them.
 const SOURCE_MAPS: &str = "--source-maps";
@@ -47,14 +48,14 @@ pub fn dir(repo: &Path) -> PathBuf {
 fn is_input(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     let output = path.strip_prefix(APP).is_some_and(|rest| rest.starts_with("/dist/") || rest.starts_with("/dist.rejected/"));
-    !(output || path.ends_with(".md") || path.contains("/__tests__/") || path.contains("/tests/") || name.contains(".test.") || name.contains(".stories.") || name.starts_with("vitest"))
+    !(output || path.ends_with(".md") || path.contains("/__tests__/") || path.contains("/tests/") || name.contains(".test.") || name.contains(".stories.") || toolchain::suite_runner::configures(name))
 }
 
 /// The input roots: the fixed ones, and every workspace directory the app links to in the lockfile (none without one).
 fn input_roots(repo: &Path) -> Result<Vec<String>, String> {
     let mut roots: Vec<String> = INPUT_ROOTS.iter().map(|r| r.to_string()).collect();
-    if let Ok(lock) = std::fs::read_to_string(repo.join("pnpm-lock.yaml")) {
-        roots.extend(crate::infrastructure::lock_closure::linked_dirs(&lock, APP)?);
+    if let Ok(lock) = std::fs::read_to_string(repo.join(packages::LOCK_FILE)) {
+        roots.extend(toolchain::linked_dirs(&lock, APP).map_err(|e| format!("{}: {e}", packages::LOCK_FILE))?);
     }
     Ok(roots)
 }
@@ -87,7 +88,7 @@ fn head(repo: &Path) -> String {
 
 /// A baked value shown as it is: a flag, or a URL that carries no credential.
 fn plain(name: &str, value: &str) -> bool {
-    matches!(name, "EXPO_PUBLIC_DEVICE_LAB" | "EXPO_PUBLIC_TAMIL_CANVAS") || (name.ends_with("_BASE_URL") && !value.contains(['@', '?', '#']))
+    matches!(name, "EXPO_PUBLIC_DEVICE_LAB" | "EXPO_PUBLIC_DEVICE_INPUTS" | "EXPO_PUBLIC_TAMIL_CANVAS") || (name.ends_with("_BASE_URL") && !value.contains(['@', '?', '#']))
 }
 
 /// The `EXPO_PUBLIC_*` values the build inlines, as the stamp records them: anything not known to be plain only as "set:" and
@@ -127,25 +128,16 @@ pub fn check(repo: &Path) -> Result<Value, Problem> {
     Ok(stamp)
 }
 
-fn build(repo: &Path, baked: Value, flags: String) -> Result<Value, Problem> {
+fn build(repo: &Path, baked: Value, flags: String, force: bool) -> Result<Value, Problem> {
     let export = dir(repo);
     let inputs = inputs_hash(repo).map_err(|e| Problem::new(e, "wf test prepare --web"))?;
     // a half-built export must not pass for the last good one
     let _ = std::fs::remove_file(export.join(STAMP));
     let started = Instant::now();
-    // its progress goes to stderr: stdout carries this command's JSON
-    let status = waits::status(Command::new("pnpm")
-        .args(["--config.verify-deps-before-run=false", "--filter", "mla-tamagui", "run", "export:web"])
-        .env("EXPO_EXPORT_FLAGS", &flags)
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(std::io::stderr())), std::time::Duration::from_secs(1800))
-        .map_err(|e| Problem::new(format!("cannot run pnpm: {e}"), "mise install"))?;
+    let next = "wf run mla-tamagui:export:web";
+    let request = wf_run::Request { ids: &[TARGET.to_string()], fresh: force, env: vec![("EXPO_EXPORT_FLAGS".into(), flags.clone())], ..Default::default() };
+    wf_run::prepare(repo, request).map_err(|why| Problem::new(format!("{why}; a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next))?;
     let memory = json!({ "peakRssMb": crate::infrastructure::eas::children_peak_rss_mb() });
-    let next = "pnpm --filter mla-tamagui run export:web";
-    if !status.success() {
-        return Err(Problem::new(format!("export:web failed ({status}); a static render that failed in a page leaves the export in {APP}/dist.rejected, and the build output above says why"), next));
-    }
     if !export.join("index.html").is_file() {
         return Err(Problem::new(format!("export:web finished but {} has no index.html", export.display()), next));
     }
@@ -165,7 +157,7 @@ pub fn ensure(repo: &Path, force: bool) -> Result<(Value, bool), Problem> {
             }
         }
     }
-    build(repo, baked, flags).map(|stamp| (stamp, false))
+    build(repo, baked, flags, force).map(|stamp| (stamp, false))
 }
 
 /// `wf test prepare --web [--force]`: builds the web export of the tree unless a current one is in place; prints {ok, reused, dir,
@@ -191,90 +183,11 @@ pub fn run(args: &[String]) -> i32 {
 
 /* ---------- the server ---------- */
 
-pub struct ExportServer {
-    listener: Listener,
-    pub base_url: String,
-}
-
-impl ExportServer {
-    pub fn stop(&self) {
-        self.listener.stop();
-    }
-}
-
 /// The current export of the repo, served on a free loopback port; its stamp says what it was built from.
 pub fn serve_current(repo: &Path) -> Result<(ExportServer, Value), Problem> {
     let stamp = check(repo)?;
     let server = serve(&dir(repo), BASE_PATH, 0).map_err(|e| Problem::new(e, "wf test run"))?;
     Ok((server, stamp))
-}
-
-fn bracket_child(dir: &Path, want_dir: bool) -> Option<PathBuf> {
-    let hits: Vec<PathBuf> = std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let ft = e.file_type().ok();
-            name.starts_with('[') && name[1..].contains(']') && name.len() > 2 && if want_dir { ft.is_some_and(|t| t.is_dir()) } else { ft.is_some_and(|t| t.is_file()) && name.ends_with(".html") }
-        })
-        .map(|e| e.path())
-        .collect();
-    (hits.len() == 1).then(|| hits[0].clone())
-}
-
-/// Expo writes dynamic routes to literal `[param]` paths; walk segments the way a host rewrite would.
-fn resolve_path(root: &Path, rel: &str) -> Option<PathBuf> {
-    let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
-    let mut cur = root.to_path_buf();
-    for (i, seg) in segs.iter().enumerate() {
-        let literal = cur.join(seg);
-        if i == segs.len() - 1 {
-            let html = cur.join(format!("{seg}.html"));
-            for c in [literal.clone(), html, literal.join("index.html")] {
-                if c.is_file() {
-                    return Some(c);
-                }
-            }
-            return bracket_child(&cur, false);
-        }
-        cur = if literal.is_dir() { literal } else { bracket_child(&cur, true)? };
-    }
-    let index = cur.join("index.html");
-    index.is_file().then_some(index)
-}
-
-fn answer(target: &str, root: &Path, base: &str, fallback: &Path) -> Reply {
-    let path = cli_http::decode_uri_component(target.split('?').next().unwrap_or("/"));
-    if !base.is_empty() && path != base && !path.starts_with(&format!("{base}/")) {
-        return Reply::text(404, "");
-    }
-    let rel = path[base.len()..].trim_start_matches(['/', '\\']).to_string();
-    if Path::new(&rel).components().any(|c| c == Component::ParentDir) {
-        return Reply::text(400, "");
-    }
-    let hit = resolve_path(root, &rel);
-    let has_ext = Path::new(&rel).extension().is_some();
-    let Some(file) = hit.or_else(|| (!has_ext).then(|| fallback.to_path_buf())) else {
-        return Reply::text(404, "");
-    };
-    match std::fs::read(&file) {
-        Ok(body) => Reply::file(&file, body),
-        Err(e) => Reply::text(500, e.to_string()),
-    }
-}
-
-/// Serves an export's files under `base_path` on a loopback port (0: any free one): a route's own html, the `[param]`
-/// page of a dynamic route, and for any other path without an extension the SPA fallback (`404.html`, else `index.html`).
-pub fn serve(root: &Path, base_path: &str, port: u16) -> Result<ExportServer, String> {
-    let base = format!("/{}", base_path.trim_matches('/'));
-    let base = base.trim_end_matches('/').to_string();
-    let not_found = root.join("404.html");
-    let fallback = if not_found.is_file() { not_found } else { root.join("index.html") };
-    let (served, prefix) = (root.to_path_buf(), base.clone());
-    let listener = Listener::bind("127.0.0.1", port, move |target| answer(target, &served, &prefix, &fallback))?;
-    let base_url = format!("http://127.0.0.1:{}{base}", listener.port());
-    Ok(ExportServer { listener, base_url })
 }
 
 #[cfg(test)]

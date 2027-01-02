@@ -341,8 +341,8 @@ pub static COMMANDS: &[Command] = &[
         platforms: Platforms::Both,
         action: false,
         surface: Surface::Both,
-        result: "{screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed}}, or the one part asked for",
-        doc: "What the device holds right now; a part reads only that part. screen is in tap units with dpr the screenshot pixels per unit; keyboard.bounds is null while it is down; microphone.consumed is whether a recorder took the clip set_microphone_input set.",
+        result: "{screen: {width, height, dpr}, keyboard: {visible, bounds}, microphone: {input, consumed} | null}, or the one part asked for",
+        doc: "What the device holds right now; a part reads only that part. screen is in tap units with dpr the screenshot pixels per unit; keyboard.bounds is null while it is down; microphone is null outside Android. Use fixtures:wait to observe device inputs.",
     },
     Command {
         name: "get_pixel",
@@ -388,7 +388,7 @@ pub static COMMANDS: &[Command] = &[
         name: "set_microphone_input",
         maestro: None,
         params: &[pos("path", Kind::Path, "an audio clip"), OPTIONAL, LABEL],
-        platforms: Platforms::Both,
+        platforms: Platforms::Android("Use wf fixtures upload microphone with an enabled device lab build"),
         action: true,
         surface: Surface::Both,
         result: "{path, bytes}",
@@ -590,7 +590,7 @@ pub fn verb_help(platform: &str, cmd: &Command) -> String {
         s.push_str(&format!("  {name:<30} {}{default}\n", p.doc));
     }
     let device = match platform {
-        "android" => "the adb serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
+        "android" => "the device's serial (default: --device, ANDROID_SERIAL, WF_ANDROID_SERIAL, else the only device)",
         "ios" => "the selected iOS simulator UDID",
         _ => "the browser session (default: the only one)",
     };

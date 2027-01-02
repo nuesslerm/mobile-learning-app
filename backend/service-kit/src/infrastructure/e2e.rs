@@ -11,7 +11,7 @@ pub fn setting(key: &str) -> String {
         .ok()
         .filter(|v| !v.is_empty())
         .or_else(|| {
-            let out = std::process::Command::new("wf").args(["secret", "get", key]).output().ok()?;
+            let out = waits::output(std::process::Command::new("wf").args(["secret", "get", key]), waits::TOOL_DEADLINE).ok()?;
             out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|v| !v.is_empty())
         })
         .unwrap_or_else(|| panic!("{key} is unset and `wf secret get {key}` gave nothing; the deployed test needs it"))
@@ -58,8 +58,8 @@ pub async fn logged_request(url: &str) -> Value {
     found.unwrap_or_else(|missed| panic!("no http.request line in trace {trace} from {url} reached BetterStack within {}s ({missed})", WAIT.as_secs()))
 }
 
-/// The commit `service` should run, from `WF_EXPECTED_REVISIONS` (a JSON object by service name, which `wf test run --stage
-/// deployment-verification-tests` sets): the pushed one, or the one its image was built from while a push left its graph alone.
+/// The commit `service` should run, from `WF_EXPECTED_REVISIONS` (a JSON object by service name, which
+/// `wf test deployed` sets): the pushed one, or the one its image was built from while a push left its graph alone.
 fn expected_in(revisions: &str, service: &str) -> Option<String> {
     let revisions: Value = serde_json::from_str(revisions).unwrap_or_else(|e| panic!("WF_EXPECTED_REVISIONS is not a JSON object ({e}): {revisions}"));
     revisions[service].as_str().filter(|s| !s.is_empty()).map(str::to_string)

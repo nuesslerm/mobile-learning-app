@@ -6,21 +6,28 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Json, Router};
 use percent_encoding::percent_decode_str;
-use reporting_core::application::{Reporting, SeriesError};
-use reporting_core::domain::sample::{Sample, SeriesPoint};
+use reporting_core::application::reports::{CountSamples, CurrentSamples, Headroom, ListPlans, MetricSeries, SeriesError, SeriesWindow, ShowPlan, ShowRun};
+use reporting_core::domain::sample::{Sample, SeriesPoint, SeriesQuery};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::Instant;
+use use_case::UseCase;
 
+pub mod scheduler;
 pub mod wiring;
 
 pub use wiring::{App, Ports};
 
 #[derive(Clone)]
 pub struct AppState {
-    pub reporting: Arc<Reporting>,
+    pub count: UseCase<CountSamples>,
+    pub current: UseCase<CurrentSamples>,
+    pub series: UseCase<MetricSeries>,
+    pub headroom: UseCase<Headroom>,
+    pub plans: UseCase<ListPlans>,
+    pub plan: UseCase<ShowPlan>,
+    pub run: UseCase<ShowRun>,
     pub started: Instant,
     /// The commit the image was built from, as `/health` reports it.
     pub commit: String,
@@ -67,37 +74,39 @@ async fn route(state: &AppState, method: &Method, path: &str, query: &HashMap<St
     if method != Method::GET {
         return not_found();
     }
-    let reporting = &state.reporting;
     match path {
-        "/health" => match reporting.rows().await {
+        "/health" => match state.count.run(CountSamples).await {
             Ok(rows) => json_response(StatusCode::OK, &json!({ "status": "ok", "uptime": (state.started.elapsed().as_secs_f64()).round() as u64, "rows": rows, "commit": state.commit })),
             Err(error) => internal(error),
         },
-        "/api/metrics/current" => match reporting.current().await {
+        "/api/metrics/current" => match state.current.run(CurrentSamples).await {
             Ok(samples) => json_response(StatusCode::OK, &Current { samples }),
             Err(error) => internal(error),
         },
-        "/api/metrics/series" => match reporting.series(query.get("window").map(String::as_str), &series_query(query)).await {
-            Ok((window, points)) => json_response(StatusCode::OK, &Series { window, points }),
+        "/api/metrics/series" => match state.series.run(MetricSeries { window: query.get("window").cloned(), query: series_query(query) }).await {
+            Ok(SeriesWindow { window, points }) => json_response(StatusCode::OK, &Series { window, points }),
             Err(SeriesError::InvalidWindow { accepted }) => json_response(StatusCode::BAD_REQUEST, &json!({ "error": "invalid_window", "accepted": accepted })),
             Err(SeriesError::Store(error)) => internal(error),
         },
-        "/api/headroom" => match reporting.headroom().await {
+        "/api/headroom" => match state.headroom.run(Headroom).await {
             Ok(report) => json_response(StatusCode::OK, &report),
             Err(error) => internal(error),
         },
-        "/api/plans" => json_response(StatusCode::OK, &json!({ "plans": reporting.plan_summaries().await })),
+        "/api/plans" => {
+            let Ok(plans) = state.plans.run(ListPlans).await;
+            json_response(StatusCode::OK, &json!({ "plans": plans }))
+        }
         _ => {
             if let Some(slug) = segment(path, "/api/plans/") {
-                return match reporting.plan(&slug).await {
-                    Some(detail) => json_response(StatusCode::OK, &detail),
-                    None => not_found(),
+                return match state.plan.run(ShowPlan { slug }).await {
+                    Ok(Some(detail)) => json_response(StatusCode::OK, &detail),
+                    Ok(None) => not_found(),
                 };
             }
             if let Some(run_id) = segment(path, "/api/runs/") {
-                return match reporting.run(&run_id).await {
-                    Some(report) => json_response(StatusCode::OK, &report),
-                    None => not_found(),
+                return match state.run.run(ShowRun { run_id }).await {
+                    Ok(Some(report)) => json_response(StatusCode::OK, &report),
+                    Ok(None) => not_found(),
                 };
             }
             not_found()
@@ -106,8 +115,8 @@ async fn route(state: &AppState, method: &Method, path: &str, query: &HashMap<St
 }
 
 /// `scope`, `metric` (comma separated) and `since` (epoch milliseconds) of a series request.
-fn series_query(query: &std::collections::HashMap<String, String>) -> reporting_core::domain::sample::SeriesQuery {
-    reporting_core::domain::sample::SeriesQuery {
+fn series_query(query: &HashMap<String, String>) -> SeriesQuery {
+    SeriesQuery {
         scope: query.get("scope").filter(|s| !s.is_empty()).cloned(),
         metrics: query.get("metric").map(|m| m.split(',').filter(|m| !m.is_empty()).map(String::from).collect()).unwrap_or_default(),
         since_ms: query.get("since").and_then(|s| s.parse().ok()),

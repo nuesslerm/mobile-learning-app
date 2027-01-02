@@ -52,6 +52,16 @@ export function matchesTask(task: Task, query: string) {
     .some((value) => value.normalize('NFC').toLowerCase().includes(needle));
 }
 
+/** The first opened topic with a task left to do, which task that is and how far the topic has got. */
+export function resumeTopic(sections: readonly Section[], progress: CourseProgress) {
+  for (const topic of sections.flatMap((section) => section.topics)) {
+    const active = progress.active[topic.id];
+    const task = active === undefined ? undefined : nextTask(topic.tasks, progress.tasks, active);
+    if (task) return { topic, task, done: topic.tasks.filter((one) => progress.tasks[one.id]?.completed).length, total: topic.tasks.length };
+  }
+  return undefined;
+}
+
 export type CourseUpdate = {
   topicId: string;
   taskId: string;
@@ -77,4 +87,19 @@ export function reviewExercises(task: Task, progress?: TaskProgress) {
     const outcome = progress?.answers[exercise.id];
     return outcome === 'missed' || outcome === 'skipped';
   });
+}
+
+/** The tasks of one topic, one section or the whole course, how many are done and which one to practise. */
+export function taskOverview(sections: readonly Section[], progress: CourseProgress | undefined, { topicId, sectionId }: { topicId?: string; sectionId?: string }) {
+  const shown = sections.filter((section) => !sectionId || section.id === sectionId);
+  const topics = shown.flatMap((section) => section.topics).filter((topic) => topicId === undefined || topic.id === topicId);
+  const tasks = topics.flatMap((topic) => topic.tasks.map((task) => ({ topic, task })));
+  const next = topics.flatMap((topic) => {
+    const task = progress && nextTask(topic.tasks, progress.tasks, progress.active[topic.id]);
+    return task ? [{ topic, task }] : [];
+  })[0];
+  const review = tasks.find(({ task }) => reviewExercises(task, progress?.tasks[task.id]).length > 0) ?? tasks[0];
+  const completed = tasks.filter(({ task }) => progress?.tasks[task.id]?.completed).length;
+  const only = topicId ? topics[0] : shown[0];
+  return { topics, tasks, completed, title: topicId || sectionId ? only?.title : 'All Topics', finished: !next, practice: next ?? review };
 }

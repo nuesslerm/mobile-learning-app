@@ -1,0 +1,943 @@
+[
+  {
+    "id": "product",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/product-of-array-except-self/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Return products excluding each position in linear time without division.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Space question excludes the result array. No new task.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Prefix and suffix products.",
+    "accept": "Show the two passes, account for zeros and use constant auxiliary space.",
+    "vectors": [
+      [
+        [
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        [
+          24,
+          12,
+          8,
+          6
+        ]
+      ],
+      [
+        [
+          [
+            2,
+            0,
+            -3
+          ]
+        ],
+        [
+          0,
+          -6,
+          0
+        ]
+      ],
+      [
+        [
+          [
+            0,
+            4,
+            0
+          ]
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      [
+        [
+          [
+            -2,
+            -3
+          ]
+        ],
+        [
+          -3,
+          -2
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "substring",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/longest-substring-without-repeating-characters/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Find the longest contiguous region without duplicate characters.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Third example distinguishes a substring from a subsequence. Respect spaces and punctuation.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Slide the start past the last duplicate without moving backwards.",
+    "accept": "Give a linear scan with bounded window storage and walk through a repeated character.",
+    "vectors": [
+      [
+        [
+          "abba"
+        ],
+        2
+      ],
+      [
+        [
+          ""
+        ],
+        0
+      ],
+      [
+        [
+          "pwwkew"
+        ],
+        3
+      ],
+      [
+        [
+          "a b!a"
+        ],
+        4
+      ],
+      [
+        [
+          "zzzz"
+        ],
+        1
+      ]
+    ]
+  },
+  {
+    "id": "tree",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/binary-tree-right-side-view/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Report the visible node at each depth. The right branch can end early.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "The second diagram extends the left branch. A deeper left node can still be visible. Also cover an empty root.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Take the last node of each level or the first in a right-first traversal.",
+    "accept": "Visit all nodes in O(n). Explain queue width or recursion depth. Inputs are level-order arrays with null gaps.",
+    "vectors": [
+      [
+        [
+          [
+            1,
+            2,
+            3,
+            null,
+            5,
+            null,
+            4
+          ]
+        ],
+        [
+          1,
+          3,
+          4
+        ]
+      ],
+      [
+        [
+          [
+            1,
+            2,
+            3,
+            4,
+            null,
+            null,
+            null,
+            5
+          ]
+        ],
+        [
+          1,
+          3,
+          4,
+          5
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        []
+      ],
+      [
+        [
+          [
+            9
+          ]
+        ],
+        [
+          9
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "coins",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/coin-change/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Unbounded coins, fewest used, exact target.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Zero target and impossible sums, up to 10000.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Build minimum counts from reachable smaller sums.",
+    "accept": "Show an impossible case and O(amount × denominations) time. Count coins rather than combinations.",
+    "vectors": [
+      [
+        [
+          [
+            1,
+            2,
+            5
+          ],
+          11
+        ],
+        3
+      ],
+      [
+        [
+          [
+            2
+          ],
+          3
+        ],
+        -1
+      ],
+      [
+        [
+          [
+            4
+          ],
+          0
+        ],
+        0
+      ],
+      [
+        [
+          [
+            1,
+            3,
+            4
+          ],
+          6
+        ],
+        2
+      ]
+    ]
+  },
+  {
+    "id": "water",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/trapping-rain-water/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Compute trapped water in a unit-width histogram.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "The second example totals nine. Heights and totals can be large.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Use the lower limiting wall on each side.",
+    "accept": "Accumulate nonnegative depths in linear time, with an example and space bound.",
+    "vectors": [
+      [
+        [
+          [
+            0,
+            1,
+            0,
+            2,
+            1,
+            0,
+            1,
+            3,
+            2,
+            1,
+            2,
+            1
+          ]
+        ],
+        6
+      ],
+      [
+        [
+          [
+            4,
+            2,
+            0,
+            3,
+            2,
+            5
+          ]
+        ],
+        9
+      ],
+      [
+        [
+          [
+            5
+          ]
+        ],
+        0
+      ],
+      [
+        [
+          [
+            3,
+            2,
+            1
+          ]
+        ],
+        0
+      ],
+      [
+        [
+          [
+            3,
+            0,
+            3,
+            0,
+            3
+          ]
+        ],
+        6
+      ]
+    ]
+  },
+  {
+    "id": "words",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/word-break/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Decide whether a string decomposes into reusable dictionary entries.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "The impossible example has plausible prefixes. Dictionary words are bounded in length.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Mark reachable prefix ends or traverse a trie.",
+    "accept": "Handle repeated words, competing segmentations and failure. Explain substring lookup costs.",
+    "vectors": [
+      [
+        [
+          "catsandog",
+          [
+            "cats",
+            "dog",
+            "sand",
+            "and",
+            "cat"
+          ]
+        ],
+        false
+      ],
+      [
+        [
+          "applepenapple",
+          [
+            "apple",
+            "pen"
+          ]
+        ],
+        true
+      ],
+      [
+        [
+          "aaaaaaa",
+          [
+            "aaaa",
+            "aaa"
+          ]
+        ],
+        true
+      ],
+      [
+        [
+          "b",
+          [
+            "a"
+          ]
+        ],
+        false
+      ]
+    ]
+  },
+  {
+    "id": "merge",
+    "category": "leetcode",
+    "url": "https://leetcode.com/problems/merge-intervals/description/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Merge overlapping closed intervals. The learner already started sorting in the C++ editor.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Endpoints can touch and input order can be reversed. Preserve the partial sort.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Scan sorted starts, extending the last result as needed.",
+    "accept": "Merge equality and containment. Explain the sort cost and output size.",
+    "vectors": [
+      [
+        [
+          [
+            [
+              1,
+              4
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        ],
+        [
+          [
+            1,
+            5
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            [
+              3,
+              6
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              9,
+              12
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        ],
+        [
+          [
+            1,
+            8
+          ],
+          [
+            9,
+            12
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            [
+              5,
+              5
+            ]
+          ]
+        ],
+        [
+          [
+            5,
+            5
+          ]
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "dice",
+    "category": "competitive",
+    "url": "https://cses.fi/problemset/task/1633/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Count ordered rolls from one to six for sums to a million. Output modulo 1000000007.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Exact same view. No new evidence.",
+        "route": "repeat"
+      }
+    ],
+    "useful": "Sum the last six counts with one empty prefix.",
+    "accept": "Use linear time, reduce each sum and count permutations separately.",
+    "vectors": [
+      [
+        "1\n",
+        "1"
+      ],
+      [
+        "3\n",
+        "4"
+      ],
+      [
+        "6\n",
+        "32"
+      ],
+      [
+        "7\n",
+        "63"
+      ],
+      [
+        "50\n",
+        "660641036"
+      ]
+    ]
+  },
+  {
+    "id": "route",
+    "category": "competitive",
+    "url": "https://cses.fi/problemset/task/1667/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Recover a shortest unweighted path from 1 to n or print IMPOSSIBLE.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Count nodes. Preserve undirected connectivity in the example.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "BFS with a predecessor table.",
+    "accept": "O(n + m) time and space. Reconstruct in forward order. The vectors use a unique shortest path.",
+    "vectors": [
+      [
+        "4 2\n1 2\n3 4\n",
+        "IMPOSSIBLE"
+      ],
+      [
+        "5 4\n2 1\n3 2\n5 3\n2 4\n",
+        "4 1 2 3 5"
+      ],
+      [
+        "3 3\n1 2\n2 3\n3 1\n",
+        "2 1 3"
+      ]
+    ]
+  },
+  {
+    "id": "projects",
+    "category": "competitive",
+    "url": "https://cses.fi/problemset/task/1140/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Choose non-overlapping contracts for maximum reward. Occupancy includes both endpoints.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Verify the sample schedule and rewards beyond 32 bits.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Sort by end and binary search the last strictly earlier finish.",
+    "accept": "Use O(n log n) weighted scheduling. Compare include and skip at each job.",
+    "vectors": [
+      [
+        "3\n1 2 3\n2 4 9\n3 3 4\n",
+        "9"
+      ],
+      [
+        "4\n2 4 4\n3 6 6\n6 8 2\n5 7 3\n",
+        "7"
+      ],
+      [
+        "3\n1 1 1000000000\n2 2 1000000000\n3 3 1000000000\n",
+        "3000000000"
+      ]
+    ]
+  },
+  {
+    "id": "ranges",
+    "category": "competitive",
+    "url": "https://cses.fi/problemset/task/1651/",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Support inclusive range additions and point queries for up to 200000 elements and queries.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Read the result after interleaved updates. Use one-based indexing.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Difference array with Fenwick prefix sums or lazy range updates.",
+    "accept": "Logarithmic updates and queries with signed wide sums. Include initial values and handle updates ending at n.",
+    "vectors": [
+      [
+        "1 3\n4\n2 1\n1 1 1 -7\n2 1\n",
+        "4 -3"
+      ],
+      [
+        "4 5\n1 2 3 4\n1 2 4 5\n2 1\n2 4\n1 1 3 -2\n2 2\n",
+        "1 9 5"
+      ],
+      [
+        "2 4\n1000000000 1\n1 1 1 1000000000\n1 1 2 1000000000\n2 1\n2 2\n",
+        "3000000000 1000000001"
+      ]
+    ]
+  },
+  {
+    "id": "focus",
+    "category": "notes",
+    "url": "https://docs.google.com/document/d/1k93Ez6yNSyWQDtGjdJJqTBPmljk9l2WS3JTe5OHHB50/edit",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "The host sets tab order. An internal control should receive focus.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Forward and backward traversal both encounter an extra stop. The diagram nests a focus scope.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Delegate focus to an inner target.",
+    "accept": "Explain host ordering, both Tab directions and how to avoid a double stop. Separate the proposal from an assumed browser default.",
+    "reference": "https://github.com/WICG/webcomponents/blob/21c29a63477a17b789025cf91cfbd9acfcfbcb4f/proposals/Type-Extensions.md"
+  },
+  {
+    "id": "canvas",
+    "category": "notes",
+    "url": "https://docs.google.com/document/d/1TWe6HP7HMn6y-XnNKppIhgf9FtuXJ6LPgenJJxZDjzg/edit",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Move effects off the main thread while keeping browser layout. Gecko and WebKit have additional process constraints.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "The timeline separates layout, worker drawing and composition. Updating hit testing requires synced transforms.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Use worker rendering with OffscreenCanvas after layout.",
+    "accept": "Explain repaint or explicit frame requests and how coordinates reach hit testing. Flag implementation limits on engines that cannot run worker JS in the compositor.",
+    "reference": "https://github.com/WICG/html-in-canvas/blob/dc97a5982adc7df0e09ac96323198abc21d485f0/README.md"
+  },
+  {
+    "id": "fetch",
+    "category": "notes",
+    "url": "https://docs.google.com/document/d/1107Vk7csYTf_lIapd2mipVQiO73JfX1uIkOA5Rbu3k8/edit",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Let an application communicate relative urgency of a fetch.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "The priority should affect response handling too. User agents retain discretion.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Pass priority through a signal or hint.",
+    "accept": "Cover network scheduling and processing of the response, and explain why this cannot enforce a strict request order.",
+    "reference": "https://github.com/WICG/scheduling-apis/blob/0e7fece76e188c05a9e6f415264acc4423b8de58/README.md"
+  },
+  {
+    "id": "storage",
+    "category": "notes",
+    "url": "https://docs.google.com/document/d/121OZpRk7bKSF7qU3kQLqAEUVSNxqREnE98malHYwWec/edit",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Unify high-performance storage and the private file system. Existing use includes WebAssembly.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Closing to make writes visible costs a flush. OPFS is already shipped.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Separate read-after-write visibility from explicit persistence.",
+    "accept": "Suggest an access handle or equivalent, describe synchronous worker access and compatibility, and distinguish visibility from crash durability.",
+    "reference": "https://github.com/WICG/file-system-access/blob/7d521288c04b6dce900d5f43edb6246223b6f01a/proposals/AccessHandle.md"
+  },
+  {
+    "id": "join",
+    "category": "feature",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEBEHsHcDsBtIEMAmoDOBTATgNwJYDGmoA7aACoCeADpgMqHb40Auo+AtjfJp5rFZJW+SLFDZMARwCumdKwBQIUPQAWSSRi4z4Q2Jkgz0oRKhOQAZqFZqS6JP1ABrTFVDR8to+0JJCaviwAOYS8rqs6AB0ymAA0piYNDZ2oDQyAEbwRKAAggAKAJKgGZiI0FEQSQJoYvDuYhj6KJpoAFJIuEiMzGwxKrmmyGicSO622DAlmJaQWl5hrDLYsCZIoPmTnPhY-WCDkqzY7kiWrDgYmKysvPyCoJzG7Ejw0GMmfvDwKSRmKBdIYJIIIxRSsWgkAAywxwAB4AGoAPlAAF5QAAKVxUABcTWYIQAlKjkZtINssAjEQBuRSKQjwJDoExQOB-dCU0AAb0UoFAhDECmwMkIrDm6JozC65yGqFx0NQcKRRM5AF9abzgldMW5cYKgsECbjSeTMBzubzeYdluJbDson9tVQCTTeWqeaBZthNaxHbqjvrDaBcJB8GhzRaVOBJslbSYsQByEx0WAofWgARHKhU0yYTokLwfF68bBrRAGGKuxRulQAMS2PzSk0s+F4aUBmDBEI2TZbJDRnNAnWEmj9+NCKpp-3pmhI-NW7EkstA8v+2FhpObvGptMZVFghA9Mn3IkaQ6EJfRKFxLIQw3ZG97iOV7rnCjbmtRg7eC2NO0wUSLdEAG13V5FAom9dEACIMiQWADGwKCCQAGlA0BwMgmDUE1JDUItdCIK1LD4JwXD3QAXWdd0rRWd9-1GGh0S8PhiQ4c5OAAqVNCo6swAoVIJSsXt01TUVsD5OCOFgLpshaaV1mTVMQnQmBb1QRRd33Q9j1EcRJEsSR0DUS9r1Utl1x7Ldn15V92EgeA0DRDCiNgkjEKosCok9TDXIQpCXT5AV2AM+Q1E-ZyfWIvyPMWa1uzJP8AK+YD7JQZCPUMtRKJpXjQEKfdQwzGwuDKIIOxUABGAAGbEqoq3lBiMspvgUTRIhU1lhjTXycHSyRZHkdhcj2UBqtqgAmXl+JIYwLgCODNRMWx81GTVKm8q50uW8RvSaNqTAAIRGsaqoAZgay5rl4aJKFSJqviaFtvgMTAUCWjQ7OYYIgheMJ0AiY6aqqgAWC6JUwAhMGgQd0GcNYgSCDxAlbA6OCTGp9RG-CLUKdhHjfAArENxCO26cBIfH2FKUBYEgFJ8GwNB+rkBRQRUAAlaQZAZvgMxMAyyVUcA4jCSHoFiDYMeUz5ixMXbMAAD38G5xjuxwSEEk1QEgDICcwEURoAYTEXAcHYdA9wCSZaeMFJJmgJa6ckPWRV0yooFgeN2F4JBnEHWAJaPDQU14JnMBdk9xAFzg+R92AZGSRpMC8OxxMsYF4GWDXhDUEaKEGkxRncOcjnsv77JkSPtcZnBKgAOTpkR+BLav0LKd4YiAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Concurrent callers share one download.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "An old completion cannot invalidate a newer entry.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Key the promises and compare identity before removal.",
+    "accept": "Preserve promise identity, isolate keys, handle throws and clear on either settlement.",
+    "file": "problems/join.ts.txt",
+    "sha256": "0d70f8a983676eba06f926d2ef0f25817a0b30deda45c8026e07eaf733b535fe",
+    "checks": "checks/join.ts.txt"
+  },
+  {
+    "id": "bucket",
+    "category": "feature",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEEEAUElQcwIYBcCmB3BBPUB20BLAWwAcAbFQlAOyVAQBND9b8rQAVTYlAZQGMATvmJIAUCFAAZIs1DcBoVFQQ1QaZgAs6oASgBm+UqQQAjcooD2Aa2qgTAVz42kAOnFgAcukXUVSAM6g-kgIArR69kYuoADCFsEEgQhy8cz4AG4oBDQocCgCbhIA8lRZSNa2ugZGgSiZAtjy+Bb0oExG+P4ofBZU9IH2xJagfAjECHzMmIVgMRqheYoaWRFGI-G0FgpUFkgarHDRHhagKAAeqALKpKD0KNx91JMo-m6iSFxZACLdnc1sAF5QABvUSgUDWABcdgsFnIKgA3GCdCgkA0ALL+aFUeyEEz5UAAH1AOKMSIAvkjRHxjP5AgBxZBZUHgnpUYICRzlAQACmR4OIQnSTJGYwmU2xuPxAgANPy5EKRU0WpK8fk5eCAJQg8miZEMJhIHlKPzQjkHGXrYKq6WW5A2-Ka6E-Sb+f4g+V7AQWNAk7wAUQE3t5ACImHSDiHNUjwbrde5QEV7ApEKgMNhdHwUBkXooiC8QiRAnpvYQlll-AhKCNSBYnDNYmLJh86H05Plmq1QlkEKR04FiKkkDnsqg8gJXgnwHTcVlqBZ7HAtILfm7eqA9FtR7kCe1SJ1ur0u0I9pRh3w3h9uKAABKyIEAbRNNDNaItVqQDtlbSxJKl+QAXSRNkEg5FAq2hO8kAfADQEfZEHxDVAq3AENLQAJktAAGACNVARDkMIAAhNDQAAZktABWXCEKQ8DCFQjDLQAdhwvCCPoxjQEw0AAEZeLY2jCK43iMKwwTwQ4lDSJ49CsN4migL1CRIG9eguVuVd-mLUttGMS4UXSfB0ATaw4IAPhRNFMExRJQAAL3yCxohKTSqHwXt4BHPYK0IXtyASDBmATewaEMU4dkXLRyhsdlTjOTokEtUkbnwPQP3irMUH6UVxmbaYEwAaRQe45FCYdPKqQwbkFCw4F0Ok7FRNASrYUYaktOpbDudze0nCQeHKIYTBUKwDjzatkFy8UPktVgaXsehxpLCZh16Tzh0oBseAeJaqDgDddOSVYbgcJxUSCEIwiSP1fSqtYaTrKwGwAJRQAArbpaGSZ8kAAckCEanAwAQcs2gsqyGdQ9lAF6VDyQNgwbaAqGFfdWnBtp7ASHZaEIewQlQVtsGCJk3gkAAxLdRjyqZyMtZVWgErDLR8jd8AnWhhLcjzSATXRB2u8isJ-ZLdj48TonAWg5JF5hAh6BILHS3j2YCBsih8hRfsCfGcfF1hLj0fIsmh6LlhRaobke+tRCAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Charge variable costs to separate tenants.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Handle partial progress, saturation and backward time.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Refill before deciding whether to debit.",
+    "accept": "Return precise wait times and reject invalid time without mutating state.",
+    "file": "problems/bucket.ts.txt",
+    "sha256": "7abc664596d63853924fb6b31e7efae7895e1d7ecd83dbc9137c37b0f24dc0f3",
+    "checks": "checks/bucket.ts.txt"
+  },
+  {
+    "id": "plan",
+    "category": "feature",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEGEElQJwVwHYIKY1AdtASwLYAcAbZHZBAF1GQA9kBjOMrAewVAHcBDAN2QGdtWAFQCeeZAGVaMLHjIAoEKACiHWgAtQAKyYAjWMgCOcLDD6gOBAtjL8AJsjEJ7CWljNZWyDjAJu0nHl4AOgUwAAUGSh4YYX0OW1jtPQ8yJlAyNWRQFCoKAOQg0AA5NNoWehhTF1jaDjwQxTDTXlQeATxIphh7NA4cFgBzLV1+D0pVDXyGsAAlBy6KDy4LLFtQMoQAMywBuBgORhZ+NiwM81YlSq7Ckux8BeC5OTJRLIApXVAAXlAAbzlQNhbAAuUC8MjSBADADcAOyyGQtl4oNM8RYBFi4MhAwA2gBdWEAX1hck2iFoh1Y+V4AAoksi4rZ0bEPjp8QBKUFYjy4vH4v5wjIwJhseGiy7CmA0gBEuEIxFIZGl7KJTw24PMeDwoNZ-J+OLhvyBoOlvDUMmlABp4YiGTjTf0ANbIK2gaVM2i8aV40CEy2G41u3hOl3WlC20H2nSIWxEb2+-2Ao2rE2+ciu8NIyM+v0BlNu6NOONhhFZ0D2tNK63S6NYAi2eO5pOB91MT0Z0t2mvGeuNxN-Fu13sliPlnP+glPRQAQQQTAyqFAeBkyDTWQGpFQB0RoB0sQX6xY212+0poBIMA3MDk6oo-R0deQOt0evLeZBQZ2CA7o-t6jojqut2RYuuO74mv+tCASOZYVikQFkHwSpgc2+bAbGoY2rB0qIeCQGVn24FurhVZYXaKEDmhBEweRCZyJOoSgAAQqojoEEwQymNsKAkOQjFzJodAULYcCEFgtSIcMyRIucayII6c5sKwXGoKQtB8NMoCCKiwmib4ElZCpVTqfwqTmKA9iOM4tCxBw-AsFkiIbpp4DCLQRC8NayA8KwYwcBZWC8BsKAUjuZT3Cg5DWjgcAakKIqaUU3mLjFZDblJ9loAuJgWQ4pDWbEvjgo8iiQAAIvwOAcLEOhZN4D4Qt4mIQjy-C8HA6jmPw0oAPo9XgwqpH10qaYImSUPgLxLiua76GQewIPw+IhIxY2BbuwrOqALDmeoHBjEwmygAAHAADJap2XWCiF4MEoDTlwTCrPoFS8MwCCadOuCgJsXSgGu3jpLgWQeO5cC2Dy23dKgkMnBkYzUppADqFiOpDB6KiYIMIB0FDlFkYj+NwIOmUwaS8OxbAhEAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Group jobs by earliest dependency-complete wave.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Preserve input order and reject cycles or missing jobs, including for large chains.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Topological traversal, assigning a depth per job.",
+    "accept": "Linear time without recursion. Keep stable order and tolerate duplicate references.",
+    "file": "problems/plan.ts.txt",
+    "sha256": "5afebe653e3feaac80d6f0c83a0d4ce495dfd253449bed789e1a46810d780798",
+    "checks": "checks/plan.ts.txt"
+  },
+  {
+    "id": "page",
+    "category": "debug",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEDEFNIE1BLAdgY3jSiAuoDtoAqAngA6QDKyATvMdugEYCuA5s0s6JZAI6OQDOmAFAhQASUyQAtv1ABDStQBukebMSQA7gOwAzeJUEA6AgAtV-APaVsAa0iEEsxoni9Vc2XNDE5BoyJgUJjIpvI+csweupKU8oiglrTwlohyADagyIyG1iYAgqCIjOmZGgAe2Bgwsr5siMwBouBIcJjmoOi6kMjYcohwxJSWSmgeoJKCsKBSSPBSGaD65QFCmCSqAEqWmqAAvKAA3vKYAFxFjFL0kJQA3Agw58VXN6AAvrdrG6AACpGqB2Ow00-HO200AG0ALr3CpnUDg0AAHwupXenyEuhcvRSCTqkAAFN1YGCdtCADRZSwueHPa6USlyGI3AD8pM0AEpzn8okchKAqYhBPIlH50nJ6OkAUtoDAjPp0rECcD9gA+fkC0AAQiZsWRKOBRjk2AAPPJmZQjdgkUiNQLlTsrfs9gddTcnQAyD2cR1oUCq10WoxoDkajmfAXIVLC4GyV2i+DiyWQIz8dLwZCEgAMlKjNPDGq4mByCUOdp9IPJ5bh51jRilDXazoOeawoBZFf4VoJAFoAIwcrWgJ4ldJVgUfIRvISBUCFIaWGCMHGpTgCYjR1S6YZSCYdfiQBShUAHyijTNCKNCvSy-agCEa47G84AThzD3OAA53uOjidX++aDnAALD+j7-qAb6UkBoAAExgQKT7wp+gGPJBCF-s+oAAOyoecABsGFIecuHQWhACsYEwjOV7CvohjYAc+JErKlKwQWtHYAeV5wEx-wsbAbGUvRxhwlqBazgAQrGryTHoYo5JAs4AKLlKQvTTCJ2BoLIEKfuSwFQnuGD3rB5IvlCTRgJsPSQPAKhwHpBlGe0JlOYZ8jMH4iBWXOiCWK5cS6ApXCgJo5gJK5oDisK+JOKAkDlHIvTpI4WKlLOiXqZIcBwqiY6gMwAXhBuSB6pgljGdFnjYIaM6iAAMsaqicZQ3mYLI26WLu+Q-GIa6jFoKm8IsmDzDochSMQzgHp0AiZgM7AXFINwZg8vn4B02S5HEKrwB1kDpLoWT9KA1xzVKOVnZAmDaCZXDuIIXazvkCRIKefT0CMqhRdtVhxFIjDChoKhxHIxCkAoiQJOKer4s9ogACKVf52CA5gzVVcScpzvw-CXOMgjUCljgbvw+32S11JYL5qk3Kgs1fU23hcFI31wH91jxHAp2JclehIIs+IBEAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "The second page repeats records.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Descending tied IDs, removed cursor and exactly full last page.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Use strict descending tuple comparison.",
+    "accept": "Fix both predicate and next cursor. Test deletion, ties and the last page.",
+    "file": "problems/page.ts.txt",
+    "sha256": "073674ff4ecc3de0ebb1ec526240243c2d2a923c8238c55d39059a8701ba0c60",
+    "checks": "checks/page.ts.txt"
+  },
+  {
+    "id": "cart",
+    "category": "debug",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAECEEMGcGsFMAuoBO8DmbrQJYHsA7UAdtABUBPAB3gGUBjFHK5AE3gCMBXddHA9KEQxYAKBCgAggBtpeepETxQkUKxzR6eLgWT9QAdwAWeacvrxd0FYzzZQVFHlZd6yaf3jQAdOLAAxflYVWVAFLmgvUDwAMyEjZUh6LR1EfkEYyBxpLiwAGlAYnAAPFQJgpWhEXwkASQIqLkRrSDRQAkICDEUcADdlfiV0eBQfcjxhaTLgyFDBkYBbeHVFeD9QeeGUBycXNxa26EgYgd0MEbGAOTwNhao8FCVgjw4UVpwvX1FEamUAGU8oAAvKAAN6iUCgOBcABcUMQTAEAG4ITscBY4QQuAsOCMUZCdDhmpjsbiUCiAL4o0QxHRufBEaBGVpeAAUHi60DhaEgrEI0gooABXQA2gBdArqTTaXQknEjACUYNRWgIVSEE1mwNAHM+aD28FZqMhrOg2IKuqVQIAfFDsaAANQ6zzeRzo5QAKmdXW8hOaBQADHlUQr8agkLkiLqfAtIFR2YCbcbQABZRRGbxOHSsVlSlK6UBe3WupgWUBgRCa6QKkOU0TrADCCXosG0yARSTWqvV0bhwvg4u1ItRoKhsFhoAARAseJOCm6MaAAJxLgp+rmgABMoApwcho+hcMnChQrDnaMXK7XBCJG4AjDu92CxxPJzQCOeF-A4VfQOu4Q+u6iGK1Ldu2-AUH2niDiCw77i+R6QJ+pbfqAd7XreAGPiOCFThwyHugBGHEmh2HwYeU5IfOKFEX+N4kYBwYgfWdRnJgPSEIUWQ5Fg6xMiy0AJpyBR3puSpoIgkbLKAIoAMx5PJslit4oAAKLFDQbjSSKABsCkKcpfHMlgrJpAQFAFGJ4aSSgXTBCK6GOcpakafAWn2Y5eQBoZEgAFojDclaTA4OTWAAXgFagaPmyASVJwSXJAlygJYCIfD4LFgJIyQymZgjsPQGgMtA6wAApOG8SigBwgrwMUSjlNJuqgL0sxcPAKmSAYrTPPAMSVv02wWFYGwEOsDzsNssRqG5PK4AIhRvPShBamgsZBCMBRpFENUOHYRIMjUYAANLwPAVDxMoDw4HwBCrV4XDSMgE0jCpAAiNwdMgWg4oCLhUB4ChVbQx0AKoZRIkhRdKqSgJg8CrNsiDMkQQVajO6rI04BigAASpAAjwKpKAVUdoCXPAg1hMZwwqKAEVOAAtK1OTKMWal3D81UiEgGwtLIeAGMsvhAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Split an integer discount by extended line value.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Rounding must conserve the discount. Use stable ties and handle a free basket.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Consider units and assign leftover cents by remainder.",
+    "accept": "Fix the proration, preserve duplicate lines, zero shares and total. Reject over-discounting.",
+    "file": "problems/cart.ts.txt",
+    "sha256": "15048ff950239569ea811e02e66b181f6bb0b002e78edf2422d30c07f3965072",
+    "checks": "checks/cart.ts.txt"
+  },
+  {
+    "id": "pool",
+    "category": "debug",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAECEEMGMGsHMBOB7ArgOwCagJYFsAHZRAF13Wh0wFN0yB20GgI1XlBIAtrQAVATwLUAytEQ4CZIsgA2AKBCgAStRKpE6UMnQ80JaMjw8hicgVRkcmrrvHwrkGVsQ1EAOgVhhJZAVA6cG1MAZ2huTFQZK3Z0YlBEaiJSaNBIADMSalNIUAArZGZQNMgcGWCPRQAxK2wbeJhqABpQA0QE6EsySCxQAhQANyoeGkzEPCscYJIcaA5qKfK5ORJBHgB1YlgAHl4APlAAXlAACgBKQ-2ABRRx4Ood3YBuZdXQAHkLAyMHw9AAby0sAAXBxEKhqI9QP1HOCQbxQABfUAAHzkoHRGMxWIxAOQwKKjjukKyKEQIIwsFiAHdNAjnnJIMF+BQihgOjhtL1kLIHsd8sxgiCNohtnsANoAXWaUXGJBB6FQeGYWXOfzRLW0U3i80iJEF70+hnu4olv0lz3RMlUuF+AAYLakmSy0mzppyqZssmd-ur0VTOKUeMccKAtnkCuUreh4FxVb6MSREPwfdj0QZ0FroTJwb9IFSSmR+cExTgJWcHdiEsFdeVzMFOMdcfjE+DmlmcwjThWMUjoJB9JwTiTiHHU9rqzI9W46w2myDimUmqBh6ZO930Qj4+icABqHfdzcb9V5guga6GSbUNyOGTHACCbUg-DcaRujdAUZjnBBMsCiOaHoiiqXbqgkagaOONbPJunh8PMZBpDgAAe4FLrE2qOP4qiAbAchWmQVaKtQACEILHOg8qKsqiDnAc+z9MgVDPOmWrMDIyBwNQ2BHDoVJnjcl5bAqSpZLsxyYNoPB0ZBRi-BJOggSxhYRma6retJbEcbAXGNGptFXAJdxuFWsj9NQxwAOynLp6LqQZF5GQkuTUB0xwAETUEhBA4AkmBudZcgSvSii8PBH7IOwr6GKkH74H+yBpKAABMsEAKJeS5mTYPyoAAIwcMg8QYKA-qBuGhS2iVjKgJpnGYBUYDgMgXAlZ6iDBKAUyQKQXHlaAtpuKAABSBTJS03Q1TwwSwBIQj1bBd4ZFkMXsX2ThhN08BLsUUxhV8BD4RymgcdAqDeb1wTsWQA1LIoACKd5FLI7FUgAtGdC3hZArjjdYnAoHxTphCgsSoJdz6gAA0tQiQcNwy5tHEgR3DIaQNaAABy1BmaYYKaHgxA8FwE2-mQa0yMwMCwB1-Zw1NkCydMRjowAIoVsRk5wm1E-DOVRFqcTkzFOUkFSMxXmlhArGYFjjqZ8wFaAkqDSozkdP42ivUQwSBDgZmpFgsGxOgr1WJkW2mKTHViy1Sjc6liOmMqaSE0wjHRgbyY4R4QA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Bound worker concurrency and preserve input order.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Two workers run the same job. Jobs can throw synchronously.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Claim the index before awaiting.",
+    "accept": "Store by index, settle every job once, preserve errors and reject invalid limits.",
+    "file": "problems/pool.ts.txt",
+    "sha256": "f65b5dc3d9aca7f6e107897898486c4d77cc68f12b162c608f3f61d754581ef5",
+    "checks": "checks/pool.ts.txt"
+  },
+  {
+    "id": "retry",
+    "category": "tests",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEAUCVQJwUwG4Es4HdQHbSpkgLnKACoCeADnAMoDGuZeoBAznk6AGYD2MscAjgFc4LABQBKAFAhQAUQAecGNSRNCeABaEyAgEYAbJNV54BMAHagEAQz1CANKEUxubK2YAmoajb2hu7xQA6KTAAVVU-Mz0SRk1QKyZVGDwkTgtNPQoeHTg9TlRA0AA5TkYkAFtFNm5Qcs5qAGs2Ax0YKxgSYOkAaTg4Ml5BYQYBM2p1NwBzOHdCyFH4vV8STlNGYbZ2Z3L4phIx2FHxYIl2UeoUtK9NRpFOBoAuUB1OTj04NwczK0qnllwzJMxKAAN4SUCgJDsUAiACE92BGmc6DMaFkMGcMBE30qYgA3BIAL4SCTUPQJNhENpmJgoMwMOByAgeNgyDE1EHEiQJfZGM5jS4WeBDFgAHiIAD4RODQHkrO4niIrHgCOV6E8zAJyjkYMCALwSiDbFRwcUSuwy1BWfCK8pMDVanX6w3gY2qUUIThIdzmmU6ATuaZ4B3axQWsRPV2ccoms2gmVQmGwoqOoIqACS9Lg0yx-sDcDwwIAPkXngGg6BRaAAIzAsEQiFI-KgVHoSBTOBszHiAkQ4kQrg8ETvBjK1X0UB6mt40AzsdwNV4ADUS7rMsbHXjDYb8BM5niVvwss48qVKoX9Hx69AhK8yvGMPgCTSa+3EMTcJET6YVyQNLwbjUHAnDQlSbi0nA9LFqW86LqAEpTnmQavm+jbqMivDPmYvZvv2b5WIeDCESIACsAAMoAAFSgAATFR1FnuODAALQ1mIV7bnhxJcjyBz8hcqTpFYZBkCQ4DKuo4hbtccC3AR1oMMKQiiLxRhSQaoAkQ4qkws6oKEg4taTnqU5adeABEf74EgNigEwAjUEBiTmVeXLSAAsgIAGCrwZDcAwWzRrKCQMGYSCTOoeAAORsP6SB6O4ISgJQpjIAgMxPFk5RuJBDLsjAbC7rgMyREBXRgClMBpRlHB-rZ7DWrY8C+eSQGeDoMRWC2aJdtw5XJalSDpQqd5LGwhHYPg6irKOhF-pMkJ4P1lXVSNAiqK4tUKJ4ATkjEg6OOlm5FZ0JLSJmZIBoQXUBOwTglRN1BpHgzhLCVHWxGowyFFG6XHvKSUTGwZicAwLDtAQnhWJM1oWKMKS+I90ZkCOwiFAAgnoP4yY08RJfAABWsmQ9gCnxB4kJmNYBjteWBZMIUADCNwNJCAT0vgMQgY4+UM0lJR2e8-TzeTngg6AAAiypwIEIOoMcxBxEhBaU5dARsN4SyRDLEhAA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Write behavioral tests of bounded retries.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "A waiting retry must block. Cover terminal error identity and exponential waits.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Control a pending wait and observe call order.",
+    "accept": "Detect permanent retries, replacement errors, missing await and fixed delays. Cover rejection and invalid budgets.",
+    "file": "problems/retry.ts.txt",
+    "sha256": "5c1b3a05abf1e2f7a57ce70301ba4f21ae9a79e818964ec8e672f5e63a099d05",
+    "checks": "checks/retry.ts.txt"
+  },
+  {
+    "id": "ledger",
+    "category": "tests",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEBkFMBMHNIE6gO2gC6QM5oLQHcEBLNQgO1lAENNNDZSBbSUtUM0AFQE8AHSAZQDGRHmgBQIUAAUEAewyDWaABaFMoHgFcEkUADNNpRYVmkqsSmWyhMmgEZoANrsIMeshKx2wdNE6UwAOgkwAHUiDCobLiNlOVJZTXUEQwAKAEpQJLIKQWVIQQBrUDtIR1k8QNAAOVk2Nw80IJDQABFTAHJWPMpyXUFZR0dKHkxdDyyxqMxSEcxleVBZPXR80DwF51BfTUc0YLE0Xl0AVR5oSkiAXlAAbzFQKkEBwzQALhs0InIAbgftyAANw+pE0DFKCD+j2gakodmc0A+dlkg0gvShoEEzCaILBEL+AF8-mIDEYSKZMYNhqNIKlyrAPjpKNBTI4uKAzhcMABtAC66Q+AFkRgAebDfWAAGlAoPBiAAfHd-gMAqxhhhrDdSJA8KBhTwxV8ctLOZdIPKMhi9BNUirrHJdctQPTMvdHo87aweDpASYkqAbuqsPt4GhUg7ApRnokWOkMY9CCtUgBCb1Av3qAA+me2FUCPtAirTvsSQR9rv+7udZuwgTGYYjUZeLGlDrjldABP+XY9pmsdkowyMWADMp1etF4uNMrxCst-2tSFtfa8FSWKyDtcBg80WAyFaridAKYjMMwcIRmQHQ6xQXr4bzTZjaFbeaxLEw7cePYBaG0ZmvXpb0JMQSUMYwKTyApClSWRCiRFFnF6aUmBoSh4A+KdyAPNgk2TODMhUB0x11ABRBA5AQVJUPPeB2y7FpSIADzUEhyEpQFEHQyAxE9JZSDZUdbieZt3lAAAiShxNbIEPgARmlM8LxgD49EHMZpXfHFQAAVk7P4oKKZchjmWluVZLh+UCUNUkk8TMiuRzdOlcTTF0KMSE4kTn3s4lJAAJXTcc9DIGFyEwFpAoAR00QgdCYFgPjTMYEC8kKEGwHAxmYbzXiWBBoEQUAgRyyg9AwBAWiZYxt3JUgqgAMQmSAYsHAFfVoPtVl0dLrAIYhdDwKxgkkAAtRA6jUKJt0cQhoBKQcgMgKpSM4j9QAYSh2UoCjCC8xJWCdDxCoQEawFItwjjYUgtFYXp5t8RBOPm71ZD4Tx2VmVCqB0Ep5GUZ1IAsRwDkkfhtF9X12IYTQ0EufwIskOSqgAQWeSBRGK1rHHatQEaodRNHOGsztAAAmKpWjkHhQCU+EYFzPB1FKRcetCnJuurDV9haABmSmykgSJKFAQpIHZFQcp0KxEFYYh+OKziEE+nUip9PHTFJgAWKp+EKQgaYALwmhabywKodN1xpObIW7ro0YYsVJgBhWQlaoIZ9D25bQGYnhhnYDZ2TRPICZSurMV6fRLBBsQgA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Test the latest account update with deletion and ties.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "Order survives reactivation, zero is real and input cannot change.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Use a tied revision, a tombstone or zero to expose a bad implementation.",
+    "accept": "Detect all five specified mutations and prove order, non-mutation and reserved keys.",
+    "file": "problems/ledger.ts.txt",
+    "sha256": "38cb2e2c66f1cff25cde4010539e43e9bfaa5d86ef25b53721435dba7ea46c84",
+    "checks": "checks/ledger.ts.txt"
+  },
+  {
+    "id": "chunks",
+    "category": "tests",
+    "url": "https://www.typescriptlang.org/play/?target=9#code/PTAEEkFsAcHsCcAuprwKYDcCWaDuoB20AFQE9o0BlAY3i2mUTQGdl0BHAVxcQCgRQAdTSh01NFgwimAD2TUAFpwB2Aa2ag0ygCZZlAc1ABDZEfgAjLInhnSKWMytZYy5gDp+YAKIy08aljM0goi+lp+JgigumKIADakADSgetRxnLoGKGaIWEZxomhG2u6eoACC2trGoMykyorwLrCcGvAqABQAlKC4VgqgyrDRaBQ6WgEsHgIA0mijhdQIJaAqikYGaNpuoACqQaCKaNSqoABmUUbMQUjOrh68Z2u5LgBUi8vMHYoq6gBcECYNnMcTQAB5WHQDAA+LoAgDi4RsiAQEOsen00NAAG9eKBQKDkGNMoYALygABEFIA3HjzlFvi5WNkkKBYGdDko1Mwerj8fjiRjQABqcnQHK0-kEtDILTVMVyjFuPTaNAyADyZw6FIAOsoKV1JfzcAosKDQB05aAAISk8kAWgAjLy6VLCaJYPgFTolcw4lhxB0AAzJOWG138rAcjpNXBuOXMQT9bU6+AGnqx0Dk2NuP0BtDB5JO8NS-GkHBxaqxo1SwVZb0k3P+wNW4WgZ01-lWhtKlVqzUp-Ul-kAXzpY-xUYtdf0blBBkQCh65bQlZQioMtLHj2ed05x1UHVgqgB5lgsFBG2ScSM5lXAMhGJdk+j1uPPUXmeUeFAXngTXgDobzvOJw23AQAGFOH-LRkGYSBj2kHheCWVxkBaRBoE4ZByXKf8jFINwziaSAY2OT4OgAbQpM4sHgVg9SCVDtD1CkAF0unDI4TiPbCsMQOctH0RcsztUAACZkgpRBcGGWNmANWkygAJVGdAgmURATEkaQbFcOBWW0EwjBQplkGIox9EgWCNHJSi6QpUEzkQVMKSktzKT1PU6H0BREA83U0ykmQAtYqStLNVzEl4NilIEAAxC84k9e1OGgc4SMKbA8DKcplE0GBEDsTNAkKfIdnKUAgUgPR8lAAAZeLjCqDQhk0OQbA9ONcoJFwRAg5SUg0IytPa8QGBSSBrN0ExVzsO8LnQBr4umMAZjNApFxYER1k2ZgASGeBIHyLAAC8REwPw7AG5JmFUegCoYYrPWYaKBDOdJmAGGcqrVIk-E5X5kmKaojHOWqCjQQrnu6gQAAUmikAkjFOvQWA0cw7H9GrciyPR+MOJlOEKu4KtAMJv2RBAyhXSshRk4YlhgQkRH9b8NC2-LP09IUvpaNd8mS3AygZsqVgWhARFQWBxX0bSskXEx2qMahZX-KIXCqkItbo7ZcriZhGdgKR4EeoqUmUAmNlB2poH9ZABsajwgA",
+    "source": "live",
+    "steps": [
+      {
+        "step": 1,
+        "facts": "Test a lazy line reader across arbitrary chunk boundaries.",
+        "route": "root"
+      },
+      {
+        "step": 2,
+        "facts": "A split CRLF differs from a lone CR. Do not read past available lines.",
+        "route": "revise if new, otherwise repeat"
+      }
+    ],
+    "useful": "Split delimiters and bound reads with a throwing iterator.",
+    "accept": "Detect delimiter, empty-line, chunk and terminal-row mutations. Prove lazy error propagation.",
+    "file": "problems/chunks.ts.txt",
+    "sha256": "055be994a54c761bb419fe5c064cdb981cf5e5e3dce73829699398cd7ea231dc",
+    "checks": "checks/chunks.ts.txt"
+  }
+]

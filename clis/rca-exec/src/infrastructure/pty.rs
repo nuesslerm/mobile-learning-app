@@ -192,7 +192,7 @@ impl PtyTable {
                 Ok(())
             });
         }
-        let child = cmd.spawn().map_err(|e| io(format!("{}: {e}", spawn.shell.display())))?;
+        let child = waits::spawn(&mut cmd).map_err(|e| io(format!("{}: {e}", spawn.shell.display())))?;
         drop(cmd);
         let pty = Arc::new(Pty { pid: child.id(), cwd: spawn.cwd.to_string_lossy().into_owned(), master: File::from(master), size: Mutex::new((spawn.cols, spawn.rows)), state: Mutex::new(State::default()), changed: Condvar::new() });
         std::thread::spawn({ let p = pty.clone(); move || reader(p) });

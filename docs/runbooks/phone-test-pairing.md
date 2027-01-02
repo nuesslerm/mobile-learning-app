@@ -18,7 +18,7 @@ A pairing link is a credential (a one-time code or a device token). Do not paste
 
 ## Get a shell on the VM
 
-`wf vm exec` reaches agent-shell only, not the other containers. Use the VM's SSH access (Termius, the deploy key or the break-glass key of `infra/oracle-cloud/AGENTS.md`) as `ubuntu@<vm public ip>`; the IP is `terraform output vm_public_ip` (`wf vm terraform exec infra/oracle-cloud output vm_public_ip`). Both commands below run on the VM's own Docker.
+`wf vm exec` reaches agent-shell only, not the other containers. Use the VM's SSH access (Termius, the deploy key or the break-glass key of `docs/solutions/infra/deploy-to-vm-and-ci-secrets-policy.md`) as `ubuntu@<vm public ip>`; the IP is `terraform output vm_public_ip` (`wf vm terraform exec infra/oracle-cloud output vm_public_ip`). Both commands below run on the VM's own Docker.
 
 ## T3 Code
 

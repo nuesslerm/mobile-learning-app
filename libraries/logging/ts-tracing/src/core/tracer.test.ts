@@ -68,6 +68,20 @@ describe('tracer', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('given a span that is still open, when work runs within it, then spans of that work are its children and it stays open', () => {
+    const { tracer, exporter } = harness();
+    const span = tracer.startSpan('app.LendBook');
+
+    const answer = tracer.within(span, () => {
+      tracer.startSpan('db.shelf.find').end();
+      return 7;
+    });
+    tracer.startSpan('ui.fcp').end();
+
+    expect([answer, tracer.active()]).toEqual([7, undefined]);
+    expect(exporter.spans.map((s) => [s.name, s.parentSpanId])).toEqual([['db.shelf.find', span.spanId], ['ui.fcp', undefined]]);
+  });
+
   it('given fractional milliseconds, when converted, then the nanosecond string keeps the fraction without BigInt', () => {
     expect(toUnixNano(1700000000123.5)).toBe('1700000000123500000');
     expect(toUnixNano(1700000000123)).toBe('1700000000123000000');

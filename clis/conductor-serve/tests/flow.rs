@@ -2,11 +2,9 @@ mod mapping {
     use agent_api_proto::Method;
     use serde_json::{json, Value};
     use std::collections::HashMap;
-    use conductor_serve::application::{
-        mapper::{Mapped, Mapper},
-        ports::{Agent, Claim, HistoryIdentity, State, Write},
-    };
-    use conductor_serve::domain::operation::Operation;
+    use conductor_serve::application::ports::{Agent, Claim, State, Write};
+    use conductor_serve::domain::{history::HistoryIdentity, operation::{Mapped, Operation}};
+    use conductor_serve::infrastructure::mapper::Mapper;
 
     #[derive(Default)]
     struct FakeAgent {
@@ -104,7 +102,7 @@ mod mapping {
 
     fn create(mapper: &mut Mapper<'_>) {
         assert_eq!(
-            mapper.handle(Operation::Workspace {
+            mapper.run(Operation::Workspace {
                 id: "workspace",
                 project: "project",
                 name: "checkout",
@@ -115,7 +113,7 @@ mod mapping {
             Ok(Mapped::Forward)
         );
         assert_eq!(
-            mapper.handle(Operation::Chat {
+            mapper.run(Operation::Chat {
                 id: "chat",
                 workspace: "workspace",
                 driver: "codex",
@@ -145,7 +143,7 @@ mod mapping {
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
-        assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.run(turn("wait")), Ok(Mapped::Turn { .. })));
         let cancel = |mapper: &mut Mapper<'_>, chat: &str, turn: &str| {
             let line = json!({"jsonrpc":"2.0","method":"cancel","params":{
                 "type":"cancel","id":chat,"agentType":"codex","turnId":turn,"expectsTerminalResponse":true
@@ -153,11 +151,11 @@ mod mapping {
             let frame = json!({
                 "type":"invoke","id":12,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}
             });
-            mapper.handle(conductor_serve::domain::operation::classify(&frame).unwrap())
+            mapper.run(conductor_serve::domain::operation::classify(&frame).unwrap())
         };
         assert_eq!(cancel(&mut mapper, "native-chat", "native-turn"), Ok(Mapped::Forward));
         assert!(cancel(&mut mapper, "chat", "another-turn").is_err());
-        assert_eq!(mapper.handle(Operation::Chat {
+        assert_eq!(mapper.run(Operation::Chat {
             id: "sibling", workspace: "workspace", driver: "codex", model: None,
         }), Ok(Mapped::Forward));
         assert!(cancel(&mut mapper, "sibling", "turn").is_err());
@@ -175,7 +173,7 @@ mod mapping {
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
-        assert!(matches!(mapper.handle(turn("wait")), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.run(turn("wait")), Ok(Mapped::Turn { .. })));
         let line = |id| json!({"jsonrpc":"2.0","id":id,"method":"steer","params":{
             "type":"query","id":"chat","agentType":"codex","prompt":"Go left","message":"Go left",
             "options":{"turnId":"unused-new-turn","userMessageId":"follow-up","workspaceId":"workspace"}
@@ -183,7 +181,7 @@ mod mapping {
         for rpc_id in [29, 30] {
             let frame = json!({"type":"invoke","id":13,"cmd":"rpc_to_sidecar","args":{"line":line(rpc_id).to_string()}});
             let operation = conductor_serve::domain::operation::classify(&frame).unwrap();
-            assert_eq!(mapper.handle(operation), Ok(Mapped::SidecarReply(rpc_id, json!({}))));
+            assert_eq!(mapper.run(operation), Ok(Mapped::SidecarReply(rpc_id, json!({}))));
         }
         let steers: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.steer").collect();
         assert_eq!(steers.len(), 1);
@@ -197,11 +195,11 @@ mod mapping {
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         let reply = |id, decision| Operation::ApprovalReply { id, decision, plan: false };
-        assert!(mapper.handle(reply(-2, Decision::Decline)).is_err());
+        assert!(mapper.run(reply(-2, Decision::Decline)).is_err());
         for _ in 0..2 {
-            assert_eq!(mapper.handle(reply(-1, Decision::Decline)), Ok(Mapped::Reply(Value::Null)));
+            assert_eq!(mapper.run(reply(-1, Decision::Decline)), Ok(Mapped::Reply(Value::Null)));
         }
-        assert!(mapper.handle(reply(-1, Decision::Accept)).is_err());
+        assert!(mapper.run(reply(-1, Decision::Accept)).is_err());
         assert_eq!(agent.calls, [("approval.answer".to_string(),
             json!({"thread":"rca-chat","approval":"approval","decision":"decline"}))]);
     }
@@ -214,7 +212,7 @@ mod mapping {
         let reply = |mapper: &mut Mapper<'_>, answers: &[&str]| {
             let line = json!({"jsonrpc":"2.0","id":-3,"result":{"answers":answers,"cancelled":false}});
             let frame = json!({"type":"invoke","id":12,"cmd":"rpc_to_sidecar","args":{"line":line.to_string()}});
-            mapper.handle(conductor_serve::domain::operation::classify(&frame).unwrap())
+            mapper.run(conductor_serve::domain::operation::classify(&frame).unwrap())
         };
         assert!(reply(&mut mapper, &["one"]).is_err());
         for _ in 0..2 {
@@ -239,9 +237,9 @@ mod mapping {
         };
 
         for path in ["/fixture/another-workspace/README.md", "/fixture/checkout-prefix/README.md", "/fixture/checkout"] {
-            assert!(mapper.handle(send(path)).is_err());
+            assert!(mapper.run(send(path)).is_err());
         }
-        assert!(matches!(mapper.handle(send("/fixture/checkout/README.md")), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.run(send("/fixture/checkout/README.md")), Ok(Mapped::Turn { .. })));
         let sends: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
         assert_eq!(sends.len(), 1);
         assert_eq!(sends[0].1["prompt"], mention);
@@ -262,10 +260,10 @@ mod mapping {
             query
         };
 
-        assert!(mapper.handle(send("invalid", json!([42]))).is_err());
-        assert!(matches!(mapper.handle(send("first", json!(["/fixture/a", "/fixture/b"]))), Ok(Mapped::Turn { .. })));
-        assert!(matches!(mapper.handle(send("second", json!(["/fixture/b"]))), Ok(Mapped::Turn { .. })));
-        assert!(matches!(mapper.handle(send("third", json!([]))), Ok(Mapped::Turn { .. })));
+        assert!(mapper.run(send("invalid", json!([42]))).is_err());
+        assert!(matches!(mapper.run(send("first", json!(["/fixture/a", "/fixture/b"]))), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.run(send("second", json!(["/fixture/b"]))), Ok(Mapped::Turn { .. })));
+        assert!(matches!(mapper.run(send("third", json!([]))), Ok(Mapped::Turn { .. })));
         let sends: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").map(|(_, params)| params).collect();
         assert_eq!(sends.len(), 3);
         assert_eq!(sends[0]["linked_directories"], json!(["/fixture/a", "/fixture/b"]));
@@ -302,8 +300,8 @@ mod mapping {
         let mut started = turn("Show tasks.");
         let Operation::Turn { config, .. } = &mut started else { unreachable!() };
         *config = Some(json!({}));
-        mapper.handle(started).unwrap();
-        let Mapped::Reply(Value::Array(rows)) = mapper.handle(Operation::History {
+        mapper.run(started).unwrap();
+        let Mapped::Reply(Value::Array(rows)) = mapper.run(Operation::History {
             chat: "chat", limit: 10, offset: 0,
         }).unwrap() else { panic!("expected persisted transcript rows") };
         let messages: Vec<Value> = rows.iter().filter_map(|row| {
@@ -384,11 +382,11 @@ mod mapping {
             unreachable!("the turn fixture returns a Turn");
         };
         *config = Some(json!({}));
-        mapper.handle(started).unwrap();
+        mapper.run(started).unwrap();
 
         // When the renderer asks for stored history through the mapper.
         let Mapped::Reply(Value::Array(rows)) = mapper
-            .handle(Operation::History {
+            .run(Operation::History {
                 chat: "chat",
                 limit: 10,
                 offset: 0,
@@ -445,7 +443,7 @@ mod mapping {
         };
         create(&mut mapper);
         let Mapped::Reply(Value::Array(rows)) = mapper
-            .handle(Operation::History { chat: "chat", limit: 10, offset: 0 })
+            .run(Operation::History { chat: "chat", limit: 10, offset: 0 })
             .unwrap() else { panic!("expected persisted transcript rows") };
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0]["turn_id"], "failed");
@@ -503,7 +501,7 @@ mod mapping {
         };
         create(&mut mapper);
         let Mapped::Reply(Value::Array(rows)) = mapper
-            .handle(Operation::History { chat: "chat", limit: 10, offset: 0 })
+            .run(Operation::History { chat: "chat", limit: 10, offset: 0 })
             .unwrap() else { panic!("expected persisted transcript rows") };
         let returned: Vec<_> = rows.iter().map(|row| row["transcript_rowid"].as_u64().unwrap()).collect();
         assert_eq!(returned, [1, 2, 7, 8]);
@@ -532,8 +530,8 @@ mod mapping {
             chat: "chat".into(), session: "provider".into(),
             count: 1, rpc_id: 9, invoke_id: 746,
         };
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
-        assert_eq!(mapper.handle(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
+        assert_eq!(mapper.run(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
+        assert_eq!(mapper.run(reset()), Ok(Mapped::SidecarReply(9, Value::Null)));
         assert_eq!(
             agent.calls.iter().filter(|(method, _)| method == "thread.rollback").collect::<Vec<_>>(),
             [&("thread.rollback".into(), json!({
@@ -568,7 +566,7 @@ mod mapping {
             let request = json!({"jsonrpc":"2.0","id":9,"method":"contextUsage","params":{"type":"context_usage","agentType":"codex","id":"chat"}});
             let envelope = json!({"type":"invoke","id":1,"cmd":"rpc_to_sidecar","args":{"line":request.to_string()}});
             let operation = conductor_serve::domain::operation::classify(&envelope).unwrap();
-            let Ok(Mapped::SidecarReply(9, reply)) = mapper.handle(operation) else {
+            let Ok(Mapped::SidecarReply(9, reply)) = mapper.run(operation) else {
                 panic!("expected mapped usage response");
             };
             let mut expected = counts.clone();
@@ -591,8 +589,8 @@ mod mapping {
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
         let prompt = "/goal Verify checkout\nKeep the reports";
-        let result = mapper.handle(turn(prompt)).unwrap();
-        assert_eq!(mapper.handle(turn(prompt)), Ok(result));
+        let result = mapper.run(turn(prompt)).unwrap();
+        assert_eq!(mapper.run(turn(prompt)), Ok(result));
         assert_eq!(agent.calls.iter().filter(|(method, _)| method == "turn.start").count(), 1);
         let (_, sent) = agent.calls.last().unwrap();
         assert_eq!(sent["goal_objective"], "Verify checkout\nKeep the reports");
@@ -605,9 +603,9 @@ mod mapping {
         let mut state = Memory::default();
         let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
         create(&mut mapper);
-        let result = mapper.handle(turn("/goal resume")).unwrap();
+        let result = mapper.run(turn("/goal resume")).unwrap();
         let mut reconnected = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
-        assert_eq!(reconnected.handle(turn("/goal resume")), Ok(result));
+        assert_eq!(reconnected.run(turn("/goal resume")), Ok(result));
         let starts: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
         assert_eq!(starts.len(), 1);
         assert_eq!(starts[0].1["resume_goal"], true);
@@ -622,8 +620,8 @@ mod mapping {
             let mut mapper = Mapper { agent: &mut agent, state: &mut state, project: "project", repository: "repo" };
             create(&mut mapper);
             let prompt = format!("/goal {command}");
-            let result = mapper.handle(turn(&prompt)).unwrap();
-            assert_eq!(mapper.handle(turn(&prompt)), Ok(result));
+            let result = mapper.run(turn(&prompt)).unwrap();
+            assert_eq!(mapper.run(turn(&prompt)), Ok(result));
             let starts: Vec<_> = agent.calls.iter().filter(|(method, _)| method == "turn.start").collect();
             assert_eq!(starts.len(), 1);
             assert_eq!(starts[0].1["goal_control"], command);
@@ -647,7 +645,7 @@ mod mapping {
                 repository: "fixture-repo",
             };
             create(&mut mapper);
-            assert_eq!(mapper.handle(turn("Hello")), expected);
+            assert_eq!(mapper.run(turn("Hello")), expected);
         }
         let mut reconnected = Mapper {
             agent: &mut agent,
@@ -655,8 +653,8 @@ mod mapping {
             project: "project",
             repository: "fixture-repo",
         };
-        assert_eq!(reconnected.handle(turn("Hello")), expected);
-        assert!(reconnected.handle(turn("Other prompt")).is_err());
+        assert_eq!(reconnected.run(turn("Hello")), expected);
+        assert!(reconnected.run(turn("Other prompt")).is_err());
         assert_eq!(
             agent.calls,
             [
@@ -690,8 +688,8 @@ mod mapping {
             repository: "fixture-repo",
         };
         create(&mut mapper);
-        assert!(mapper.handle(turn("Hello")).is_err());
-        assert!(mapper.handle(turn("Hello")).is_err());
+        assert!(mapper.run(turn("Hello")).is_err());
+        assert!(mapper.run(turn("Hello")).is_err());
         assert_eq!(
             agent
                 .calls

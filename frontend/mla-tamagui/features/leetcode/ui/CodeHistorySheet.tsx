@@ -83,6 +83,55 @@ function SnapshotRow({
   );
 }
 
+function useSnapshots(problemId: string) {
+  // Select the stable array and narrow it OUTSIDE the selector. Filtering
+  // inside returns a fresh array on every render, and zustand compares
+  // selector results by reference -- which is an infinite render loop
+  // (React #185, "maximum update depth exceeded"), not a subtle inefficiency.
+  const allSnapshots = useCodeHistoryStore((s) => s.snapshots);
+  return useMemo(
+    () =>
+      allSnapshots
+        .filter((snap) => snap.problemId === problemId)
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [allSnapshots, problemId]
+  );
+}
+
+export function CodeHistoryList({ problemId, onRestore }: { problemId: string; onRestore: (code: string, language: string) => void }) {
+  const ordered = useSnapshots(problemId);
+  const now = Date.now();
+  if (ordered.length === 0) {
+    return (
+      <Stack paddingY={32} testID="CodeHistoryEmpty">
+        <Text variant="muted">
+          Versions are saved automatically before Format, Reset, a language switch, or a voice edit.
+        </Text>
+      </Stack>
+    );
+  }
+  return (
+    <>
+      {ordered.map((snapshot) => (
+        <SnapshotRow
+          key={snapshot.id}
+          snapshot={snapshot}
+          now={now}
+          onRestore={(chosen) => {
+            Logger.info('leetcode.history.restore', {
+              problemId,
+              snapshotId: chosen.id,
+              reason: chosen.reason,
+              length: chosen.code.length,
+            });
+            onRestore(chosen.code, chosen.language);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * Version history for one problem's code buffer.
  *
@@ -91,19 +140,7 @@ function SnapshotRow({
  * more way to lose it.
  */
 export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
-  // Select the stable array and narrow it OUTSIDE the selector. Filtering
-  // inside returns a fresh array on every render, and zustand compares
-  // selector results by reference -- which is an infinite render loop
-  // (React #185, "maximum update depth exceeded"), not a subtle inefficiency.
-  const allSnapshots = useCodeHistoryStore((s) => s.snapshots);
-  const ordered = useMemo(
-    () =>
-      allSnapshots
-        .filter((snap) => snap.problemId === problemId)
-        .sort((a, b) => b.createdAt - a.createdAt),
-    [allSnapshots, problemId]
-  );
-  const now = Date.now();
+  const saved = useSnapshots(problemId).length;
 
   return (
     <Sheet open onOpenChange={(next) => {
@@ -112,40 +149,16 @@ export function CodeHistorySheet({ problemId, onRestore, onClose }: Props) {
       <SheetHeader testID="CodeHistorySheetHeader" onClose={onClose}>
         <Text variant="large">Version history</Text>
         <Text variant="muted">
-          {ordered.length > 0
-            ? `${ordered.length} saved before a change replaced the buffer`
-            : 'Nothing saved yet'}
+          {saved > 0 ? `${saved} saved before a change replaced the buffer` : 'Nothing saved yet'}
         </Text>
       </SheetHeader>
 
-      {ordered.length === 0 ? (
-        <Stack paddingY={32} align="center" gap="sm" testID="CodeHistoryEmpty">
-          <Text variant="muted">
-            Versions are saved automatically before Format, Reset, a
-          </Text>
-          <Text variant="muted">language switch, or a voice edit.</Text>
-        </Stack>
-      ) : (
-        <SheetScroll testID="CodeHistoryScroll">
-          {ordered.map((snapshot) => (
-            <SnapshotRow
-              key={snapshot.id}
-              snapshot={snapshot}
-              now={now}
-              onRestore={(chosen) => {
-                Logger.info('leetcode.history.restore', {
-                  problemId,
-                  snapshotId: chosen.id,
-                  reason: chosen.reason,
-                  length: chosen.code.length,
-                });
-                onRestore(chosen.code, chosen.language);
-                onClose();
-              }}
-            />
-          ))}
-        </SheetScroll>
-      )}
+      <SheetScroll testID="CodeHistoryScroll">
+        <CodeHistoryList problemId={problemId} onRestore={(code, language) => {
+          onRestore(code, language);
+          onClose();
+        }} />
+      </SheetScroll>
     </Sheet>
   );
 }

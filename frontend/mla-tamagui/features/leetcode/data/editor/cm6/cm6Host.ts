@@ -1,6 +1,6 @@
 import { acceptCompletion } from '@codemirror/autocomplete';
 import { isolateHistory, redo, undo } from '@codemirror/commands';
-import { ensureSyntaxTree, forceParsing, indentUnit, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, indentUnit, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorSelection, EditorState, StateField, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Change, ConfigPatch, DocumentHost, EditorConfig, EditorError, EngineCore, Language, Origin, SelRange, Selection, TreeSnapshot } from '@lib/code-editor-api';
@@ -134,11 +134,8 @@ export function createCm6Host(deps: Cm6HostDeps): DocumentHost {
     },
     type(text, label) {
       const editor = view();
-      // The parser works in slices of idle time. A key right after a new document found half a tree, and "else:" kept the body's depth
-      // because the re-indent saw no `if` above it: the tree is finished first, for at most 100 ms.
-      forceParsing(editor, editor.state.doc.length, 100);
       const { from, to } = editor.state.selection.main;
-      // the path a typed key takes: input handlers (closeBrackets) first, then an insert marked as typing, which indentOnInput re-indents
+      // the path a typed key takes: input handlers (closeBrackets) first, then an insert marked as typing, which reindentOnTyping re-indents
       const insert = () => editor.state.update(editor.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.type' });
       typing = label ? { label } : {};
       try {

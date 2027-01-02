@@ -1,5 +1,4 @@
 import { Logger } from '@lib/logging';
-import { useSkinTheme } from '@lib/skin';
 import { Row, Stack, Text } from '@lib/skin/layout';
 import { Badge, Button, CollapsingHeader, IconButton, InsetGroup, ListItem } from '@lib/skin/ui';
 import { router, useNavigation } from 'expo-router';
@@ -14,6 +13,8 @@ import { useTamilProgressStore } from '../state/tamilProgressStore';
 
 import { MasteryBar } from './MasteryBar';
 
+// The course's own colour, not a skin's, and dark enough for white text in all of them.
+const COURSE_GREEN = '#26804F';
 
 function progressBadge(progress: LessonProgress) {
   if (progress.mastered === progress.total && progress.total > 0) {
@@ -80,7 +81,7 @@ function LessonRow({
 function HeroChip({ children, testID }: { children: React.ReactNode; testID: string }) {
   return (
     <Stack paddingX={10} paddingY="xs" radius="pill" surface="onAccent" testID={testID}>
-      <Text variant="small" tone="onAccent" testID={`${testID}Text`}>
+      <Text variant="small" tone="onColor" testID={`${testID}Text`}>
         {children}
       </Text>
     </Stack>
@@ -88,7 +89,6 @@ function HeroChip({ children, testID }: { children: React.ReactNode; testID: str
 }
 
 export function TamilCourseScreen(): React.ReactElement {
-  const { colors } = useSkinTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const characters = useTamilProgressStore((s) => s.characters);
@@ -119,18 +119,17 @@ export function TamilCourseScreen(): React.ReactElement {
 
   const menuButton = (testID: string) => <IconButton icon="menu" variant="ghost" onPress={openDrawer} accessibilityLabel="Open menu" testID={testID} />;
 
-  // The hero is green in both skins: the colour is the course's, not a surface of the skin's scale.
   const expanded = (
-    <View style={{ backgroundColor: colors.statusGreen, paddingHorizontal: 18, paddingBottom: 24, paddingTop: insets.top + 12 }} testID="TamilCourseHero">
+    <View style={{ backgroundColor: COURSE_GREEN, paddingHorizontal: 18, paddingBottom: 24, paddingTop: insets.top + 12 }} testID="TamilCourseHero">
       {menuButton('TamilCourseMenuButton')}
       <Row align="center" gap="sm" marginTop="sm">
         <HeroChip testID="TamilCourseHeroCount">{totalCharacters} LETTERS</HeroChip>
         <HeroChip testID="TamilCourseHeroMastered">{overall.mastered} MASTERED</HeroChip>
       </Row>
-      <Text variant="title" tone="onAccent" marginTop="md" testID="TamilCourseHeroTitle">
+      <Text variant="title" tone="onColor" marginTop="md" testID="TamilCourseHeroTitle">
         தமிழ் எழுத்து
       </Text>
-      <Text tone="onAccent" dimmed marginTop="xs" testID="TamilCourseHeroSubtitle">
+      <Text tone="onColor" dimmed marginTop="xs" testID="TamilCourseHeroSubtitle">
         Trace every letter until your hand knows it. ✍️
       </Text>
     </View>
@@ -138,11 +137,11 @@ export function TamilCourseScreen(): React.ReactElement {
 
   const compact = (
     <View
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.statusGreen, paddingHorizontal: 18, paddingBottom: 13, paddingTop: insets.top + 6 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COURSE_GREEN, paddingHorizontal: 18, paddingBottom: 13, paddingTop: insets.top + 6 }}
       testID="TamilCourseCompactBar"
     >
       {menuButton('TamilCourseMenuButtonCompact')}
-      <Text variant="large" tone="onAccent" grow numberOfLines={1} testID="TamilCourseCompactTitle">
+      <Text variant="large" tone="onColor" grow numberOfLines={1} testID="TamilCourseCompactTitle">
         தமிழ் எழுத்து
       </Text>
       <HeroChip testID="TamilCourseCompactCount">

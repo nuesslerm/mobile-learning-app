@@ -1,0 +1,6107 @@
+{
+  "app": "landscape web Reader, iPhone 15 Pro",
+  "byCategory": {
+    "flight": {
+      "modes": {
+        "ax": {
+          "latestPass": 0,
+          "medianCompletionMs": 27242.81,
+          "medianUsefulMs": 12368.7,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 1,
+          "passOnTwo": 0,
+          "passed": 1,
+          "presses": 4,
+          "reportedCost": 0.00470229,
+          "unmetered": 3,
+          "unsolved": 1,
+          "useful": 2
+        },
+        "hybrid": {
+          "latestPass": 0,
+          "medianCompletionMs": 59796.759,
+          "medianUsefulMs": 12443.365,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.012867645,
+          "unmetered": 10,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "screenshot": {
+          "latestPass": 0,
+          "medianCompletionMs": 59240.457,
+          "medianUsefulMs": 15591.805,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 1,
+          "passOnTwo": 0,
+          "passed": 1,
+          "presses": 4,
+          "reportedCost": 0.01134753,
+          "unmetered": 12,
+          "unsolved": 1,
+          "useful": 2
+        }
+      },
+      "name": "Competitive programming"
+    },
+    "oranges": {
+      "modes": {
+        "ax": {
+          "latestPass": 1,
+          "medianCompletionMs": 30449.369,
+          "medianUsefulMs": 13477.949,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 1,
+          "passOnTwo": 1,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.0059781,
+          "unmetered": 4,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "hybrid": {
+          "latestPass": 1,
+          "medianCompletionMs": 55442.122,
+          "medianUsefulMs": 11148.684,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 1,
+          "passOnTwo": 0,
+          "passed": 1,
+          "presses": 4,
+          "reportedCost": 0.019131645,
+          "unmetered": 7,
+          "unsolved": 1,
+          "useful": 2
+        },
+        "screenshot": {
+          "latestPass": 0,
+          "medianCompletionMs": 60471.723,
+          "medianUsefulMs": 15499.971,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 0,
+          "passOnTwo": 0,
+          "passed": 0,
+          "presses": 4,
+          "reportedCost": 0.01480344,
+          "unmetered": 10,
+          "unsolved": 2,
+          "useful": 2
+        }
+      },
+      "name": "Grid traversal"
+    },
+    "workers": {
+      "modes": {
+        "ax": {
+          "latestPass": 2,
+          "medianCompletionMs": 32000.025,
+          "medianUsefulMs": 10510.708,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 0,
+          "passOnTwo": 2,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.00621549,
+          "unmetered": 5,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "hybrid": {
+          "latestPass": 0,
+          "medianCompletionMs": 54181.385,
+          "medianUsefulMs": 8849.083,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 0,
+          "passOnTwo": 0,
+          "passed": 0,
+          "presses": 4,
+          "reportedCost": 0.01631988,
+          "unmetered": 7,
+          "unsolved": 2,
+          "useful": 2
+        },
+        "screenshot": {
+          "latestPass": 2,
+          "medianCompletionMs": 56798.562,
+          "medianUsefulMs": 9108.635,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 0,
+          "passOnTwo": 2,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.018259245,
+          "unmetered": 8,
+          "unsolved": 0,
+          "useful": 2
+        }
+      },
+      "name": "Design notes"
+    }
+  },
+  "revision": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+  "samples": [
+    {
+      "acquisitionId": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "answerSha256": "c43740831a657f993a102ec60c32e831f0ce683a1db0a07d40df4f225f64878a",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "47bf4d98-661b-41e1-bd47-469d3797950d",
+          "at": 1798724299269,
+          "end_ms": 15742,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "47bf4d98-661b-41e1-bd47-469d3797950d",
+          "at": 1798724303020,
+          "end_ms": 19493,
+          "first_ms": 15558,
+          "generation": 1,
+          "input_tokens": 112,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 772,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001360155,
+          "role": "solution",
+          "start_ms": 8
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "1c9ac2d2a754522fef8a24ca6fa3c3bc844c80c2634bf1f26fbe41654baaab12",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-a59d4c1c42e8f491",
+        "videoSha256": "623ec5e29529f4e23beee4505ec6d27e077a2bcd1c46b5718a4ea032b4ee345c"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "47bf4d98-661b-41e1-bd47-469d3797950d",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.001360155,
+        "inputTokens": 112,
+        "outputTokens": 772,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 15840.302,
+        "baseSettled": 19554.302,
+        "code": 16328.302,
+        "completion": 19564.302,
+        "firstContent": 15668.302,
+        "firstCorrectUseful": 15840.302,
+        "firstDelta": 15597.302,
+        "firstUseful": 15840.302,
+        "ready": 34.302,
+        "receipt": 46.302
+      },
+      "observed": {
+        "acquiredAt": 1798724109279,
+        "deltas": 19,
+        "receiptAt": 1798724283535,
+        "samples": 15,
+        "settledAt": 1798724303053,
+        "submittedAt": 1798724283523
+      },
+      "question": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "receipt": {
+        "id": "47bf4d98-661b-41e1-bd47-469d3797950d",
+        "problem": "47bf4d98-661b-41e1-bd47-469d3797950d",
+        "thread": "95171b0d-9266-4393-b988-12eea2ef1261",
+        "turn": "47bf4d98-661b-41e1-bd47-469d3797950d-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "route": "root",
+      "selected": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "sources": [
+        "47bf4d98-661b-41e1-bd47-469d3797950d"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-flight-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "8917c633-32f2-411f-92e0-cf0745bff599",
+      "answerSha256": "35ba38c4efc5f7029ca391890fea3e7ca4446f12f1ee4028b4d3d4833391f316",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "47bf4d98-661b-41e1-bd47-469d3797950d",
+          "at": 1798724306745,
+          "end_ms": 2008,
+          "first_ms": 1974,
+          "generation": 1,
+          "input_tokens": 311,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00011601,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "8917c633-32f2-411f-92e0-cf0745bff599",
+          "at": 1798724313931,
+          "end_ms": 9193,
+          "first_ms": 4573,
+          "generation": 1,
+          "input_tokens": 1412,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1203,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00110904,
+          "role": "solution",
+          "start_ms": 2016
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "a12708d12966722de8756681ad908650c255f42ddd63d37117def6541d0a432c",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-fc096ecf5a5eac09",
+        "videoSha256": "f82a55eb6abd51cd1c76b6657de74dd4131e37b0d34a6710e98776c3307d9838"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "8917c633-32f2-411f-92e0-cf0745bff599",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00122505,
+        "inputTokens": 1723,
+        "outputTokens": 1207,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 9248.86,
+        "code": null,
+        "completion": 9258.86,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 4608.86,
+        "firstUseful": null,
+        "ready": 32.86,
+        "receipt": 2051.86
+      },
+      "observed": {
+        "acquiredAt": 1798724110071,
+        "deltas": 37,
+        "receiptAt": 1798724306754,
+        "samples": 3,
+        "settledAt": 1798724313961,
+        "submittedAt": 1798724304735
+      },
+      "question": "8917c633-32f2-411f-92e0-cf0745bff599",
+      "receipt": {
+        "id": "8917c633-32f2-411f-92e0-cf0745bff599",
+        "problem": "47bf4d98-661b-41e1-bd47-469d3797950d",
+        "thread": "95171b0d-9266-4393-b988-12eea2ef1261",
+        "turn": "8917c633-32f2-411f-92e0-cf0745bff599-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "route": "new question",
+      "selected": "47bf4d98-661b-41e1-bd47-469d3797950d",
+      "sources": [
+        "47bf4d98-661b-41e1-bd47-469d3797950d",
+        "8917c633-32f2-411f-92e0-cf0745bff599"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-flight-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "answerSha256": "f9f8516014381bb975c74e5aa3131e949bfc029dfa8d14d0e42ec8ef83d741b4",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "98f8047a-8445-4d97-acff-b9626c7909a1",
+          "at": 1798724390372,
+          "end_ms": 13257,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "98f8047a-8445-4d97-acff-b9626c7909a1",
+          "at": 1798724393990,
+          "end_ms": 16875,
+          "first_ms": 13021,
+          "generation": 1,
+          "input_tokens": 3411,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 717,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001689405,
+          "role": "solution",
+          "start_ms": 18
+        },
+        {
+          "answer": "581ff261-a490-4e85-8661-196d9a2f2966",
+          "at": 1798724401214,
+          "end_ms": 24098,
+          "first_ms": 20442,
+          "generation": 1,
+          "input_tokens": 188,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 690,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000782925,
+          "role": "solution",
+          "start_ms": 13257
+        },
+        {
+          "answer": "2d38ebca-ea83-4830-a928-68bad5f9c98c",
+          "at": 1798724406002,
+          "end_ms": 28887,
+          "first_ms": 24182,
+          "generation": 1,
+          "input_tokens": 188,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 843,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00109554,
+          "role": "solution",
+          "start_ms": 13257
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "4f50d0a48f5cc5995bd53309315507f0d3dd161bb0cf366d8d93e10521e5b52a",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-37802434a7b1f127",
+        "videoSha256": "9d6b6427101565e0fb826a1dc2084ee2579e9b125ec6cbbe1361d97cf94d12bc"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "98f8047a-8445-4d97-acff-b9626c7909a1",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "581ff261-a490-4e85-8661-196d9a2f2966",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "2d38ebca-ea83-4830-a928-68bad5f9c98c",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00356787,
+        "inputTokens": 3787,
+        "outputTokens": 2250,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 13631.084,
+        "baseSettled": 17025.084,
+        "code": 14113.084,
+        "completion": 29066.084,
+        "firstContent": 13236.084,
+        "firstCorrectUseful": 13631.084,
+        "firstDelta": 13149.084,
+        "firstUseful": 13631.084,
+        "ready": 121.084,
+        "receipt": 146.084
+      },
+      "observed": {
+        "acquiredAt": 1798724109497,
+        "deltas": 18,
+        "receiptAt": 1798724377134,
+        "samples": 17,
+        "settledAt": 1798724406054,
+        "submittedAt": 1798724377109
+      },
+      "question": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "receipt": {
+        "id": "98f8047a-8445-4d97-acff-b9626c7909a1",
+        "problem": "98f8047a-8445-4d97-acff-b9626c7909a1",
+        "thread": "71978d1f-86a0-402e-a2d7-b5b8a244973f",
+        "turn": "98f8047a-8445-4d97-acff-b9626c7909a1-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "route": "root",
+      "selected": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "sources": [
+        "98f8047a-8445-4d97-acff-b9626c7909a1"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-flight-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "33e4a63b-ccad-484c-af79-25638e089598",
+      "answerSha256": "1af112394cd0c5f651b58e6073e889f2842b7dd2502a568a8caa85c20ebd6ada",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "98f8047a-8445-4d97-acff-b9626c7909a1",
+          "at": 1798724411661,
+          "end_ms": 3805,
+          "first_ms": 3772,
+          "generation": 1,
+          "input_tokens": 6818,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00107466,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "33e4a63b-ccad-484c-af79-25638e089598",
+          "at": 1798724431136,
+          "end_ms": 23280,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "33e4a63b-ccad-484c-af79-25638e089598",
+          "at": 1798724436591,
+          "end_ms": 28735,
+          "first_ms": 22601,
+          "generation": 1,
+          "input_tokens": 8537,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1101,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00222939,
+          "role": "solution",
+          "start_ms": 3840
+        },
+        {
+          "answer": "76a6134d-4f2a-4192-9017-ed466a7c60c7",
+          "at": 1798724437866,
+          "end_ms": 30010,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 3840
+        },
+        {
+          "answer": "38e3ed0c-6066-4001-8f25-cd79544513e4",
+          "at": 1798724437875,
+          "end_ms": 30019,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 3840
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "56a61d1d4a863f9f4cd9017c34576e4d9939066f43a0cd33c1041bb1f188fcd5",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-1c5e132eaf119d15",
+        "videoSha256": "fbece99cc672e26769b90b44bd6bcf8d94c47eb017b695d2696d88b21c028bca"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "33e4a63b-ccad-484c-af79-25638e089598",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "38e3ed0c-6066-4001-8f25-cd79544513e4",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "76a6134d-4f2a-4192-9017-ed466a7c60c7",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 5,
+        "cost": 0.00330405,
+        "inputTokens": 15355,
+        "outputTokens": 1105,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 28893.632,
+        "code": null,
+        "completion": 30169.632,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 22742.632,
+        "firstUseful": null,
+        "ready": 133.632,
+        "receipt": 3980.632
+      },
+      "observed": {
+        "acquiredAt": 1798724110296,
+        "deltas": 49,
+        "receiptAt": 1798724411696,
+        "samples": 3,
+        "settledAt": 1798724437885,
+        "submittedAt": 1798724407849
+      },
+      "question": "33e4a63b-ccad-484c-af79-25638e089598",
+      "receipt": {
+        "id": "33e4a63b-ccad-484c-af79-25638e089598",
+        "problem": "98f8047a-8445-4d97-acff-b9626c7909a1",
+        "thread": "71978d1f-86a0-402e-a2d7-b5b8a244973f",
+        "turn": "33e4a63b-ccad-484c-af79-25638e089598-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "route": "new question",
+      "selected": "98f8047a-8445-4d97-acff-b9626c7909a1",
+      "sources": [
+        "98f8047a-8445-4d97-acff-b9626c7909a1",
+        "33e4a63b-ccad-484c-af79-25638e089598"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-flight-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "answerSha256": "675a8ebed3ed1431f51a095659ae06dc46b4a008fa6b0185ae132ea906438a3d",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+          "at": 1798724330433,
+          "end_ms": 14559,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+          "at": 1798724334057,
+          "end_ms": 18183,
+          "first_ms": 14090,
+          "generation": 1,
+          "input_tokens": 3329,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 827,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001623105,
+          "role": "solution",
+          "start_ms": 20
+        },
+        {
+          "answer": "b685d754-d294-4b46-9798-b8bf24383e55",
+          "at": 1798724340581,
+          "end_ms": 24707,
+          "first_ms": 20696,
+          "generation": 1,
+          "input_tokens": 125,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 782,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00083469,
+          "role": "solution",
+          "start_ms": 14560
+        },
+        {
+          "answer": "3fd9185b-ca81-4655-ae15-477f8e5d58da",
+          "at": 1798724343309,
+          "end_ms": 27435,
+          "first_ms": 23356,
+          "generation": 1,
+          "input_tokens": 125,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 753,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000971475,
+          "role": "solution",
+          "start_ms": 14560
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?"
+      ],
+      "codeSha256": "dea680793c7844c0ff9a1fcf0be312894ab1ad120d48a25859977c4898413b30",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-9e7b5a5f92306fca",
+        "videoSha256": "becd1a52ff3465dbd40daefc6efc65f70500b7b70602294fe2bf1f0a1842d8d3"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "3fd9185b-ca81-4655-ae15-477f8e5d58da",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "b685d754-d294-4b46-9798-b8bf24383e55",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00342927,
+        "inputTokens": 3579,
+        "outputTokens": 2362,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 14805.021,
+        "baseSettled": 18400.021,
+        "code": 14982.021,
+        "completion": 27679.021,
+        "firstContent": 14339.021,
+        "firstCorrectUseful": 14805.021,
+        "firstDelta": 14275.021,
+        "firstUseful": 14805.021,
+        "ready": 179.021,
+        "receipt": 205.021
+      },
+      "observed": {
+        "acquiredAt": 1798724109315,
+        "deltas": 19,
+        "receiptAt": 1798724315895,
+        "samples": 18,
+        "settledAt": 1798724343369,
+        "submittedAt": 1798724315869
+      },
+      "question": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "receipt": {
+        "id": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+        "problem": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+        "thread": "b3aa08c5-c7ad-49fd-b542-460305d216d9",
+        "turn": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "route": "root",
+      "selected": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "sources": [
+        "caf0431a-05cc-4851-9e43-ec60ffcbb6d2"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-flight-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "cb5b8a30-538d-433d-97fd-787293bd184e",
+      "answerSha256": "3a60da4e553a33fa576f388418c749062249de6820d9f5e774bac6ca61b985a4",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+          "at": 1798724352180,
+          "end_ms": 6969,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5002
+        },
+        {
+          "answer": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+          "at": 1798724352249,
+          "end_ms": 7038,
+          "first_ms": 6969,
+          "generation": 1,
+          "input_tokens": 6683,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00104145,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "cb5b8a30-538d-433d-97fd-787293bd184e",
+          "at": 1798724371985,
+          "end_ms": 26773,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7077
+        },
+        {
+          "answer": "26cf3fa0-a702-4e40-b826-27451c797f2c",
+          "at": 1798724374092,
+          "end_ms": 28881,
+          "first_ms": 24594,
+          "generation": 1,
+          "input_tokens": 7316,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 984,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.002231775,
+          "role": "solution",
+          "start_ms": 7076
+        },
+        {
+          "answer": "5f9e6858-1444-42f9-b388-81b4908486dd",
+          "at": 1798724375221,
+          "end_ms": 30010,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7076
+        },
+        {
+          "answer": "cb5b8a30-538d-433d-97fd-787293bd184e",
+          "at": 1798724375251,
+          "end_ms": 30040,
+          "first_ms": 26195,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7076
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "8ed158493164e7907f8f07a7d3939c5e7258f79e8d47d416c659fe6896ddbd69",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-flight-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-b9ceddc7991a6623",
+        "videoSha256": "d7c263b3137b3cea0c3b8da93255575dd46656890103142280679e802724986e"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "cb5b8a30-538d-433d-97fd-787293bd184e",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "26cf3fa0-a702-4e40-b826-27451c797f2c",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "5f9e6858-1444-42f9-b388-81b4908486dd",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.003273225,
+        "inputTokens": 13999,
+        "outputTokens": 991,
+        "unmetered": 4
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30233.392,
+        "code": null,
+        "completion": 30242.392,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 26386.392,
+        "firstUseful": null,
+        "ready": 185.392,
+        "receipt": 7268.392
+      },
+      "observed": {
+        "acquiredAt": 1798724110108,
+        "deltas": 17,
+        "receiptAt": 1798724352288,
+        "samples": 3,
+        "settledAt": 1798724375262,
+        "submittedAt": 1798724345205
+      },
+      "question": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "receipt": {
+        "id": "cb5b8a30-538d-433d-97fd-787293bd184e",
+        "problem": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+        "thread": "b3aa08c5-c7ad-49fd-b542-460305d216d9",
+        "turn": "cb5b8a30-538d-433d-97fd-787293bd184e-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+      "route": "revision",
+      "selected": "cb5b8a30-538d-433d-97fd-787293bd184e",
+      "sources": [
+        "caf0431a-05cc-4851-9e43-ec60ffcbb6d2",
+        "cb5b8a30-538d-433d-97fd-787293bd184e"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "e-chrome-flight-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "answerSha256": "4c7d200f67a2ed4f36471bf6f258d597e8219cad2a0aeeb300f21844c22f15f6",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+          "at": 1798724141806,
+          "end_ms": 10920,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+          "at": 1798724145680,
+          "end_ms": 14794,
+          "first_ms": 10905,
+          "generation": 1,
+          "input_tokens": 722,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 902,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001316775,
+          "role": "solution",
+          "start_ms": 8
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "wrong output",
+        "pass",
+        "ValueError: Fresh fruit exists but no rotten fruit can infect it",
+        "pass"
+      ],
+      "codeSha256": "6d10c85c22cb3b395dc9702a89a55033f048cc873ab6a861ca61de6350df568c",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-1a28b4e1144e52d1",
+        "videoSha256": "14644ed280f7fee8d522fb61e63c7b55314d449f9d866295ba83280e1d4646e9"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.001316775,
+        "inputTokens": 722,
+        "outputTokens": 902,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 11005.818,
+        "baseSettled": 14849.818,
+        "code": 11611.818,
+        "completion": 14856.818,
+        "firstContent": 11005.818,
+        "firstCorrectUseful": 11005.818,
+        "firstDelta": 10942.818,
+        "firstUseful": 11005.818,
+        "ready": 33.818,
+        "receipt": 45.818
+      },
+      "observed": {
+        "acquiredAt": 1798724107363,
+        "deltas": 19,
+        "receiptAt": 1798724130894,
+        "samples": 18,
+        "settledAt": 1798724145705,
+        "submittedAt": 1798724130882
+      },
+      "question": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "receipt": {
+        "id": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+        "problem": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+        "thread": "6399e508-fb69-403e-96bd-b3962aa9144b",
+        "turn": "adb0ddee-1448-4382-857c-b67f5b4ceeb3-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "route": "root",
+      "selected": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "sources": [
+        "adb0ddee-1448-4382-857c-b67f5b4ceeb3"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-oranges-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+      "answerSha256": "f6f456e0ffeb1b67818c2e36405e912eb095b7aa19a24f7c533229226004201c",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+          "at": 1798724149288,
+          "end_ms": 1731,
+          "first_ms": 1731,
+          "generation": 1,
+          "input_tokens": 468,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00012114,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+          "at": 1798724155830,
+          "end_ms": 8273,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+          "at": 1798724159601,
+          "end_ms": 12044,
+          "first_ms": 7838,
+          "generation": 1,
+          "input_tokens": 1494,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1093,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001216755,
+          "role": "solution",
+          "start_ms": 1737
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "34117c91722b709a7796808d1d661f8b29f605cb531aa6d00339cfceb32dc181",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-609bab0359ebb9ac",
+        "videoSha256": "ce612dbccaaf300f50ce95d21b2325eaba4c8ed782e1f1bcf3104d694249c55a"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.001337895,
+        "inputTokens": 1962,
+        "outputTokens": 1099,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 12178.132,
+        "baseSettled": 12105.132,
+        "code": null,
+        "completion": 12114.132,
+        "firstContent": 12178.132,
+        "firstCorrectUseful": 12178.132,
+        "firstDelta": 7878.132,
+        "firstUseful": 12178.132,
+        "ready": 36.132,
+        "receipt": 1778.132
+      },
+      "observed": {
+        "acquiredAt": 1798724108148,
+        "deltas": 20,
+        "receiptAt": 1798724149295,
+        "samples": 3,
+        "settledAt": 1798724159631,
+        "submittedAt": 1798724147553
+      },
+      "question": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "receipt": {
+        "id": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+        "problem": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+        "thread": "6399e508-fb69-403e-96bd-b3962aa9144b",
+        "turn": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+      "route": "revision",
+      "selected": "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d",
+      "sources": [
+        "adb0ddee-1448-4382-857c-b67f5b4ceeb3",
+        "e3f8a1a7-955c-477f-adc3-0c5b8e94bb1d"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-oranges-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "answerSha256": "9aadfa75fdc13aa4fd70a218247089052ac3e08c0a96b2882a52025ff0d7b88a",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+          "at": 1798724235259,
+          "end_ms": 9772,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+          "at": 1798724238912,
+          "end_ms": 13425,
+          "first_ms": 9751,
+          "generation": 1,
+          "input_tokens": 3430,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1033,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001623255,
+          "role": "solution",
+          "start_ms": 16
+        },
+        {
+          "answer": "7f285417-c5ec-4962-bbbb-1431830d9730",
+          "at": 1798724248816,
+          "end_ms": 23329,
+          "first_ms": 17818,
+          "generation": 1,
+          "input_tokens": 223,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1149,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001222575,
+          "role": "solution",
+          "start_ms": 9773
+        },
+        {
+          "answer": "d3d5bd93-921d-405f-84f2-8b7f59258133",
+          "at": 1798724249485,
+          "end_ms": 23998,
+          "first_ms": 20050,
+          "generation": 1,
+          "input_tokens": 683,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 792,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00115029,
+          "role": "solution",
+          "start_ms": 9777
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "585d77b90e903b0625020514ec1bc979550e8709f0d105593c5b01430e3b246c",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-fc18521138d04126",
+        "videoSha256": "e0cedb9ddfaa03ca3620f8144b349841215a73d58883c34184969677e784b3bf"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "7f285417-c5ec-4962-bbbb-1431830d9730",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "d3d5bd93-921d-405f-84f2-8b7f59258133",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00399612,
+        "inputTokens": 4336,
+        "outputTokens": 2974,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 9935.218,
+        "baseSettled": 13587.218,
+        "code": 10621.218,
+        "completion": 24168.218,
+        "firstContent": 9935.218,
+        "firstCorrectUseful": 9935.218,
+        "firstDelta": 9879.218,
+        "firstUseful": 9935.218,
+        "ready": 121.218,
+        "receipt": 144.218
+      },
+      "observed": {
+        "acquiredAt": 1798724107589,
+        "deltas": 20,
+        "receiptAt": 1798724225503,
+        "samples": 14,
+        "settledAt": 1798724249527,
+        "submittedAt": 1798724225480
+      },
+      "question": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "receipt": {
+        "id": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+        "problem": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+        "thread": "75ed7f60-de7d-48d1-a270-760cd627fa51",
+        "turn": "348d8872-d91e-41d9-8480-0eb6ea4f0408-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "route": "root",
+      "selected": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "sources": [
+        "348d8872-d91e-41d9-8480-0eb6ea4f0408"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-oranges-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+      "answerSha256": "55faf017537f4170be560201198ae8f5981c582fe483215151aad33ea88f4911",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+          "at": 1798724255517,
+          "end_ms": 3845,
+          "first_ms": 3791,
+          "generation": 1,
+          "input_tokens": 6855,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001104555,
+          "role": "route",
+          "start_ms": 4
+        },
+        {
+          "answer": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+          "at": 1798724268767,
+          "end_ms": 17096,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+          "at": 1798724273902,
+          "end_ms": 22230,
+          "first_ms": 16643,
+          "generation": 1,
+          "input_tokens": 7807,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1358,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.002337015,
+          "role": "solution",
+          "start_ms": 3882
+        },
+        {
+          "answer": "4acdd308-7484-4c86-aae7-dd3e882a12b0",
+          "at": 1798724275342,
+          "end_ms": 23670,
+          "first_ms": 18749,
+          "generation": 1,
+          "input_tokens": 7536,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1120,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.002319435,
+          "role": "solution",
+          "start_ms": 3882
+        },
+        {
+          "answer": "83064a44-fbac-487a-a495-6a7340b8b975",
+          "at": 1798724281681,
+          "end_ms": 30009,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 3882
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "e87231e4830dd3a14cb9f87ef123435b60606eaf1e85492819bf10c91e795111",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-22bab8a4db8434b3",
+        "videoSha256": "b1b5c46e65c713e51aba1a0ae6d16fae0e5bf1c66af9cb30f7522edbf14cfef7"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "83064a44-fbac-487a-a495-6a7340b8b975",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "4acdd308-7484-4c86-aae7-dd3e882a12b0",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 5,
+        "cost": 0.005761005,
+        "inputTokens": 22198,
+        "outputTokens": 2484,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 22461.307,
+        "baseSettled": 22391.307,
+        "code": 22461.307,
+        "completion": 30155.307,
+        "firstContent": 22461.307,
+        "firstCorrectUseful": 22461.307,
+        "firstDelta": 16779.307,
+        "firstUseful": 22461.307,
+        "ready": 127.307,
+        "receipt": 4018.307
+      },
+      "observed": {
+        "acquiredAt": 1798724108396,
+        "deltas": 25,
+        "receiptAt": 1798724255554,
+        "samples": 3,
+        "settledAt": 1798724281691,
+        "submittedAt": 1798724251663
+      },
+      "question": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "receipt": {
+        "id": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+        "problem": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+        "thread": "75ed7f60-de7d-48d1-a270-760cd627fa51",
+        "turn": "59064da4-8bd7-41ed-98ba-e992b195f32f-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+      "route": "revision",
+      "selected": "59064da4-8bd7-41ed-98ba-e992b195f32f",
+      "sources": [
+        "348d8872-d91e-41d9-8480-0eb6ea4f0408",
+        "59064da4-8bd7-41ed-98ba-e992b195f32f"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-oranges-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "answerSha256": "bdb492fa3e51ba9d33c0d55e75af451671e20d5f885b8e2c4b1f118d0a8f0acb",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+          "at": 1798724177353,
+          "end_ms": 15711,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+          "at": 1798724181004,
+          "end_ms": 19362,
+          "first_ms": 15239,
+          "generation": 1,
+          "input_tokens": 3332,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 897,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001351155,
+          "role": "solution",
+          "start_ms": 25
+        },
+        {
+          "answer": "41d8a131-90a6-4b23-9d15-742368c25e3f",
+          "at": 1798724191649,
+          "end_ms": 30007,
+          "first_ms": 27601,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15711
+        },
+        {
+          "answer": "6a196199-092b-4329-8163-ad42e36969cf",
+          "at": 1798724191656,
+          "end_ms": 30014,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15711
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "wrong output",
+        "pass",
+        "wrong output",
+        "pass"
+      ],
+      "codeSha256": "bc2d1a80d9db43e2d030589e037df4ff3260c39f9ce42f597fc3a52f93da7251",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-0f3df22dd782e761",
+        "videoSha256": "099588d8f5993eb7e9d87976ecadfd932ad9967faef36935228fc17bd15abc06"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "6a196199-092b-4329-8163-ad42e36969cf",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "41d8a131-90a6-4b23-9d15-742368c25e3f",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.001351155,
+        "inputTokens": 3332,
+        "outputTokens": 897,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 15980.347,
+        "baseSettled": 19577.347,
+        "code": 16410.347,
+        "completion": 30216.347,
+        "firstContent": 15682.347,
+        "firstCorrectUseful": 15980.347,
+        "firstDelta": 15432.347,
+        "firstUseful": 15980.347,
+        "ready": 187.347,
+        "receipt": 218.347
+      },
+      "observed": {
+        "acquiredAt": 1798724107399,
+        "deltas": 19,
+        "receiptAt": 1798724161667,
+        "samples": 19,
+        "settledAt": 1798724191665,
+        "submittedAt": 1798724161636
+      },
+      "question": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "receipt": {
+        "id": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+        "problem": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+        "thread": "774966b7-a685-406b-ac67-e5adfabf72f4",
+        "turn": "0ab125e8-7a90-4856-b162-139b7e745a2e-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "route": "root",
+      "selected": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "sources": [
+        "0ab125e8-7a90-4856-b162-139b7e745a2e"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-oranges-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+      "answerSha256": "9f284cb0bb6de8e7aa16fbc11aadd0f2ed086862d60f75d4904741017e01dd35",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+          "at": 1798724197399,
+          "end_ms": 3779,
+          "first_ms": 3745,
+          "generation": 1,
+          "input_tokens": 6810,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 8,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00105894,
+          "role": "route",
+          "start_ms": 3
+        },
+        {
+          "answer": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+          "at": 1798724213090,
+          "end_ms": 19469,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "929adde3-f868-42b7-bb6d-c14efbf033c1",
+          "at": 1798724217910,
+          "end_ms": 24289,
+          "first_ms": 20396,
+          "generation": 1,
+          "input_tokens": 6633,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1168,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00227715,
+          "role": "solution",
+          "start_ms": 3817
+        },
+        {
+          "answer": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+          "at": 1798724218205,
+          "end_ms": 24584,
+          "first_ms": 18661,
+          "generation": 1,
+          "input_tokens": 8312,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1057,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00208308,
+          "role": "solution",
+          "start_ms": 3816
+        },
+        {
+          "answer": "be46f96a-616b-4d7e-8cbc-43a07f2d367b",
+          "at": 1798724223641,
+          "end_ms": 30020,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 3817
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "06cfdcd228dee5297eddf13a765f55027bb8cb5f128ebf631a8c6e6ca52d0a33",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-oranges-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-c9e0b215d98480f5",
+        "videoSha256": "28c754d16d7957c32159d8be97b0a714ae8bf2e9c3a2354d5731b8a7a23d4344"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "929adde3-f868-42b7-bb6d-c14efbf033c1",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "be46f96a-616b-4d7e-8cbc-43a07f2d367b",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 5,
+        "cost": 0.00541917,
+        "inputTokens": 21755,
+        "outputTokens": 2233,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 24892.39,
+        "baseSettled": 24814.39,
+        "code": null,
+        "completion": 30253.39,
+        "firstContent": 24892.39,
+        "firstCorrectUseful": 24892.39,
+        "firstDelta": 18874.39,
+        "firstUseful": 24892.39,
+        "ready": 207.39,
+        "receipt": 4030.39
+      },
+      "observed": {
+        "acquiredAt": 1798724108186,
+        "deltas": 47,
+        "receiptAt": 1798724197438,
+        "samples": 3,
+        "settledAt": 1798724223661,
+        "submittedAt": 1798724193615
+      },
+      "question": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "receipt": {
+        "id": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+        "problem": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+        "thread": "774966b7-a685-406b-ac67-e5adfabf72f4",
+        "turn": "b6efd598-1169-4273-b1b3-ac441c3c1dbb-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "0ab125e8-7a90-4856-b162-139b7e745a2e",
+      "route": "revision",
+      "selected": "b6efd598-1169-4273-b1b3-ac441c3c1dbb",
+      "sources": [
+        "0ab125e8-7a90-4856-b162-139b7e745a2e",
+        "b6efd598-1169-4273-b1b3-ac441c3c1dbb"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-oranges-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "answerSha256": "b4e6312dc703353da2e31a656487818a6d8f48c3f1bf871d7794b4faaa24f7b8",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+          "at": 1798724454703,
+          "end_ms": 14913,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+          "at": 1798724456074,
+          "end_ms": 16284,
+          "first_ms": 14637,
+          "generation": 1,
+          "input_tokens": 91,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 411,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00130419,
+          "role": "solution",
+          "start_ms": 10
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "32d7139da6fa3424365851eba29fa430ed42b03ad067bbbb9ea5684c386513ee",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-10f8e98b28833ef7",
+        "videoSha256": "d0bb0ac9a318ff589d8d62e1c73e53a911178a3881af48a06a8746973471afad"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00130419,
+        "inputTokens": 91,
+        "outputTokens": 411,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 15043.626,
+        "baseSettled": 16347.626,
+        "code": 15163.626,
+        "completion": 16366.626,
+        "firstContent": 14781.626,
+        "firstCorrectUseful": 15163.626,
+        "firstDelta": 14674.626,
+        "firstUseful": 15163.626,
+        "ready": 34.626,
+        "receipt": 47.626
+      },
+      "observed": {
+        "acquiredAt": 1798724131521,
+        "deltas": 9,
+        "receiptAt": 1798724439800,
+        "samples": 11,
+        "settledAt": 1798724456119,
+        "submittedAt": 1798724439787
+      },
+      "question": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "receipt": {
+        "id": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+        "problem": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+        "thread": "f4f12bf8-f552-4c6e-99bb-c8d5f2317edf",
+        "turn": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "route": "root",
+      "selected": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "sources": [
+        "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-workers-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+      "answerSha256": "40d2e91d8e96c780bf09d6532f39128557136108a6b4eb9576b9448789deeccd",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+          "at": 1798724459813,
+          "end_ms": 1673,
+          "first_ms": 1655,
+          "generation": 1,
+          "input_tokens": 248,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00014856,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+          "at": 1798724471602,
+          "end_ms": 13462,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+          "at": 1798724474150,
+          "end_ms": 16010,
+          "first_ms": 13166,
+          "generation": 1,
+          "input_tokens": 635,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 784,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00153045,
+          "role": "solution",
+          "start_ms": 1685
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "3d272a4f9e6347692a5a7d7f33302d78ec7b19b9be95968287f2ac5d1d0e6b5b",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-b94bd7636f2792a6",
+        "videoSha256": "c33d61f6fd47986bf0a3c13231e5bdeec7a3fcf19151d9e05b55f578bc583e18"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.00167901,
+        "inputTokens": 883,
+        "outputTokens": 790,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 16188.434,
+        "baseSettled": 16067.434,
+        "code": 16188.434,
+        "completion": 16079.434,
+        "firstContent": 16188.434,
+        "firstCorrectUseful": 16188.434,
+        "firstDelta": 13203.434,
+        "firstUseful": 16188.434,
+        "ready": 33.434,
+        "receipt": 1723.434
+      },
+      "observed": {
+        "acquiredAt": 1798724132355,
+        "deltas": 31,
+        "receiptAt": 1798724459826,
+        "samples": 3,
+        "settledAt": 1798724474182,
+        "submittedAt": 1798724458136
+      },
+      "question": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "receipt": {
+        "id": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+        "problem": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+        "thread": "f4f12bf8-f552-4c6e-99bb-c8d5f2317edf",
+        "turn": "fa279b9a-96a5-48c7-a345-6494ec65c8bb-1"
+      },
+      "result": {
+        "finding": "Module option identified.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+      "route": "revision",
+      "selected": "fa279b9a-96a5-48c7-a345-6494ec65c8bb",
+      "sources": [
+        "c0b90c9d-6f5d-4764-abac-e6cd2e6aed3e",
+        "fa279b9a-96a5-48c7-a345-6494ec65c8bb"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-workers-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "answerSha256": "08c1c842bfad9da852e1633bb48608a163ca54a5ebefefdbf227c39da93cb150",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "75276f07-f74d-4387-ba77-176f69d7d845",
+          "at": 1798724542333,
+          "end_ms": 8569,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "75276f07-f74d-4387-ba77-176f69d7d845",
+          "at": 1798724543864,
+          "end_ms": 10100,
+          "first_ms": 8332,
+          "generation": 1,
+          "input_tokens": 4015,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 263,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00109665,
+          "role": "solution",
+          "start_ms": 26
+        },
+        {
+          "answer": "b695033e-b960-445c-9a45-f7a39e3714e5",
+          "at": 1798724548273,
+          "end_ms": 14509,
+          "first_ms": 13150,
+          "generation": 1,
+          "input_tokens": 132,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 267,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000448125,
+          "role": "solution",
+          "start_ms": 8481
+        },
+        {
+          "answer": "6b9330aa-35a9-4cbd-a087-35d2e5cab5b0",
+          "at": 1798724555347,
+          "end_ms": 21583,
+          "first_ms": 20030,
+          "generation": 1,
+          "input_tokens": 132,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 354,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00098154,
+          "role": "solution",
+          "start_ms": 8481
+        },
+        {
+          "answer": "b695033e-b960-445c-9a45-f7a39e3714e5",
+          "at": 1798724559243,
+          "end_ms": 25479,
+          "first_ms": 23385,
+          "generation": 1,
+          "input_tokens": 359,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 445,
+          "provider_finished": true,
+          "repair": true,
+          "reported_cost": 0.00067359,
+          "role": "solution",
+          "start_ms": 14509
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "cd519303534a4864afeded3c1581c752cb7dbf756d11f5d044fd004c9d36621a",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-861968b8a6d8bb66",
+        "videoSha256": "6f36673abfbdbda3803848633d4c52b3bcd5efd576b7714c96f6d60b96c64fa2"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "75276f07-f74d-4387-ba77-176f69d7d845",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "b695033e-b960-445c-9a45-f7a39e3714e5",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "6b9330aa-35a9-4cbd-a087-35d2e5cab5b0",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 5,
+        "cost": 0.003199905,
+        "inputTokens": 4638,
+        "outputTokens": 1329,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 9024.81,
+        "baseSettled": 10287.81,
+        "code": 9403.81,
+        "completion": 25752.81,
+        "firstContent": 8674.81,
+        "firstCorrectUseful": 9024.81,
+        "firstDelta": 8472.81,
+        "firstUseful": 9024.81,
+        "ready": 132.81,
+        "receipt": 166.81
+      },
+      "observed": {
+        "acquiredAt": 1798724131763,
+        "deltas": 46,
+        "receiptAt": 1798724533790,
+        "samples": 8,
+        "settledAt": 1798724559376,
+        "submittedAt": 1798724533756
+      },
+      "question": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "receipt": {
+        "id": "75276f07-f74d-4387-ba77-176f69d7d845",
+        "problem": "75276f07-f74d-4387-ba77-176f69d7d845",
+        "thread": "4a1d30fe-2c92-4e0b-b5c4-9263c66001af",
+        "turn": "75276f07-f74d-4387-ba77-176f69d7d845-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "route": "root",
+      "selected": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "sources": [
+        "75276f07-f74d-4387-ba77-176f69d7d845"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-workers-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+      "answerSha256": "d8129da3b1c11de3f6cb0051648056b098dec234b7f72b2c7e87e91b376a0f28",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "75276f07-f74d-4387-ba77-176f69d7d845",
+          "at": 1798724567904,
+          "end_ms": 6701,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5001
+        },
+        {
+          "answer": "75276f07-f74d-4387-ba77-176f69d7d845",
+          "at": 1798724567924,
+          "end_ms": 6721,
+          "first_ms": 6701,
+          "generation": 1,
+          "input_tokens": 7048,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0011184,
+          "role": "route",
+          "start_ms": 2
+        },
+        {
+          "answer": "c68f5442-2f60-46ed-a78c-fd38aeda2b23",
+          "at": 1798724589712,
+          "end_ms": 28509,
+          "first_ms": 25294,
+          "generation": 1,
+          "input_tokens": 7385,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 917,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00200823,
+          "role": "solution",
+          "start_ms": 6767
+        },
+        {
+          "answer": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+          "at": 1798724590256,
+          "end_ms": 29053,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6767
+        },
+        {
+          "answer": "27d25c6c-b271-42ee-9746-7aca0a542a27",
+          "at": 1798724590747,
+          "end_ms": 29544,
+          "first_ms": 23123,
+          "generation": 1,
+          "input_tokens": 7663,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 956,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00227025,
+          "role": "solution",
+          "start_ms": 6767
+        },
+        {
+          "answer": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+          "at": 1798724591233,
+          "end_ms": 30031,
+          "first_ms": 28851,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6766
+        }
+      ],
+      "case": "workers",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-07fe24c956c9b2a7",
+        "videoSha256": "1b5b86abd72f634ec4f5c8d8c361e956c7b154377f398069224925477e2823ae"
+      },
+      "levels": [
+        {
+          "id": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "c68f5442-2f60-46ed-a78c-fd38aeda2b23",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "27d25c6c-b271-42ee-9746-7aca0a542a27",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00539688,
+        "inputTokens": 22096,
+        "outputTokens": 1880,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30166.707,
+        "code": null,
+        "completion": 30191.707,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 28988.707,
+        "firstUseful": null,
+        "ready": 128.707,
+        "receipt": 6903.707
+      },
+      "observed": {
+        "acquiredAt": 1798724132576,
+        "deltas": 6,
+        "receiptAt": 1798724567970,
+        "samples": 3,
+        "settledAt": 1798724591258,
+        "submittedAt": 1798724561195
+      },
+      "question": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "receipt": {
+        "id": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+        "problem": "75276f07-f74d-4387-ba77-176f69d7d845",
+        "thread": "4a1d30fe-2c92-4e0b-b5c4-9263c66001af",
+        "turn": "b02ebce6-e32c-44a8-b000-e0bb95315a8f-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "75276f07-f74d-4387-ba77-176f69d7d845",
+      "route": "revision",
+      "selected": "b02ebce6-e32c-44a8-b000-e0bb95315a8f",
+      "sources": [
+        "75276f07-f74d-4387-ba77-176f69d7d845",
+        "b02ebce6-e32c-44a8-b000-e0bb95315a8f"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "e-chrome-workers-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "answerSha256": "c08e2382afb9745c228b31fdfede91b87e86cfe2ceb23b7586bbc8adeab04dcc",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+          "at": 1798724482621,
+          "end_ms": 6503,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5000
+        },
+        {
+          "answer": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+          "at": 1798724483839,
+          "end_ms": 7721,
+          "first_ms": 6380,
+          "generation": 1,
+          "input_tokens": 3496,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 309,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00103368,
+          "role": "solution",
+          "start_ms": 21
+        },
+        {
+          "answer": "4aca3bb1-fe37-42a3-962a-44b55e93a83b",
+          "at": 1798724498470,
+          "end_ms": 22352,
+          "first_ms": 19939,
+          "generation": 1,
+          "input_tokens": 77,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 459,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00124266,
+          "role": "solution",
+          "start_ms": 6503
+        },
+        {
+          "answer": "8dcee191-497e-401b-a23a-fb5257eabc4b",
+          "at": 1798724500250,
+          "end_ms": 24132,
+          "first_ms": 22069,
+          "generation": 1,
+          "input_tokens": 77,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 398,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001400475,
+          "role": "solution",
+          "start_ms": 6503
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "beed0ce51ee1fcf0a53658c1954c7d756a8a93be68e8a96b4f9f296fa3161978",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-82531633f3eb7d19",
+        "videoSha256": "2760e420c06e03676312d22ef9a17d057232cbca730df69f371be1116becf3af"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "4aca3bb1-fe37-42a3-962a-44b55e93a83b",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "8dcee191-497e-401b-a23a-fb5257eabc4b",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.003676815,
+        "inputTokens": 3650,
+        "outputTokens": 1166,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 6788.92,
+        "baseSettled": 7965.92,
+        "code": 7013.92,
+        "completion": 24385.92,
+        "firstContent": 6788.92,
+        "firstCorrectUseful": 7013.92,
+        "firstDelta": 6586.92,
+        "firstUseful": 7013.92,
+        "ready": 199.92,
+        "receipt": 226.92
+      },
+      "observed": {
+        "acquiredAt": 1798724131561,
+        "deltas": 13,
+        "receiptAt": 1798724476139,
+        "samples": 9,
+        "settledAt": 1798724500298,
+        "submittedAt": 1798724476112
+      },
+      "question": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "receipt": {
+        "id": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+        "problem": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+        "thread": "1e74e686-f3e3-4674-be55-b5e39b57627c",
+        "turn": "1df96a2a-bf96-4914-b771-bc0a239e5101-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "route": "root",
+      "selected": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "sources": [
+        "1df96a2a-bf96-4914-b771-bc0a239e5101"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-chrome-workers-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+      "answerSha256": "3691af5621fb68a7101bda2d689bd972073db327b246359da41f8c7d5f1e3acb",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+          "at": 1798724508993,
+          "end_ms": 6860,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5003
+        },
+        {
+          "answer": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+          "at": 1798724509011,
+          "end_ms": 6878,
+          "first_ms": 6860,
+          "generation": 1,
+          "input_tokens": 6623,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001032375,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+          "at": 1798724525629,
+          "end_ms": 23496,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6926
+        },
+        {
+          "answer": "2add2f38-ef01-4fd8-a4a9-c0a9fccca31d",
+          "at": 1798724527695,
+          "end_ms": 25562,
+          "first_ms": 22242,
+          "generation": 1,
+          "input_tokens": 6957,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 633,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001774845,
+          "role": "solution",
+          "start_ms": 6923
+        },
+        {
+          "answer": "236b9674-e8af-4e17-9d0c-b706555f66eb",
+          "at": 1798724527851,
+          "end_ms": 25718,
+          "first_ms": 18854,
+          "generation": 1,
+          "input_tokens": 7653,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1113,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00209295,
+          "role": "solution",
+          "start_ms": 6922
+        },
+        {
+          "answer": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+          "at": 1798724530569,
+          "end_ms": 28435,
+          "first_ms": 22804,
+          "generation": 1,
+          "input_tokens": 7719,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 700,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00189813,
+          "role": "solution",
+          "start_ms": 6922
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "d4a6f7464dbc05712e283859c7c870ae7af8c5a87b95458482692e78b988d0bf",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-chrome-workers-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-3d8034d8e09295fe",
+        "videoSha256": "46df4149693a5c405976bd3924e40f1976566ed2fe83a3ba54a677e02ecaa86f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "236b9674-e8af-4e17-9d0c-b706555f66eb",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "2add2f38-ef01-4fd8-a4a9-c0a9fccca31d",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.0067983,
+        "inputTokens": 28952,
+        "outputTokens": 2453,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 28719.995,
+        "baseSettled": 28674.995,
+        "code": 28719.995,
+        "completion": 28717.995,
+        "firstContent": 28719.995,
+        "firstCorrectUseful": 28719.995,
+        "firstDelta": 22989.995,
+        "firstUseful": 28719.995,
+        "ready": 177.995,
+        "receipt": 7103.995
+      },
+      "observed": {
+        "acquiredAt": 1798724132395,
+        "deltas": 31,
+        "receiptAt": 1798724509052,
+        "samples": 3,
+        "settledAt": 1798724530666,
+        "submittedAt": 1798724502126
+      },
+      "question": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "receipt": {
+        "id": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+        "problem": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+        "thread": "1e74e686-f3e3-4674-be55-b5e39b57627c",
+        "turn": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b-1"
+      },
+      "result": {
+        "finding": "Module option identified.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "1df96a2a-bf96-4914-b771-bc0a239e5101",
+      "route": "revision",
+      "selected": "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b",
+      "sources": [
+        "1df96a2a-bf96-4914-b771-bc0a239e5101",
+        "e54dedfb-ce0b-48f0-abed-c1e1f9cb832b"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-chrome-workers-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "answerSha256": "fc84f8fdc041b5b9ce1e59fa1a81586e05610b6ab186eb3823a65e55e761af69",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+          "at": 1798725267165,
+          "end_ms": 8689,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+          "at": 1798725270279,
+          "end_ms": 11803,
+          "first_ms": 8464,
+          "generation": 1,
+          "input_tokens": 122,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 696,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000912855,
+          "role": "solution",
+          "start_ms": 14
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+        "NameError: name 'heapq' is not defined. Did you mean: 'heap'?"
+      ],
+      "codeSha256": "a90ed114e7ff24286bfa71df4e96f46fcb9f2ca3826de04a466ac3a475e9f29f",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-73542c7f0830ef08",
+        "videoSha256": "3908b1fc7605488252244e6bae8374aeb9eb0345f274840bfee6fdfc9dc96116"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.000912855,
+        "inputTokens": 122,
+        "outputTokens": 696,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 8897.099,
+        "baseSettled": 11858.099,
+        "code": 9101.099,
+        "completion": 11877.099,
+        "firstContent": 8553.099,
+        "firstCorrectUseful": 8897.099,
+        "firstDelta": 8491.099,
+        "firstUseful": 8897.099,
+        "ready": 24.099,
+        "receipt": 42.099
+      },
+      "observed": {
+        "acquiredAt": 1798724179573,
+        "deltas": 17,
+        "receiptAt": 1798725258491,
+        "samples": 15,
+        "settledAt": 1798725270326,
+        "submittedAt": 1798725258473
+      },
+      "question": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "receipt": {
+        "id": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+        "problem": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+        "thread": "cefc74b4-eaf2-47c4-b023-055f2e28718b",
+        "turn": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "route": "root",
+      "selected": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "sources": [
+        "e6959422-2b1b-4d25-8c17-fd6e0bfc7098"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-flight-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "46f028a0-41bf-4da7-9d1c-31d510110014",
+      "answerSha256": "fca7a0139d3f1fe499a8a0494c4eb83e9b331cdd7217a481b2a4f785a98eca6b",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+          "at": 1798725274906,
+          "end_ms": 2660,
+          "first_ms": 2557,
+          "generation": 1,
+          "input_tokens": 325,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00012951,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "46f028a0-41bf-4da7-9d1c-31d510110014",
+          "at": 1798725281496,
+          "end_ms": 9250,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "46f028a0-41bf-4da7-9d1c-31d510110014",
+          "at": 1798725285953,
+          "end_ms": 13707,
+          "first_ms": 9012,
+          "generation": 1,
+          "input_tokens": 942,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1062,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00107472,
+          "role": "solution",
+          "start_ms": 2676
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c630dccf331caab9df45d4c71c2a055a0befb989a3fcf3801ec242e2dd633002",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-db04bc48c41bafa0",
+        "videoSha256": "12ebee1bf0a26e0ddef4d36e57b7e4b99b330dce851049aac76056f2af71848e"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "46f028a0-41bf-4da7-9d1c-31d510110014",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.00120423,
+        "inputTokens": 1267,
+        "outputTokens": 1066,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 13766.36,
+        "code": null,
+        "completion": 13785.36,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 9043.36,
+        "firstUseful": null,
+        "ready": 28.36,
+        "receipt": 2707.36
+      },
+      "observed": {
+        "acquiredAt": 1798724180253,
+        "deltas": 21,
+        "receiptAt": 1798725274922,
+        "samples": 3,
+        "settledAt": 1798725286000,
+        "submittedAt": 1798725272243
+      },
+      "question": "46f028a0-41bf-4da7-9d1c-31d510110014",
+      "receipt": {
+        "id": "46f028a0-41bf-4da7-9d1c-31d510110014",
+        "problem": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+        "thread": "cefc74b4-eaf2-47c4-b023-055f2e28718b",
+        "turn": "46f028a0-41bf-4da7-9d1c-31d510110014-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "route": "new question",
+      "selected": "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+      "sources": [
+        "e6959422-2b1b-4d25-8c17-fd6e0bfc7098",
+        "46f028a0-41bf-4da7-9d1c-31d510110014"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-flight-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "answerSha256": "9a6c573e498712ce3fd2a7ea16bf5bcf3e5c8e151b11267df332bd1eec3d1eb3",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+          "at": 1798725363014,
+          "end_ms": 10424,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+          "at": 1798725366927,
+          "end_ms": 14337,
+          "first_ms": 10188,
+          "generation": 1,
+          "input_tokens": 3420,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 806,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001474155,
+          "role": "solution",
+          "start_ms": 29
+        },
+        {
+          "answer": "feddad03-0eaa-4a0c-9d03-463afde36d86",
+          "at": 1798725380218,
+          "end_ms": 27628,
+          "first_ms": 23272,
+          "generation": 1,
+          "input_tokens": 192,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 800,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001177725,
+          "role": "solution",
+          "start_ms": 10425
+        },
+        {
+          "answer": "84a1df48-a4fb-4b10-8595-c8c79f700188",
+          "at": 1798725382607,
+          "end_ms": 30016,
+          "first_ms": 26272,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10425
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "f26a1b96b07740443a139155fa95c37b8b7f2daea48364d2c85efa2539ea6f5c",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-0e098a18dc76f1a0",
+        "videoSha256": "5260ba87735ea453e2f1838a255aac1d915988de267dbe73c120732e278f9c85"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "feddad03-0eaa-4a0c-9d03-463afde36d86",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "84a1df48-a4fb-4b10-8595-c8c79f700188",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00265188,
+        "inputTokens": 3612,
+        "outputTokens": 1606,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 11255.647,
+        "baseSettled": 14496.647,
+        "code": 11477.647,
+        "completion": 30171.647,
+        "firstContent": 10582.647,
+        "firstCorrectUseful": 11255.647,
+        "firstDelta": 10321.647,
+        "firstUseful": 11255.647,
+        "ready": 126.647,
+        "receipt": 162.647
+      },
+      "observed": {
+        "acquiredAt": 1798724179819,
+        "deltas": 18,
+        "receiptAt": 1798725352619,
+        "samples": 12,
+        "settledAt": 1798725382628,
+        "submittedAt": 1798725352583
+      },
+      "question": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "receipt": {
+        "id": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+        "problem": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+        "thread": "3856ed29-7d90-4287-b348-0e4103c9b35c",
+        "turn": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "route": "root",
+      "selected": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "sources": [
+        "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-flight-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+      "answerSha256": "90018f2e813601b82c1cd510af05b5ddc271cdcbc176d735e20e8d049e39e3aa",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+          "at": 1798725391078,
+          "end_ms": 6352,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5002
+        },
+        {
+          "answer": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+          "at": 1798725391211,
+          "end_ms": 6485,
+          "first_ms": 6352,
+          "generation": 1,
+          "input_tokens": 6789,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001134195,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+          "at": 1798725409931,
+          "end_ms": 25205,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6551
+        },
+        {
+          "answer": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+          "at": 1798725412652,
+          "end_ms": 27926,
+          "first_ms": 24948,
+          "generation": 1,
+          "input_tokens": 7619,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 907,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00220965,
+          "role": "solution",
+          "start_ms": 6541
+        },
+        {
+          "answer": "32d2f128-c18e-4938-8d39-49ce1b3ee450",
+          "at": 1798725414742,
+          "end_ms": 30016,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6542
+        },
+        {
+          "answer": "17358555-92c0-4373-8244-7f9b5e141f00",
+          "at": 1798725414759,
+          "end_ms": 30033,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6541
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "577e202e06db6f6594aa289cded7cff75611945c7c80cb317c957650ecff4e10",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-5087ab1f66ba94c0",
+        "videoSha256": "b9d78aa62e0f0223a073e3d0b163e6a3f2ddfba5a9151e0348a0df04b19e7416"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "17358555-92c0-4373-8244-7f9b5e141f00",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "32d2f128-c18e-4938-8d39-49ce1b3ee450",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 6,
+        "cost": 0.003343845,
+        "inputTokens": 14408,
+        "outputTokens": 911,
+        "unmetered": 4
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 28087.155,
+        "code": null,
+        "completion": 30186.155,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 25082.155,
+        "firstUseful": null,
+        "ready": 126.155,
+        "receipt": 6674.155
+      },
+      "observed": {
+        "acquiredAt": 1798724180494,
+        "deltas": 30,
+        "receiptAt": 1798725391267,
+        "samples": 3,
+        "settledAt": 1798725414779,
+        "submittedAt": 1798725384719
+      },
+      "question": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+      "receipt": {
+        "id": "9dee7763-cd2f-4bc5-bd5a-728274daba18",
+        "problem": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+        "thread": "3856ed29-7d90-4287-b348-0e4103c9b35c",
+        "turn": "9dee7763-cd2f-4bc5-bd5a-728274daba18-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "route": "new question",
+      "selected": "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+      "sources": [
+        "ceb9b10e-7ef8-4a0a-aa0d-c4820c63705f",
+        "9dee7763-cd2f-4bc5-bd5a-728274daba18"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-flight-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "answerSha256": "eaec31cebef70e4056d143b70137b70481994c98b58d1bac458924ce43388b64",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+          "at": 1798725303680,
+          "end_ms": 15695,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+          "at": 1798725307828,
+          "end_ms": 19842,
+          "first_ms": 15425,
+          "generation": 1,
+          "input_tokens": 3334,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 827,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001653855,
+          "role": "solution",
+          "start_ms": 30
+        },
+        {
+          "answer": "5b73198a-f0fc-485d-8d48-dd76b76904f7",
+          "at": 1798725318002,
+          "end_ms": 30016,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15695
+        },
+        {
+          "answer": "726b0c13-9fd4-431c-92ce-f331ffe0b7f7",
+          "at": 1798725318017,
+          "end_ms": 30031,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15695
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "098033d16c97195a943ff9ac974b76ef9ff31eadb686f424e30d6c2a2af65216",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-709039662618d1c1",
+        "videoSha256": "2eab90b884296cbfa055e87fd83ff0f878000cb72563733d06a25716af34dab2"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "726b0c13-9fd4-431c-92ce-f331ffe0b7f7",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "5b73198a-f0fc-485d-8d48-dd76b76904f7",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.001653855,
+        "inputTokens": 3334,
+        "outputTokens": 827,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 16120.589,
+        "baseSettled": 20094.589,
+        "code": 16378.589,
+        "completion": 30274.589,
+        "firstContent": 15737.589,
+        "firstCorrectUseful": 16378.589,
+        "firstDelta": 15647.589,
+        "firstUseful": 16378.589,
+        "ready": 215.589,
+        "receipt": 253.589
+      },
+      "observed": {
+        "acquiredAt": 1798724179600,
+        "deltas": 19,
+        "receiptAt": 1798725288016,
+        "samples": 16,
+        "settledAt": 1798725318037,
+        "submittedAt": 1798725287978
+      },
+      "question": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "receipt": {
+        "id": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+        "problem": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+        "thread": "e0f35456-dfa8-4d67-902e-6f1f65d33d61",
+        "turn": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "route": "root",
+      "selected": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "sources": [
+        "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-flight-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+      "answerSha256": "8a17346465c41ffc5dad0ffaade39f08d4ce7f7b88a253d0c40725e1126cfda3",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+          "at": 1798725328810,
+          "end_ms": 8439,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5000
+        },
+        {
+          "answer": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+          "at": 1798725328810,
+          "end_ms": 8439,
+          "first_ms": 8439,
+          "generation": 1,
+          "input_tokens": 6640,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00106956,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "792ea1ab-37d7-41bd-94d5-f35b793c70b7",
+          "at": 1798725348637,
+          "end_ms": 28266,
+          "first_ms": 23938,
+          "generation": 1,
+          "input_tokens": 7378,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 947,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00192162,
+          "role": "solution",
+          "start_ms": 8493
+        },
+        {
+          "answer": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+          "at": 1798725349353,
+          "end_ms": 28982,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8494
+        },
+        {
+          "answer": "277cc916-77d3-4ef1-97ed-007a0fbb49aa",
+          "at": 1798725350373,
+          "end_ms": 30002,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8493
+        },
+        {
+          "answer": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+          "at": 1798725350415,
+          "end_ms": 30044,
+          "first_ms": 28492,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8493
+        }
+      ],
+      "case": "flight",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-flight-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-c56d23986ac00048",
+        "videoSha256": "e274d14f9b0af8e43899ac3cc8433d0d8cd172b327c4bafbc81b43d8ab900e5b"
+      },
+      "levels": [
+        {
+          "id": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "792ea1ab-37d7-41bd-94d5-f35b793c70b7",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "277cc916-77d3-4ef1-97ed-007a0fbb49aa",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00299118,
+        "inputTokens": 14018,
+        "outputTokens": 951,
+        "unmetered": 4
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30252.912,
+        "code": null,
+        "completion": 30284.912,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 28700.912,
+        "firstUseful": null,
+        "ready": 201.912,
+        "receipt": 8700.912
+      },
+      "observed": {
+        "acquiredAt": 1798724180286,
+        "deltas": 6,
+        "receiptAt": 1798725328864,
+        "samples": 3,
+        "settledAt": 1798725350448,
+        "submittedAt": 1798725320365
+      },
+      "question": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+      "receipt": {
+        "id": "4f692b6e-2769-499c-9c1e-874c7e70bdb0",
+        "problem": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+        "thread": "e0f35456-dfa8-4d67-902e-6f1f65d33d61",
+        "turn": "4f692b6e-2769-499c-9c1e-874c7e70bdb0-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "route": "new question",
+      "selected": "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+      "sources": [
+        "14c65f0c-614f-49f7-a9ba-6abde1cc5bd0",
+        "4f692b6e-2769-499c-9c1e-874c7e70bdb0"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "e-firefox-flight-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "answerSha256": "008c575b5d70010842e74c5e37f588e9cdfc228414e426c88ed72132bb5af36d",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+          "at": 1798725112549,
+          "end_ms": 15607,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+          "at": 1798725116947,
+          "end_ms": 20005,
+          "first_ms": 15317,
+          "generation": 1,
+          "input_tokens": 140,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1075,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00172974,
+          "role": "solution",
+          "start_ms": 12
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "e6dceee9142179ad13320407230e9e266ae6fe8540c4ae596c1686584137ae29",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-6ac26d4e0573026e",
+        "videoSha256": "4567f03c16ff0567cce23383e30425768cd75f9733441f7783fe0f2137e54334"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00172974,
+        "inputTokens": 140,
+        "outputTokens": 1075,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 15950.081,
+        "baseSettled": 20063.081,
+        "code": 16251.081,
+        "completion": 20096.081,
+        "firstContent": 15532.081,
+        "firstCorrectUseful": 15950.081,
+        "firstDelta": 15351.081,
+        "firstUseful": 15950.081,
+        "ready": 29.081,
+        "receipt": 47.081
+      },
+      "observed": {
+        "acquiredAt": 1798724176827,
+        "deltas": 21,
+        "receiptAt": 1798725096955,
+        "samples": 14,
+        "settledAt": 1798725117004,
+        "submittedAt": 1798725096937
+      },
+      "question": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "receipt": {
+        "id": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+        "problem": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+        "thread": "505a71a3-b17e-4549-ae2f-1f3fc0e06214",
+        "turn": "9db62ee2-fdd3-431b-a7f8-9a275c0da952-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "route": "root",
+      "selected": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "sources": [
+        "9db62ee2-fdd3-431b-a7f8-9a275c0da952"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-oranges-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "7e65a557-b2e8-469d-a519-610b27966dc1",
+      "answerSha256": "8a1a1e1e20fa0d4a164c848d0aa6285ca9c80cfba3e76744161ea5676c89d7f8",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+          "at": 1798725120171,
+          "end_ms": 1311,
+          "first_ms": 1229,
+          "generation": 1,
+          "input_tokens": 376,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00010536,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "7e65a557-b2e8-469d-a519-610b27966dc1",
+          "at": 1798725128115,
+          "end_ms": 9255,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "7e65a557-b2e8-469d-a519-610b27966dc1",
+          "at": 1798725132623,
+          "end_ms": 13763,
+          "first_ms": 8607,
+          "generation": 1,
+          "input_tokens": 1263,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1307,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00148833,
+          "role": "solution",
+          "start_ms": 1324
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "328414bcf5e5a8c811dfa41c204db4815a80dbe92cb42161d013d69fdf5eb893",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-417aa567b1ec54ba",
+        "videoSha256": "d430d2100beb7d6af4318d2d71f9ae55c9dfb44cc5af049da2537a0c17a649e2"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "7e65a557-b2e8-469d-a519-610b27966dc1",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.00159369,
+        "inputTokens": 1639,
+        "outputTokens": 1313,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 14014.707,
+        "baseSettled": 13814.707,
+        "code": 14014.707,
+        "completion": 13831.707,
+        "firstContent": 14014.707,
+        "firstCorrectUseful": 14014.707,
+        "firstDelta": 8635.707,
+        "firstUseful": 14014.707,
+        "ready": 23.707,
+        "receipt": 1352.707
+      },
+      "observed": {
+        "acquiredAt": 1798724177559,
+        "deltas": 23,
+        "receiptAt": 1798725120185,
+        "samples": 3,
+        "settledAt": 1798725132664,
+        "submittedAt": 1798725118856
+      },
+      "question": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "receipt": {
+        "id": "7e65a557-b2e8-469d-a519-610b27966dc1",
+        "problem": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+        "thread": "505a71a3-b17e-4549-ae2f-1f3fc0e06214",
+        "turn": "7e65a557-b2e8-469d-a519-610b27966dc1-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+      "route": "revision",
+      "selected": "7e65a557-b2e8-469d-a519-610b27966dc1",
+      "sources": [
+        "9db62ee2-fdd3-431b-a7f8-9a275c0da952",
+        "7e65a557-b2e8-469d-a519-610b27966dc1"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-oranges-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "answerSha256": "702f79c41d81cbbf6d2f393be675bdde801195c052ee3ef7b63e782b84e294ef",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "b2947312-b174-4854-aff9-aaade06a9bbd",
+          "at": 1798725210027,
+          "end_ms": 11866,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "b2947312-b174-4854-aff9-aaade06a9bbd",
+          "at": 1798725214015,
+          "end_ms": 15855,
+          "first_ms": 11360,
+          "generation": 1,
+          "input_tokens": 3433,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1087,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001687905,
+          "role": "solution",
+          "start_ms": 29
+        },
+        {
+          "answer": "6444faf2-3254-422c-8560-409e594a9008",
+          "at": 1798725220690,
+          "end_ms": 22529,
+          "first_ms": 18702,
+          "generation": 1,
+          "input_tokens": 305,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1018,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00117555,
+          "role": "solution",
+          "start_ms": 11867
+        },
+        {
+          "answer": "35d06e8b-afc2-4f20-ac21-f5a3523eae20",
+          "at": 1798725224345,
+          "end_ms": 26184,
+          "first_ms": 21403,
+          "generation": 1,
+          "input_tokens": 229,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1025,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001312275,
+          "role": "solution",
+          "start_ms": 11867
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "3c5c48a4f2ed9e642bda5a057e1465a0cd8932cc1394abaee367d768bc569675",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-31e39cab71d911a8",
+        "videoSha256": "2f967cb8f3367355a1acc9f0fb91dfd432fa40ef4ad456ba4a03a94f9be34453"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "b2947312-b174-4854-aff9-aaade06a9bbd",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "35d06e8b-afc2-4f20-ac21-f5a3523eae20",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "6444faf2-3254-422c-8560-409e594a9008",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00417573,
+        "inputTokens": 3967,
+        "outputTokens": 3130,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 12362.15,
+        "baseSettled": 16041.15,
+        "code": 12362.15,
+        "completion": 26390.15,
+        "firstContent": 11688.15,
+        "firstCorrectUseful": 12362.15,
+        "firstDelta": 11506.15,
+        "firstUseful": 12362.15,
+        "ready": 137.15,
+        "receipt": 174.15
+      },
+      "observed": {
+        "acquiredAt": 1798724177056,
+        "deltas": 21,
+        "receiptAt": 1798725198190,
+        "samples": 16,
+        "settledAt": 1798725224406,
+        "submittedAt": 1798725198153
+      },
+      "question": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "receipt": {
+        "id": "b2947312-b174-4854-aff9-aaade06a9bbd",
+        "problem": "b2947312-b174-4854-aff9-aaade06a9bbd",
+        "thread": "81c8e9f6-1459-4c2d-a7e7-4bbd52857d8c",
+        "turn": "b2947312-b174-4854-aff9-aaade06a9bbd-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "route": "root",
+      "selected": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "sources": [
+        "b2947312-b174-4854-aff9-aaade06a9bbd"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-oranges-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+      "answerSha256": "2ffb7118654e656328f770f19d7224752fb3dad049bbfd247acc1abb391383a9",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "b2947312-b174-4854-aff9-aaade06a9bbd",
+          "at": 1798725232611,
+          "end_ms": 6146,
+          "first_ms": 6146,
+          "generation": 1,
+          "input_tokens": 6880,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001095705,
+          "role": "route",
+          "start_ms": 2
+        },
+        {
+          "answer": "b2947312-b174-4854-aff9-aaade06a9bbd",
+          "at": 1798725232652,
+          "end_ms": 6188,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5004
+        },
+        {
+          "answer": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+          "at": 1798725250260,
+          "end_ms": 23796,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6204
+        },
+        {
+          "answer": "b33b5a8d-706a-40a5-bf19-c79454633b3d",
+          "at": 1798725254743,
+          "end_ms": 28278,
+          "first_ms": 23730,
+          "generation": 1,
+          "input_tokens": 7724,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1015,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00198072,
+          "role": "solution",
+          "start_ms": 6204
+        },
+        {
+          "answer": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+          "at": 1798725255027,
+          "end_ms": 28562,
+          "first_ms": 23165,
+          "generation": 1,
+          "input_tokens": 7876,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1341,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.002122365,
+          "role": "solution",
+          "start_ms": 6204
+        },
+        {
+          "answer": "70bf39a5-9f40-4393-b41d-00bb784ea81c",
+          "at": 1798725256481,
+          "end_ms": 30016,
+          "first_ms": 25690,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6204
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "893bda51420d299f172adaf2897bcb6e05d8c3a882c637bd802e3770c17d6ce7",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-6a5578f4c490b518",
+        "videoSha256": "7611d766751fd89a389168993357cc6fda0aa9e8cbb21afff4ae96ce3f289029"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "b33b5a8d-706a-40a5-bf19-c79454633b3d",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "70bf39a5-9f40-4393-b41d-00bb784ea81c",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00519879,
+        "inputTokens": 22480,
+        "outputTokens": 2362,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 28976.57,
+        "baseSettled": 28723.57,
+        "code": 28976.57,
+        "completion": 30170.57,
+        "firstContent": 28976.57,
+        "firstCorrectUseful": 28976.57,
+        "firstDelta": 23301.57,
+        "firstUseful": 28976.57,
+        "ready": 127.57,
+        "receipt": 6338.57
+      },
+      "observed": {
+        "acquiredAt": 1798724177790,
+        "deltas": 25,
+        "receiptAt": 1798725232668,
+        "samples": 3,
+        "settledAt": 1798725256500,
+        "submittedAt": 1798725226457
+      },
+      "question": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "receipt": {
+        "id": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+        "problem": "b2947312-b174-4854-aff9-aaade06a9bbd",
+        "thread": "81c8e9f6-1459-4c2d-a7e7-4bbd52857d8c",
+        "turn": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "b2947312-b174-4854-aff9-aaade06a9bbd",
+      "route": "revision",
+      "selected": "19d2f9da-cd12-4c27-9aac-fa7e61d49b72",
+      "sources": [
+        "b2947312-b174-4854-aff9-aaade06a9bbd",
+        "19d2f9da-cd12-4c27-9aac-fa7e61d49b72"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-oranges-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "answerSha256": "bc96eeb49b9fe87bd717875e13ae1722be8eaaf12e2729246749e71958587709",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+          "at": 1798725149128,
+          "end_ms": 14659,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+          "at": 1798725153179,
+          "end_ms": 18710,
+          "first_ms": 14165,
+          "generation": 1,
+          "input_tokens": 3338,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 986,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001703655,
+          "role": "solution",
+          "start_ms": 28
+        },
+        {
+          "answer": "6f1620f3-2c0c-4ed5-b773-369821e8ed9e",
+          "at": 1798725159828,
+          "end_ms": 25359,
+          "first_ms": 21567,
+          "generation": 1,
+          "input_tokens": 205,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 839,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00099195,
+          "role": "solution",
+          "start_ms": 14659
+        },
+        {
+          "answer": "d8353b0d-89d2-44bd-bdc9-d542132983b1",
+          "at": 1798725164485,
+          "end_ms": 30016,
+          "first_ms": 25429,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 14659
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "wrong output",
+        "pass",
+        "wrong output",
+        "pass"
+      ],
+      "codeSha256": "e1058124e1f33cbfb61cf143ab466d32fc31f4608e4b2c400bebe9da7f352dba",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-31e3992ef0724c75",
+        "videoSha256": "23b4d5f8f712547952163638a761f4610b023dfcbde1b5423d203b03f4c2d53e"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "6f1620f3-2c0c-4ed5-b773-369821e8ed9e",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "d8353b0d-89d2-44bd-bdc9-d542132983b1",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.002695605,
+        "inputTokens": 3543,
+        "outputTokens": 1825,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 15019.596,
+        "baseSettled": 18938.596,
+        "code": 15324.596,
+        "completion": 30235.596,
+        "firstContent": 14587.596,
+        "firstCorrectUseful": 15019.596,
+        "firstDelta": 14367.596,
+        "firstUseful": 15019.596,
+        "ready": 192.596,
+        "receipt": 229.596
+      },
+      "observed": {
+        "acquiredAt": 1798724176858,
+        "deltas": 20,
+        "receiptAt": 1798725134497,
+        "samples": 18,
+        "settledAt": 1798725164503,
+        "submittedAt": 1798725134460
+      },
+      "question": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "receipt": {
+        "id": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+        "problem": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+        "thread": "12718c02-175d-4b8b-8611-2e964cc916cd",
+        "turn": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "route": "root",
+      "selected": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "sources": [
+        "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-oranges-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "c1313d58-eed0-4c94-9457-131ca0365f23",
+      "answerSha256": "529d6876b3752f397d45642d9321923a0dbf16bcf263f060d9cb26815f8d5ab6",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+          "at": 1798725173738,
+          "end_ms": 7475,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5000
+        },
+        {
+          "answer": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+          "at": 1798725173771,
+          "end_ms": 7509,
+          "first_ms": 7475,
+          "generation": 1,
+          "input_tokens": 6681,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00106971,
+          "role": "route",
+          "start_ms": 2
+        },
+        {
+          "answer": "c1313d58-eed0-4c94-9457-131ca0365f23",
+          "at": 1798725192118,
+          "end_ms": 25855,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7564
+        },
+        {
+          "answer": "c1313d58-eed0-4c94-9457-131ca0365f23",
+          "at": 1798725194881,
+          "end_ms": 28619,
+          "first_ms": 24943,
+          "generation": 1,
+          "input_tokens": 7609,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 982,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00210657,
+          "role": "solution",
+          "start_ms": 7563
+        },
+        {
+          "answer": "5a8dc307-86e1-449b-b95e-833e6acad5a2",
+          "at": 1798725194935,
+          "end_ms": 28673,
+          "first_ms": 23370,
+          "generation": 1,
+          "input_tokens": 7405,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1178,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00216123,
+          "role": "solution",
+          "start_ms": 7564
+        },
+        {
+          "answer": "7563ef8f-a52c-47fc-b843-90f11213f0bb",
+          "at": 1798725196278,
+          "end_ms": 30015,
+          "first_ms": 24028,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7564
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "91808d656e2b71e3536bdfc12749e351bbaf5ed3c0684b5d7dabe464e9cc88d3",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-oranges-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-a2771e3f16f24575",
+        "videoSha256": "a1b3c7e6121e052b0a3fc01444656f4ee9dce032f8a122630ee33b2738e4c45f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "c1313d58-eed0-4c94-9457-131ca0365f23",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "5a8dc307-86e1-449b-b95e-833e6acad5a2",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "7563ef8f-a52c-47fc-b843-90f11213f0bb",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00533751,
+        "inputTokens": 21695,
+        "outputTokens": 2166,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 28933.112,
+        "baseSettled": 28850.112,
+        "code": null,
+        "completion": 30238.112,
+        "firstContent": 28933.112,
+        "firstCorrectUseful": 28933.112,
+        "firstDelta": 25149.112,
+        "firstUseful": 28933.112,
+        "ready": 198.112,
+        "receipt": 7769.112
+      },
+      "observed": {
+        "acquiredAt": 1798724177585,
+        "deltas": 17,
+        "receiptAt": 1798725173826,
+        "samples": 3,
+        "settledAt": 1798725196295,
+        "submittedAt": 1798725166255
+      },
+      "question": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "receipt": {
+        "id": "c1313d58-eed0-4c94-9457-131ca0365f23",
+        "problem": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+        "thread": "12718c02-175d-4b8b-8611-2e964cc916cd",
+        "turn": "c1313d58-eed0-4c94-9457-131ca0365f23-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+      "route": "revision",
+      "selected": "c1313d58-eed0-4c94-9457-131ca0365f23",
+      "sources": [
+        "2d0f16e5-94ff-4ee5-a8d3-5fcf3a5f1eec",
+        "c1313d58-eed0-4c94-9457-131ca0365f23"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-oranges-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "answerSha256": "f4d920a1dc13ee0e7fb0649802fd441de267ae4a3587225f3e125a76e4d6f73d",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+          "at": 1798725423339,
+          "end_ms": 5566,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+          "at": 1798725424505,
+          "end_ms": 6731,
+          "first_ms": 5340,
+          "generation": 1,
+          "input_tokens": 94,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 262,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00054384,
+          "role": "solution",
+          "start_ms": 15
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "e77820d02c88c03c7e1110a17764badc6c4f24faa29ed12a1cd11f8c7b96686e",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-ax-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-24c63927d5f877ee",
+        "videoSha256": "01b1f27e1fc65e36862c9dc77453e52f1c62ed04b4ee8d6793b65dbfcaf0e031"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00054384,
+        "inputTokens": 94,
+        "outputTokens": 262,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 5857.79,
+        "baseSettled": 6795.79,
+        "code": 5857.79,
+        "completion": 6815.79,
+        "firstContent": 5857.79,
+        "firstCorrectUseful": 5857.79,
+        "firstDelta": 5370.79,
+        "firstUseful": 5857.79,
+        "ready": 27.79,
+        "receipt": 45.79
+      },
+      "observed": {
+        "acquiredAt": 1798724182289,
+        "deltas": 7,
+        "receiptAt": 1798725417789,
+        "samples": 9,
+        "settledAt": 1798725424559,
+        "submittedAt": 1798725417771
+      },
+      "question": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "receipt": {
+        "id": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+        "problem": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+        "thread": "6f29efcc-7739-450e-9d6b-c58969e3374e",
+        "turn": "1b6ade14-5923-489e-ac47-a30690b8a00a-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "route": "root",
+      "selected": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "sources": [
+        "1b6ade14-5923-489e-ac47-a30690b8a00a"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-workers-ax-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+      "answerSha256": "f34d34759f30d9aa3023753480e81720d84b9fc5aba3e1d9888184ce78fe3f95",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+          "at": 1798725432762,
+          "end_ms": 6483,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+          "at": 1798725432802,
+          "end_ms": 6522,
+          "first_ms": 6467,
+          "generation": 1,
+          "input_tokens": 2416,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": 9,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00098688,
+          "role": "route",
+          "start_ms": 5003
+        },
+        {
+          "answer": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+          "at": 1798725449159,
+          "end_ms": 22880,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6537
+        },
+        {
+          "answer": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+          "at": 1798725450941,
+          "end_ms": 24661,
+          "first_ms": 22654,
+          "generation": 1,
+          "input_tokens": 2873,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 456,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00170157,
+          "role": "solution",
+          "start_ms": 6537
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "892ddb32ed507b63d699b41b244e3498e672ec10d89836cd2f228f1792f3ecdc",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-ax-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-0e1f800a152f56b6",
+        "videoSha256": "05d3fbaa773e23c9a5d31ad639d20b3ee587a72d0ebbd68012b24a2ab6495b23"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00268845,
+        "inputTokens": 5289,
+        "outputTokens": 465,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 24946.2,
+        "baseSettled": 24717.2,
+        "code": 24946.2,
+        "completion": 24738.2,
+        "firstContent": 24946.2,
+        "firstCorrectUseful": 24946.2,
+        "firstDelta": 22681.2,
+        "firstUseful": 24946.2,
+        "ready": 23.2,
+        "receipt": 6565.2
+      },
+      "observed": {
+        "acquiredAt": 1798724182995,
+        "deltas": 10,
+        "receiptAt": 1798725432818,
+        "samples": 3,
+        "settledAt": 1798725450991,
+        "submittedAt": 1798725426276
+      },
+      "question": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "receipt": {
+        "id": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+        "problem": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+        "thread": "6f29efcc-7739-450e-9d6b-c58969e3374e",
+        "turn": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34-1"
+      },
+      "result": {
+        "finding": "Module option identified.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "1b6ade14-5923-489e-ac47-a30690b8a00a",
+      "route": "revision",
+      "selected": "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34",
+      "sources": [
+        "1b6ade14-5923-489e-ac47-a30690b8a00a",
+        "c44a0a32-9d2c-4254-a4b1-60fcdc2c6a34"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-workers-ax-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "answerSha256": "dc613915a3ac5825968afccb13a75d6e32e97f7bb4dacd27449533ab55b99062",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "c3cad462-8341-4356-8be1-02b8e0747de9",
+          "at": 1798725525281,
+          "end_ms": 8269,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "c3cad462-8341-4356-8be1-02b8e0747de9",
+          "at": 1798725526799,
+          "end_ms": 9788,
+          "first_ms": 8038,
+          "generation": 1,
+          "input_tokens": 3733,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 371,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001126005,
+          "role": "solution",
+          "start_ms": 28
+        },
+        {
+          "answer": "0cee409c-f1ab-40d3-a016-08c5700e51ba",
+          "at": 1798725537407,
+          "end_ms": 20396,
+          "first_ms": 18367,
+          "generation": 1,
+          "input_tokens": 138,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 381,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000837225,
+          "role": "solution",
+          "start_ms": 8269
+        },
+        {
+          "answer": "8644badb-5759-4d10-83d0-556ae4d2b833",
+          "at": 1798725539045,
+          "end_ms": 22034,
+          "first_ms": 18707,
+          "generation": 1,
+          "input_tokens": 138,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 526,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00090264,
+          "role": "solution",
+          "start_ms": 8269
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "1a3f709a69fd3595e703307b885358c628d43ec701a6460fe14ac20ccab0e2eb",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-hybrid-visible-1.mp4",
+        "passObserved": true,
+        "runId": "run-9b3180514c86114f",
+        "videoSha256": "ab2f310881a8ea9f48c97f971ba4922e5bb29ba52ff9a5619cbfd110e5d156ae"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "c3cad462-8341-4356-8be1-02b8e0747de9",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "0cee409c-f1ab-40d3-a016-08c5700e51ba",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "8644badb-5759-4d10-83d0-556ae4d2b833",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00286587,
+        "inputTokens": 4009,
+        "outputTokens": 1278,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 8673.356,
+        "baseSettled": 9961.356,
+        "code": 8673.356,
+        "completion": 22235.356,
+        "firstContent": 8673.356,
+        "firstCorrectUseful": 8673.356,
+        "firstDelta": 8175.356,
+        "firstUseful": 8673.356,
+        "ready": 129.356,
+        "receipt": 165.356
+      },
+      "observed": {
+        "acquiredAt": 1798724182527,
+        "deltas": 9,
+        "receiptAt": 1798725517040,
+        "samples": 9,
+        "settledAt": 1798725539110,
+        "submittedAt": 1798725517004
+      },
+      "question": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "receipt": {
+        "id": "c3cad462-8341-4356-8be1-02b8e0747de9",
+        "problem": "c3cad462-8341-4356-8be1-02b8e0747de9",
+        "thread": "cb6b4f64-321c-448e-847b-2e27897b59ba",
+        "turn": "c3cad462-8341-4356-8be1-02b8e0747de9-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "route": "root",
+      "selected": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "sources": [
+        "c3cad462-8341-4356-8be1-02b8e0747de9"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-workers-hybrid-visible-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+      "answerSha256": "ca11f251b24a2a599018940dbec33050cbea7f191785784fba941bd6d7d42cda",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "c3cad462-8341-4356-8be1-02b8e0747de9",
+          "at": 1798725545758,
+          "end_ms": 4875,
+          "first_ms": 4839,
+          "generation": 1,
+          "input_tokens": 6642,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 4,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00110292,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+          "at": 1798725563827,
+          "end_ms": 22944,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+          "at": 1798725566255,
+          "end_ms": 25372,
+          "first_ms": 22737,
+          "generation": 1,
+          "input_tokens": 7124,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 511,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00193962,
+          "role": "solution",
+          "start_ms": 4930
+        },
+        {
+          "answer": "94044ee9-b538-4244-818b-97bd3abb90c8",
+          "at": 1798725567866,
+          "end_ms": 26983,
+          "first_ms": 23291,
+          "generation": 1,
+          "input_tokens": 7071,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 732,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001814685,
+          "role": "solution",
+          "start_ms": 4931
+        },
+        {
+          "answer": "87e11f81-afde-41b1-9b83-975c23d731ff",
+          "at": 1798725570902,
+          "end_ms": 30019,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 4931
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "6d4c4211f0a68c4670eee30d04da9f1927409f321257bb023f447ac02c26f472",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-hybrid-visible-2.mp4",
+        "passObserved": true,
+        "runId": "run-870a7ddd30803105",
+        "videoSha256": "3b2f510052c49a1584c748f9bd9c8008f33241d7297605d37ae3dabd5867b00a"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "87e11f81-afde-41b1-9b83-975c23d731ff",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "94044ee9-b538-4244-818b-97bd3abb90c8",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 5,
+        "cost": 0.004857225,
+        "inputTokens": 20837,
+        "outputTokens": 1247,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 25541.896,
+        "code": null,
+        "completion": 30182.896,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 22877.896,
+        "firstUseful": null,
+        "ready": 133.896,
+        "receipt": 5070.896
+      },
+      "observed": {
+        "acquiredAt": 1798724183223,
+        "deltas": 11,
+        "receiptAt": 1798725545814,
+        "samples": 3,
+        "settledAt": 1798725570926,
+        "submittedAt": 1798725540877
+      },
+      "question": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+      "receipt": {
+        "id": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f",
+        "problem": "c3cad462-8341-4356-8be1-02b8e0747de9",
+        "thread": "cb6b4f64-321c-448e-847b-2e27897b59ba",
+        "turn": "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f-1"
+      },
+      "result": {
+        "finding": "Example split into another question.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "route": "new question",
+      "selected": "c3cad462-8341-4356-8be1-02b8e0747de9",
+      "sources": [
+        "c3cad462-8341-4356-8be1-02b8e0747de9",
+        "861a6cf4-b29d-4a1b-a1d3-a3fe8c8f363f"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-workers-hybrid-visible-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "answerSha256": "9fef80fb7168f8d66f5c5cc8004440fd1b5548efc8c61ce1af0931ac362a85c3",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+          "at": 1798725463564,
+          "end_ms": 10601,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+          "at": 1798725464718,
+          "end_ms": 11755,
+          "first_ms": 10521,
+          "generation": 1,
+          "input_tokens": 3369,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 344,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00136155,
+          "role": "solution",
+          "start_ms": 29
+        },
+        {
+          "answer": "b7dfd216-7057-45cc-a824-8873bbe529b5",
+          "at": 1798725482410,
+          "end_ms": 29446,
+          "first_ms": 26753,
+          "generation": 1,
+          "input_tokens": 2584,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 459,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00158112,
+          "role": "solution",
+          "start_ms": 10601
+        },
+        {
+          "answer": "000dc908-ca00-4259-83fc-1858d88a03fd",
+          "at": 1798725482980,
+          "end_ms": 30016,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10601
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "a0d53f96cb9559a9a4ed2678df561beb8abb3f2b917212ec3bbc6f74d1ff7c94",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-image-1.mp4",
+        "passObserved": true,
+        "runId": "run-6d9dde461fd3b04d",
+        "videoSha256": "483e74ab1b9e4fbdfc65c2298f5624c58868d1e128f61ce5cf60302663061e47"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "b7dfd216-7057-45cc-a824-8873bbe529b5",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "000dc908-ca00-4259-83fc-1858d88a03fd",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00294267,
+        "inputTokens": 5953,
+        "outputTokens": 803,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 11203.349,
+        "baseSettled": 11995.349,
+        "code": 11203.349,
+        "completion": 30250.349,
+        "firstContent": 10807.349,
+        "firstCorrectUseful": 11203.349,
+        "firstDelta": 10734.349,
+        "firstUseful": 11203.349,
+        "ready": 204.349,
+        "receipt": 242.349
+      },
+      "observed": {
+        "acquiredAt": 1798724182319,
+        "deltas": 13,
+        "receiptAt": 1798725452993,
+        "samples": 8,
+        "settledAt": 1798725483001,
+        "submittedAt": 1798725452955
+      },
+      "question": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "receipt": {
+        "id": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+        "problem": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+        "thread": "99fbff8a-fdab-43e1-9b56-20540fb5cc0d",
+        "turn": "be64345d-3761-4b20-8b07-b8d3cce53c28-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "route": "root",
+      "selected": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "sources": [
+        "be64345d-3761-4b20-8b07-b8d3cce53c28"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "e-firefox-workers-image-1",
+      "terminal": "settled",
+      "track": "equivalent"
+    },
+    {
+      "acquisitionId": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+      "answerSha256": "21ae19bb4753ce8d8169f455292ed27cb11f58fe658d20bb5ff13007a3339813",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+          "at": 1798725492018,
+          "end_ms": 7186,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5003
+        },
+        {
+          "answer": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+          "at": 1798725492038,
+          "end_ms": 7206,
+          "first_ms": 7186,
+          "generation": 1,
+          "input_tokens": 6742,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00108144,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "4ccb9878-ef0f-44d5-b5d1-bae439f43b15",
+          "at": 1798725510179,
+          "end_ms": 25347,
+          "first_ms": 22522,
+          "generation": 1,
+          "input_tokens": 7704,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 808,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00198225,
+          "role": "solution",
+          "start_ms": 7271
+        },
+        {
+          "answer": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+          "at": 1798725511005,
+          "end_ms": 26173,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7271
+        },
+        {
+          "answer": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+          "at": 1798725513578,
+          "end_ms": 28746,
+          "first_ms": 25955,
+          "generation": 1,
+          "input_tokens": 6961,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 628,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00177777,
+          "role": "solution",
+          "start_ms": 7271
+        },
+        {
+          "answer": "774f1d8f-3daa-4783-b7a7-d6711cbce779",
+          "at": 1798725514849,
+          "end_ms": 30017,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7271
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "ff816e90f28569620fa7079b95e42729621fd974decd6890564c9ca9c4d451cb",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "file": "reader/e-firefox-workers-image-2.mp4",
+        "passObserved": true,
+        "runId": "run-727bf3c3bcee02af",
+        "videoSha256": "b29242b10ca7705f89f90eb38639f5729859f0d84b1ee349d0b84427abb5afa0"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "4ccb9878-ef0f-44d5-b5d1-bae439f43b15",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "774f1d8f-3daa-4783-b7a7-d6711cbce779",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00484146,
+        "inputTokens": 21407,
+        "outputTokens": 1442,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 29382.861,
+        "baseSettled": 28981.861,
+        "code": null,
+        "completion": 30242.861,
+        "firstContent": 29382.861,
+        "firstCorrectUseful": 29382.861,
+        "firstDelta": 26159.861,
+        "firstUseful": 29382.861,
+        "ready": 196.861,
+        "receipt": 7475.861
+      },
+      "observed": {
+        "acquiredAt": 1798724183023,
+        "deltas": 14,
+        "receiptAt": 1798725492103,
+        "samples": 3,
+        "settledAt": 1798725514870,
+        "submittedAt": 1798725484824
+      },
+      "question": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "receipt": {
+        "id": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+        "problem": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+        "thread": "99fbff8a-fdab-43e1-9b56-20540fb5cc0d",
+        "turn": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65-1"
+      },
+      "result": {
+        "finding": "Module option identified.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "be64345d-3761-4b20-8b07-b8d3cce53c28",
+      "route": "revision",
+      "selected": "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65",
+      "sources": [
+        "be64345d-3761-4b20-8b07-b8d3cce53c28",
+        "bcf94f6e-13c8-4ac7-9286-2ad3ab040e65"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "e-firefox-workers-image-2",
+      "terminal": "settled",
+      "track": "equivalent"
+    }
+  ],
+  "sequences": [
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 28823.162,
+      "correctAtEnd": false,
+      "cost": 0.002585205,
+      "firstCorrectUsefulMs": 15840.302,
+      "followUp": "routing",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-flight-ax-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 1
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 59235.716,
+      "correctAtEnd": false,
+      "cost": 0.00687192,
+      "firstCorrectUsefulMs": 13631.084,
+      "followUp": "routing",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-flight-hybrid-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 4
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 57921.413,
+      "correctAtEnd": false,
+      "cost": 0.006702495,
+      "firstCorrectUsefulMs": 14805.021,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-flight-image",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 5
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 26970.95,
+      "correctAtEnd": true,
+      "cost": 0.00265467,
+      "firstCorrectUsefulMs": 11005.818,
+      "followUp": "passed",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 2,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-oranges-ax-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 2
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 54323.525,
+      "correctAtEnd": true,
+      "cost": 0.009757125,
+      "firstCorrectUsefulMs": 9935.218,
+      "followUp": "passed",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-oranges-hybrid-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 3
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 60469.737,
+      "correctAtEnd": false,
+      "cost": 0.006770325,
+      "firstCorrectUsefulMs": 15980.347,
+      "followUp": "interpretation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-oranges-image",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 5
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 32446.06,
+      "correctAtEnd": true,
+      "cost": 0.0029832,
+      "firstCorrectUsefulMs": 15163.626,
+      "followUp": "passed",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 2,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-workers-ax-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 2
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 55944.517,
+      "correctAtEnd": false,
+      "cost": 0.008596785,
+      "firstCorrectUsefulMs": 9024.81,
+      "followUp": "generation",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-workers-hybrid-visible",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 4
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 53103.915,
+      "correctAtEnd": true,
+      "cost": 0.010475115,
+      "firstCorrectUsefulMs": 7013.92,
+      "followUp": "passed",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 2,
+      "pressesToUseful": 1,
+      "sequence": "e-chrome-workers-image",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 3
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 25662.459,
+      "correctAtEnd": false,
+      "cost": 0.002117085,
+      "firstCorrectUsefulMs": 8897.099,
+      "followUp": "routing",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-flight-ax-visible",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 2
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 60357.802,
+      "correctAtEnd": false,
+      "cost": 0.005995725,
+      "firstCorrectUsefulMs": 11255.647,
+      "followUp": "routing",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-flight-hybrid-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 6
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 60559.501,
+      "correctAtEnd": false,
+      "cost": 0.004645035,
+      "firstCorrectUsefulMs": 16378.589,
+      "followUp": "routing",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-flight-image",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 7
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 33927.788,
+      "correctAtEnd": false,
+      "cost": 0.00332343,
+      "firstCorrectUsefulMs": 15950.081,
+      "followUp": "interpretation",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-oranges-ax-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 2
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 56560.72,
+      "correctAtEnd": false,
+      "cost": 0.00937452,
+      "firstCorrectUsefulMs": 12362.15,
+      "followUp": "interpretation",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-oranges-hybrid-visible",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 4
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 60473.708,
+      "correctAtEnd": false,
+      "cost": 0.008033115,
+      "firstCorrectUsefulMs": 15019.596,
+      "followUp": "interpretation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-oranges-image",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 5
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 31553.99,
+      "correctAtEnd": true,
+      "cost": 0.00323229,
+      "firstCorrectUsefulMs": 5857.79,
+      "followUp": "passed",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 2,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-workers-ax-visible",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 3
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 52418.252,
+      "correctAtEnd": false,
+      "cost": 0.007723095,
+      "firstCorrectUsefulMs": 8673.356,
+      "followUp": "routing",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-workers-hybrid-visible",
+      "solvedWithinTwo": false,
+      "track": "equivalent",
+      "unmetered": 3
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 60493.21,
+      "correctAtEnd": true,
+      "cost": 0.00778413,
+      "firstCorrectUsefulMs": 11203.349,
+      "followUp": "passed",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 2,
+      "pressesToUseful": 1,
+      "sequence": "e-firefox-workers-image",
+      "solvedWithinTwo": true,
+      "track": "equivalent",
+      "unmetered": 5
+    }
+  ],
+  "source": "equal",
+  "target": "local",
+  "totals": {
+    "ax": {
+      "n": 6,
+      "passed": 5,
+      "passOnOne": 2,
+      "passOnTwo": 3,
+      "unsolved": 1,
+      "latestPass": 3,
+      "onePressUseful": 6,
+      "useful": 6,
+      "presses": 12,
+      "medianUsefulMs": 13084.722,
+      "medianCompletionMs": 30188.576,
+      "reportedCost": 0.01689588,
+      "unmetered": 12
+    },
+    "hybrid": {
+      "n": 6,
+      "passed": 3,
+      "passOnOne": 3,
+      "passOnTwo": 0,
+      "unsolved": 3,
+      "latestPass": 1,
+      "onePressUseful": 6,
+      "useful": 6,
+      "presses": 12,
+      "medianUsefulMs": 10595.433,
+      "medianCompletionMs": 56252.618,
+      "reportedCost": 0.04831917,
+      "unmetered": 24
+    },
+    "screenshot": {
+      "n": 6,
+      "passed": 3,
+      "passOnOne": 1,
+      "passOnTwo": 2,
+      "unsolved": 3,
+      "latestPass": 2,
+      "onePressUseful": 6,
+      "useful": 6,
+      "presses": 12,
+      "medianUsefulMs": 14912.308,
+      "medianCompletionMs": 60471.723,
+      "reportedCost": 0.044410215,
+      "unmetered": 30
+    }
+  }
+}

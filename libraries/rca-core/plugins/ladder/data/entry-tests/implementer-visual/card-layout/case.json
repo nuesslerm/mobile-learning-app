@@ -1,0 +1,1 @@
+{ "writes": true, "prompt": "picture.png shows how card.html has to look. card.css does not match it yet. Change the values of the five properties marked `check` in card.css to the ones in the picture; each has to be one of the values in its comment. Change nothing else." }

@@ -65,7 +65,7 @@ class CaptureProgress:
 
 
 def cassette_commands(path):
-    vocabulary = Path(__file__).resolve().parents[4] / "mimic/cli/src/proxy_conductor_commands.txt"
+    vocabulary = Path(__file__).resolve().parents[4] / "mimic/cli/src/domain/proxy_conductor_commands.txt"
     names = set(vocabulary.read_text().splitlines())
     commands = defaultdict(Counter)
     unpaired_replies = 0

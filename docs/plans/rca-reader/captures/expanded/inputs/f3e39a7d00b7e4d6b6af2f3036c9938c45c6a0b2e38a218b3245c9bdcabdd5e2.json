@@ -1,0 +1,1193 @@
+{
+  "blocks": [
+    {
+      "role": "AXStaticText",
+      "text": "We use optional cookies to improve your experience on our websites, such as through social media connections, and to display personalized advertising based on your online activity. If you reject optional cookies, only cookies necessary to provide you the services will be used. You may change your selection by clicking “Manage Cookies” at the bottom of the page. "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy Statement"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Third-Party Cookies"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Skip to main content"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Docs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Handbook"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Tools"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TS Playground - An online editor for exploring TypeScript and JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript 7 and multi-file projects are now available."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Try the new Playground!"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "⇥"
+    },
+    {
+      "role": "AXTextArea",
+      "text": "// CI runner · implement execution waves in TypeScript\n// Each job requires all its dependencies in earlier waves.\n// Put every ready job into the next wave. No concurrency cap.\n// Preserve input order among jobs in each wave.\n// Report invalid configurations with an Error. No imports.\n\ntype Job = {\n  id: string;\n  needs: readonly string[];\n};\n"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"use strict\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ";"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// CI runner · implement execution waves in "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Each job requires all its dependencies in earli"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "er waves."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Put every ready job into the next wave. No conc"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "urrency cap."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Preserve input order among jobs in each wave."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Report invalid configurations with an Error. No"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " imports."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "function"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " waves"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "jobs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ")"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "new"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Error"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "("
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"implement\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ");"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "}"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " app "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"ship\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"smoke\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"docs\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"smoke\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"bundle\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"lint\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"bundle\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"lint\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"build\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"docs\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"build\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"build\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Another pipeline generated by the configuration"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " merger"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "const"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " mobile "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "="
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"sign\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"check\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"bundle\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"check\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"lint\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"test\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"bundle\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "["
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"test\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"lint\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": "]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"test\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "    "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "{"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " id"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"lint\""
+    },
+    {
+      "role": "AXStaticText",
+      "text": ","
+    },
+    {
+      "role": "AXStaticText",
+      "text": " needs"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "[]"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "},"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "];"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Backlog refinement"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Reject duplicate job ids and unknown references"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Treat duplicate references to a dependency as o"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "ne edge."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Cycles, even in a disconnected component, must "
+    },
+    {
+      "role": "AXStaticText",
+      "text": "throw."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Never mutate jobs or their dependency lists."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// IDs may be arbitrary strings such as \"__proto__"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "\"."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// The empty pipeline returns []."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// This broke on a chain of 80,000 steps. Avoid re"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "cursion."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Aim for linear time including ordering within w"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "aves."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "// Walking the entire input once per wave is too s"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "low."
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Customize"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Site Colours"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Font"
+    },
+    {
+      "role": "AXStaticText",
+      "text": ":"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Popular Documentation Pages"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Everyday Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All of the common types in TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Creating Types from Types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Techniques to make more elegant types"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Functions"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to functions in JavaScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "More on Objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide a type shape to JavaScript objects"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Narrowing"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How TypeScript infers types based on runtime behavior"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Variable Declarations"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to create and type JavaScript variables"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TypeScript in 5 minutes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "An overview of building a TypeScript web app"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Options"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "All the configuration options for a project"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "How to provide types to JavaScript ES6 classes"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Made with ♥ in Redmond, Boston, SF & Dublin"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "© 2012-"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "2026"
+    },
+    {
+      "role": "AXStaticText",
+      "text": " Microsoft"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Privacy"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Terms of Use"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Using TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Started"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Download"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Playground"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "TSConfig Ref"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Code Samples"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Why TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Design"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Get Help"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Blog"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "GitHub Repo"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Community Chat"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "@TypeScript"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Mastodon"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Stack Overflow"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Web Repo"
+    }
+  ],
+  "scope": "document"
+}

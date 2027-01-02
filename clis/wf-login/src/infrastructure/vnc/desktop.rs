@@ -4,11 +4,12 @@
 //! is not, so failures are logged and never block a session.
 use super::descriptor::safe_url;
 use super::log;
+use super::screen::{Frame, Input, Screen, NO_BROWSER};
 use cdp::attached::Attached;
 use serde_json::Value;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Mutex;
+use std::time::Duration;
 
 const DEFAULT_CDP_ENDPOINT: &str = "http://127.0.0.1:9222";
 /// A real, current iOS Safari UA: login providers fingerprint it, and a string no device sends trips a bot check.
@@ -18,15 +19,7 @@ const COOKIE_BANNER_DELAY: Duration = Duration::from_millis(800);
 const COOKIE_BANNER_ATTEMPTS: u32 = 6;
 /// The phone the login is presented on: the device preset's own viewport (iPhone 15 Pro).
 const VIEWPORT: (i64, i64) = (393, 852);
-/// How long the capture loop keeps going after the last viewer request, and how it paces itself: fast while a person is
-/// acting or the page is changing, slow while it holds still.
-const FEED_IDLE_AFTER: Duration = Duration::from_secs(20);
-const FEED_FAST_PAUSE: Duration = Duration::from_millis(60);
-const FEED_STILL_PAUSE: Duration = Duration::from_millis(400);
-const FEED_ACTIVE_FOR: Duration = Duration::from_secs(2);
-const FEED_STILL_AFTER: u32 = 4;
 const FRAME_QUALITY: u8 = 60;
-const MAX_TYPED: usize = 256;
 const DISMISS_COOKIE_BANNER_JS: &str = include_str!("js/dismiss_cookie_banner.js");
 const PREFILL_JS: &str = include_str!("js/prefill_login.js");
 const EDITABLE_JS: &str = "(() => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)); })()";
@@ -45,31 +38,9 @@ impl Config {
     }
 }
 
-/// One frame of the page and whether a text field has the focus (the viewer raises the phone keyboard for it).
-pub struct Frame {
-    pub jpeg: Vec<u8>,
-    pub editable: bool,
-}
-
 struct Desktop {
     config: Config,
     attached: Option<Attached>,
-}
-
-struct FeedState {
-    seq: u64,
-    frame: Option<Arc<Frame>>,
-    error: Option<String>,
-    wanted_at: Instant,
-    active_until: Instant,
-    started: bool,
-}
-
-/// The latest frame of the page, taken by one thread for every viewer and numbered: a viewer asks for the frame after the one
-/// it has and waits until the page changed, so a page that holds still costs no traffic and no screenshot per viewer.
-struct Feed {
-    state: Mutex<FeedState>,
-    changed: Condvar,
 }
 
 /// Three browser connections, each behind its own lock: navigation and cookie work hold theirs for seconds, and the viewer's
@@ -78,7 +49,6 @@ pub struct Launcher {
     inner: Mutex<Desktop>,
     view: Mutex<Option<Attached>>,
     input: Mutex<Option<Attached>>,
-    feed: Feed,
     cdp_endpoint: String,
     /// Kept outside `inner`: starting a login command must not wait for the navigation that holds that lock.
     user: String,
@@ -87,7 +57,7 @@ pub struct Launcher {
 fn spawn_detached(mut command: Command, event: &str, fields: Vec<(&'static str, String)>) {
     use std::os::unix::process::CommandExt;
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
-    match command.spawn() {
+    match waits::spawn(&mut command) {
         Ok(mut child) => {
             std::thread::spawn(move || {
                 let _ = child.wait();
@@ -227,9 +197,7 @@ impl Desktop {
 impl Launcher {
     pub fn new(config: Config) -> Launcher {
         let (cdp_endpoint, user) = (config.cdp_endpoint.clone(), config.user.clone());
-        let now = Instant::now();
-        let state = FeedState { seq: 0, frame: None, error: None, wanted_at: now, active_until: now, started: false };
-        Launcher { inner: Mutex::new(Desktop { config, attached: None }), view: Mutex::new(None), input: Mutex::new(None), feed: Feed { state: Mutex::new(state), changed: Condvar::new() }, cdp_endpoint, user }
+        Launcher { inner: Mutex::new(Desktop { config, attached: None }), view: Mutex::new(None), input: Mutex::new(None), cdp_endpoint, user }
     }
 
     /// The user the login commands run as: what checks of a login must run as too.
@@ -280,132 +248,26 @@ impl Launcher {
         let mut connection = slot.lock().unwrap_or_else(|e| e.into_inner());
         if connection.is_none() {
             if cdp::attached::browser_ws_url(&self.cdp_endpoint).is_err() {
-                return Err("no browser".to_string());
+                return Err(NO_BROWSER.to_string());
             }
             *connection = Some(Attached::attach(&self.cdp_endpoint)?);
         }
-        let outcome = operation(connection.as_mut().ok_or("no browser")?);
+        let outcome = operation(connection.as_mut().ok_or(NO_BROWSER)?);
         if outcome.is_err() {
             *connection = None;
         }
         outcome
     }
 
-    fn with_view<T>(&self, operation: impl FnOnce(&mut Attached) -> Result<T, String>) -> Result<T, String> {
-        self.with_connection(&self.view, operation)
-    }
-
-    fn with_input<T>(&self, operation: impl FnOnce(&mut Attached) -> Result<T, String>) -> Result<T, String> {
-        let outcome = self.with_connection(&self.input, operation);
-        self.feed.state.lock().unwrap_or_else(|e| e.into_inner()).active_until = Instant::now() + FEED_ACTIVE_FOR;
-        outcome
-    }
-
-    fn take_frame(&self) -> Result<Frame, String> {
-        self.with_view(|page| {
-            let jpeg = page.screenshot_jpeg(FRAME_QUALITY)?;
-            let editable = page.eval(EDITABLE_JS).ok().and_then(|v| v.as_bool()).unwrap_or(false);
-            Ok(Frame { jpeg, editable })
-        })
-    }
-
-    /// The capture loop: it runs while a viewer has asked for a frame lately, stores a frame only when the page changed, and
-    /// records the error (no browser, a dead connection) so a waiting viewer hears of it.
-    fn capture_loop(launcher: Arc<Launcher>) {
-        let mut previous: Vec<u8> = Vec::new();
-        let mut still = 0;
-        loop {
-            let (idle, active) = {
-                let state = launcher.feed.state.lock().unwrap_or_else(|e| e.into_inner());
-                (state.wanted_at.elapsed() > FEED_IDLE_AFTER, Instant::now() < state.active_until)
-            };
-            if idle {
-                waits::pace("the idle feed", Duration::from_millis(250));
-                continue;
-            }
-            let shot = launcher.take_frame();
-            let mut state = launcher.feed.state.lock().unwrap_or_else(|e| e.into_inner());
-            match shot {
-                Ok(frame) => {
-                    let recovered = state.error.take().is_some();
-                    if frame.jpeg != previous || state.frame.is_none() {
-                        previous = frame.jpeg.clone();
-                        state.seq += 1;
-                        state.frame = Some(Arc::new(frame));
-                        still = 0;
-                        launcher.feed.changed.notify_all();
-                    } else {
-                        still += 1;
-                        if recovered {
-                            launcher.feed.changed.notify_all();
-                        }
-                    }
-                }
-                Err(e) => {
-                    state.error = Some(e);
-                    launcher.feed.changed.notify_all();
-                }
-            }
-            let failed = state.error.is_some();
-            drop(state);
-            waits::pace("the next feed frame", if failed { Duration::from_millis(500) } else if active || still < FEED_STILL_AFTER { FEED_FAST_PAUSE } else { FEED_STILL_PAUSE });
-        }
-    }
-
-    /// The page as it looks, once it differs from frame number `after` (any frame when `None`); `Ok(None)` when it still
-    /// looks the same after `wait`. The number goes back with the frame.
-    pub fn frame_after(self: &Arc<Self>, after: Option<u64>, wait: Duration) -> Result<Option<(u64, Arc<Frame>)>, String> {
-        let deadline = Instant::now() + wait;
-        let mut state = self.feed.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.wanted_at = Instant::now();
-        if !state.started {
-            state.started = true;
-            let launcher = Arc::clone(self);
-            std::thread::spawn(move || Launcher::capture_loop(launcher));
-        }
-        loop {
-            if let Some(e) = &state.error {
-                return Err(e.clone());
-            }
-            if let Some(frame) = &state.frame {
-                if after.is_none_or(|a| state.seq > a) {
-                    return Ok(Some((state.seq, Arc::clone(frame))));
-                }
-            }
-            let Some(left) = deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()) else { return Ok(None) };
-            state = self.feed.changed.wait_timeout(state, left).unwrap_or_else(|e| e.into_inner()).0;
-            state.wanted_at = Instant::now();
-        }
+    /// The address of the page the viewer shows.
+    pub fn address(&self) -> Result<String, String> {
+        self.with_connection(&self.view, |page| page.location().map(|(url, _)| url))
     }
 
     /// Clears the login browser's cookies and cache, so the next sign-in starts from the account chooser. `false` when no
     /// browser is running (nothing to clear) or it could not be done.
     pub fn clear_browser(&self) -> bool {
-        self.with_input(|page| page.clear_browser_data()).is_ok()
-    }
-
-    /// One input from the viewer: `tap {x,y}`, `scroll {x,y,dy}`, `text {text}` or `key {key}`.
-    pub fn input(&self, event: &Value) -> Result<(), String> {
-        let number = |key: &str| event[key].as_f64().filter(|n| n.is_finite()).ok_or_else(|| format!("missing {key}"));
-        match event["type"].as_str() {
-            Some("tap") => {
-                let (x, y) = (number("x")?, number("y")?);
-                self.with_input(|page| page.click(x, y))
-            }
-            Some("scroll") => {
-                let (x, y, dy) = (number("x")?, number("y")?, number("dy")?);
-                self.with_input(|page| page.wheel(x, y, dy))
-            }
-            Some("text") => {
-                let text: String = event["text"].as_str().ok_or("missing text")?.chars().take(MAX_TYPED).collect();
-                self.with_input(|page| page.insert_text(&text))
-            }
-            Some("key") => {
-                let key = event["key"].as_str().ok_or("missing key")?.to_string();
-                self.with_input(|page| page.press_key(&key))
-            }
-            _ => Err("unknown input type".to_string()),
-        }
+        self.with_connection(&self.input, |page| page.clear_browser_data()).is_ok()
     }
 
     /// The `(name, value)` of every cookie the browser would send to `urls`; empty when there is no browser.
@@ -427,5 +289,24 @@ impl Launcher {
                 Vec::new()
             }
         }
+    }
+}
+
+impl Screen for Launcher {
+    fn frame(&self) -> Result<Frame, String> {
+        self.with_connection(&self.view, |page| {
+            let jpeg = page.screenshot_jpeg(FRAME_QUALITY)?;
+            let editable = page.eval(EDITABLE_JS).ok().and_then(|v| v.as_bool()).unwrap_or(false);
+            Ok(Frame { jpeg, editable })
+        })
+    }
+
+    fn input(&self, input: &Input) -> Result<(), String> {
+        self.with_connection(&self.input, |page| match input {
+            Input::Tap { x, y } => page.click(*x, *y),
+            Input::Scroll { x, y, dy } => page.wheel(*x, *y, *dy),
+            Input::Text(text) => page.insert_text(text),
+            Input::Key(key) => page.press_key(key),
+        })
     }
 }

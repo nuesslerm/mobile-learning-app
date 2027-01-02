@@ -1,8 +1,9 @@
 //! The adapters of the schedules groups' ports: the schedules as one JSON file on the state volume (written beside the target and renamed over it,
 //! readable by the service's user only: it holds the digests of webhook tokens), the system clock, and ids and tokens from the system's randomness.
-use rca_service_core::application::agent_groups::{ScheduleClock, ScheduleIds, ScheduleStore, StoredSchedule};
+use rca_service_core::infrastructure::{ScheduleClock, ScheduleIds, ScheduleStore, StoredSchedule};
 use super::ambient::random_hex;
 use rca_service_core::domain::util::now_ms;
+use service_kit::trace::db_span;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
@@ -21,6 +22,7 @@ impl ScheduleFile {
 
 impl ScheduleStore for ScheduleFile {
     fn load(&self) -> Result<Vec<StoredSchedule>, String> {
+        let _span = db_span("schedules", "load").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         match std::fs::read_to_string(&self.path) {
             Ok(text) => serde_json::from_str(&text).map_err(|e| format!("the schedules file is not readable: {e}")),
@@ -30,6 +32,7 @@ impl ScheduleStore for ScheduleFile {
     }
 
     fn save(&self, all: &[StoredSchedule]) -> Result<(), String> {
+        let _span = db_span("schedules", "save").entered();
         let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let dir = self.path.parent().ok_or("the schedules file has no directory")?;
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

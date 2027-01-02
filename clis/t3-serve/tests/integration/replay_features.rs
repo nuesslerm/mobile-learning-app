@@ -1,7 +1,7 @@
 //! Every answer the real, pinned T3 server gave on the VM (the sets named in `[package.metadata.integration.replay] sets`, kind `recorded`) replayed
 //! through `wf-mimic mimic replay` against `t3-serve serve` over the whole chain, each interaction against a fresh chain as it was recorded against a
 //! fresh server, one feature's rows at a time. `t3-core` names the rows of each feature (`[package.metadata.integration.replay.<feature>]`) and this
-//! file has a test of its own for each, so a change confined to one feature's files reruns its rows alone (`wf test plan`: the Nx task
+//! file has a test of its own for each, so a change confined to one feature's files reruns its rows alone (`wf test plan`: the target
 //! `replay-t3-core-<feature>`). The inputs and the expected answers are the cassette's; nothing here names a method. A difference that is not a
 //! deliberate divergence (the allowlist) is an adapter bug: it is listed in `known-gaps.json` with its row and severity until the adapter is fixed,
 //! so a new difference fails and a fixed one has to leave the list.
@@ -34,6 +34,40 @@ fn features() -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = replay_table(concat!(env!("CARGO_MANIFEST_DIR"), "/core/Cargo.toml")).into_iter().filter_map(|(name, f)| Some((format!("t3_core_{name}"), strings(f.get("rows")?)))).collect();
     out.sort();
     out
+}
+
+/// `REPLAY_SHARD=<i>/<n>` (1-based): the slice of a feature this run replays, so one long feature is `n` targets `replay-<feature>:<i>`; unset runs every row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shard {
+    index: usize,
+    count: usize,
+}
+
+impl Shard {
+    pub fn parse(spec: &str) -> Option<Shard> {
+        let (i, n) = spec.split_once('/')?;
+        let (index, count): (usize, usize) = (i.parse().ok()?, n.parse().ok()?);
+        (count > 0 && (1..=count).contains(&index)).then_some(Shard { index, count })
+    }
+
+    fn from_env() -> Option<Shard> {
+        let spec = std::env::var("REPLAY_SHARD").ok().filter(|s| !s.is_empty())?;
+        Some(Shard::parse(&spec).unwrap_or_else(|| panic!("REPLAY_SHARD={spec:?} is not <i>/<n> with 1 <= i <= n")))
+    }
+
+    /// Round-robin by position, so the slices of a list partition it.
+    fn keeps(shard: Option<Shard>, position: usize) -> bool {
+        shard.is_none_or(|s| position % s.count == s.index - 1)
+    }
+
+    /// An indivisible group (state-changing cases share one chain in order) goes whole to the last slice.
+    fn keeps_whole(shard: Option<Shard>) -> bool {
+        shard.is_none_or(|s| s.index == s.count)
+    }
+
+    fn suffix(shard: Option<Shard>) -> String {
+        shard.map_or(String::new(), |s| format!("-{}of{}", s.index, s.count))
+    }
 }
 
 fn claims(rows: &[String], row: &str) -> bool {
@@ -117,21 +151,21 @@ fn replay_set(id: &str, rows: &[String], name: &str, failures: &mut Vec<String>)
     let header = read(&format!("{dir}/cassette.json"));
     assert_eq!((header["provenance"]["kind"].clone(), header["provenance"]["target"]["pin_hash"].clone()), (json!("recorded"), json!(pin_hash())), "{name}: {header}");
     let scopes = mimic_t3::granted_scopes(&set);
-    // an interaction the two recording runs disagreed on is noise, not a reference answer: it is not compared; nor is one of another feature's rows
-    let stable = |i: &&mimic_core::cassette::Interaction| !i.tags.iter().any(|t| t == "nondeterministic") && claims(rows, i.row.as_deref().unwrap_or_default());
-    let has = |i: &mimic_core::cassette::Interaction, tag: &str| i.tags.iter().any(|t| t == tag);
-    let (shared, own): (Vec<_>, Vec<_>) = set.cassette.interactions.iter().filter(stable).partition(|i| name == CRAWL && !has(i, "state:fresh"));
-    let chosen = shared.len() + own.len();
-    if chosen == 0 {
+    let chosen = chosen_of(&set.cassette.interactions, rows);
+    if chosen.is_empty() {
         return 0;
     }
-    let (writes, reads): (Vec<_>, Vec<_>) = shared.into_iter().partition(|i| has(i, "state:write"));
-    let ids = |v: Vec<&mimic_core::cassette::Interaction>| v.into_iter().map(|i| i.id.clone()).collect::<Vec<_>>();
-    let groups: Vec<Vec<String>> = [ids(reads), ids(writes)].into_iter().filter(|g| !g.is_empty()).chain(own.into_iter().map(|i| vec![i.id.clone()])).collect();
+    let shard = Shard::from_env();
+    let groups = groups_of(&chosen, name == CRAWL, shard);
+    let count = chosen.len();
+    if groups.is_empty() {
+        return count;
+    }
     // When wf-mimic replays every group against a chain of its own: t3-serve wired to the real rca-service and rca-exec
     let (mut results, mut tests): (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
     let (mut new, mut stale): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    let scratch = std::env::temp_dir().join(format!("t3-serve-recorded-{id}-{name}-{}", std::process::id()));
+    let slice = Shard::suffix(shard);
+    let scratch = std::env::temp_dir().join(format!("t3-serve-recorded-{id}{slice}-{name}-{}", std::process::id()));
     for group in &groups {
         let chain = Chain::start();
         for ids in group.chunks(IDS_PER_CALL) {
@@ -153,7 +187,7 @@ fn replay_set(id: &str, rows: &[String], name: &str, failures: &mut Vec<String>)
     let failure = (!new.is_empty() || !stale.is_empty()).then(|| format!("{name}: differences not in known-gaps.json:\n{}\nlisted gaps that no longer differ as listed:\n{stale:?}", new.join("\n")));
     // And it says what it found per row, for the report
     if let Some(out) = std::env::var_os("WF_TEST_OUTPUT_DIR").filter(|d| !d.is_empty()) {
-        let dir = std::path::Path::new(&out).join(SUITE_NAME).join(id).join(name);
+        let dir = std::path::Path::new(&out).join(SUITE_NAME).join(format!("{id}{slice}")).join(name);
         std::fs::create_dir_all(&dir).unwrap();
         // the run record `wf test publish` takes and the method trace `wf mimic coverage --traces` reads (each call with the agent methods that answered it)
         exec_testkit::write_replay_record(&dir, SUITE_NAME, "t3", &tests, failure.as_deref(), started).unwrap();
@@ -161,7 +195,28 @@ fn replay_set(id: &str, rows: &[String], name: &str, failures: &mut Vec<String>)
         std::fs::write(dir.join("recorded-diff.json"), serde_json::to_string_pretty(&json!({"schema": "mimic-diff-table/1", "compared": tests.len(), "results": table})).unwrap()).unwrap();
     }
     failures.extend(failure);
-    chosen
+    count
+}
+
+/// The interactions of a feature's rows that are compared: not one the two recording runs disagreed on (noise, not a reference answer), nor another feature's row.
+fn chosen_of<'a>(all: &'a [mimic_core::cassette::Interaction], rows: &[String]) -> Vec<&'a mimic_core::cassette::Interaction> {
+    all.iter().filter(|i| !i.tags.iter().any(|t| t == "nondeterministic") && claims(rows, i.row.as_deref().unwrap_or_default())).collect()
+}
+
+fn has(i: &mimic_core::cassette::Interaction, tag: &str) -> bool {
+    i.tags.iter().any(|t| t == tag)
+}
+
+/// The chains of a set's replay, each a list of interaction ids: the crawl's reads share one chain and its state-changing cases another (in cassette
+/// order), every other interaction has a chain of its own. A slice keeps its round-robin share of the reads and of the own chains; the writes, which
+/// cannot be cut, go whole to the last slice, so the slices partition the interactions.
+fn groups_of(chosen: &[&mimic_core::cassette::Interaction], crawl: bool, shard: Option<Shard>) -> Vec<Vec<String>> {
+    let (shared, own): (Vec<_>, Vec<_>) = chosen.iter().copied().partition(|i| crawl && !has(i, "state:fresh"));
+    let (writes, reads): (Vec<_>, Vec<_>) = shared.into_iter().partition(|i| has(i, "state:write"));
+    let stride = |v: Vec<&mimic_core::cassette::Interaction>| v.into_iter().enumerate().filter(|(n, _)| Shard::keeps(shard, *n)).map(|(_, i)| i.id.clone()).collect::<Vec<_>>();
+    let writes = if Shard::keeps_whole(shard) { writes.into_iter().map(|i| i.id.clone()).collect() } else { Vec::new() };
+    let own: Vec<Vec<String>> = stride(own).into_iter().map(|id| vec![id]).collect();
+    [stride(reads), writes].into_iter().filter(|g| !g.is_empty()).chain(own).collect()
 }
 
 macro_rules! feature_test {
@@ -204,5 +259,36 @@ fn every_row_of_every_replayed_set_is_claimed_by_exactly_one_feature() {
             }
         }
         assert!(wrong.is_empty(), "{wrong:?}");
+    });
+}
+
+#[test]
+fn the_slices_of_a_feature_replay_every_interaction_exactly_once() {
+    exec_testkit::case!(SUITE, |_case| {
+        // Given each feature's compared interactions of each set, When they are cut into 1 to 5 slices, Then each interaction is replayed by exactly one slice and the unsliced run holds them all
+        for (feature, rows) in features() {
+            for name in sets() {
+                let set = mimic_t3::load_set(&format!("{CASSETTES}/{name}"));
+                let chosen = chosen_of(&set.cassette.interactions, &rows);
+                let ids_of = |shard| groups_of(&chosen, name == CRAWL, shard).into_iter().flatten().collect::<Vec<_>>();
+                let mut all = ids_of(None);
+                all.sort();
+                assert_eq!(all.len(), chosen.len(), "{feature} {name}: the unsliced run holds every interaction");
+                for count in 1..=5 {
+                    let mut sliced: Vec<String> = (1..=count).flat_map(|index| ids_of(Some(Shard { index, count }))).collect();
+                    sliced.sort();
+                    assert_eq!(sliced, all, "{feature} {name}: {count} slices");
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn a_shard_spec_is_one_based_and_within_its_count() {
+    exec_testkit::case!(SUITE, |_case| {
+        // Given spec strings, Then only <i>/<n> with 1 <= i <= n is a slice
+        assert_eq!(Shard::parse("2/3"), Some(Shard { index: 2, count: 3 }));
+        assert_eq!([Shard::parse("0/3"), Shard::parse("4/3"), Shard::parse("1/0"), Shard::parse("x")], [None; 4]);
     });
 }

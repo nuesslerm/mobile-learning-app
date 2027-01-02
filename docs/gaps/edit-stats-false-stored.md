@@ -3,7 +3,7 @@ status: open
 area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/service/src/api/routes/edit_stats.rs"
-  - "backend/remote-chat-agent/service-core/src/application/edit_stats.rs"
+  - "backend/remote-chat-agent/service-core/src/domain/edit_row.rs"
 opened: 2026-09-15
 last_verified: 2026-10-20
 links:

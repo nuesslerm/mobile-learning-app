@@ -7,16 +7,20 @@
     "Both implementations test themselves against this file; a span or attribute is added here first."
   ],
   "spans": {
+    "app": { "name": "app.{use_case}", "kind": "internal", "attributes": ["app.use_case", "app.outcome"] },
     "db": { "name": "db.{store}.{op}", "kind": "client", "attributes": ["db.store", "db.operation"] },
     "http.client": { "name": "http.client {method} {route}", "kind": "client", "attributes": ["http.request.method", "http.route"] },
     "http.server": { "name": "http.server {method} {route}", "kind": "server", "attributes": ["http.request.method", "http.route"] },
+    "llm": { "name": "llm.chat", "kind": "client", "attributes": ["openinference.span.kind", "llm.model_name"] },
     "ui.fcp": { "name": "ui.fcp", "kind": "internal", "attributes": ["screen", "route", "app.version", "update.group"] },
     "ui.lcp": { "name": "ui.lcp", "kind": "internal", "attributes": ["screen", "route", "app.version", "update.group"] }
   },
   "examples": [
+    { "span": "app", "with": { "use_case": "CountSamples" }, "name": "app.CountSamples" },
     { "span": "db", "with": { "store": "writing", "op": "get" }, "name": "db.writing.get" },
     { "span": "http.client", "with": { "method": "GET", "route": "/v1/tasks/{id}" }, "name": "http.client GET /v1/tasks/{id}" },
     { "span": "http.server", "with": { "method": "POST", "route": "/runs" }, "name": "http.server POST /runs" },
+    { "span": "llm", "with": {}, "name": "llm.chat" },
     { "span": "ui.fcp", "with": {}, "name": "ui.fcp" },
     { "span": "ui.lcp", "with": {}, "name": "ui.lcp" }
   ]

@@ -1,0 +1,9 @@
+{
+  "blocks": [
+    {
+      "role": "AXTextArea",
+      "text": "// Review request / test coverage\n// Add TypeScript tests for batches without changing the function.\n// Use only the small assertion helper below. No library imports.\n// The only existing test covers two exact pairs.\n// Cover order, duplicates, empty input, a final short group,\n// exact multiples and invalid sizes. Explain failure timing.\n\nfunction* batches<T>(items: Iterable<T>, size: number) {\n  if (!Number.isInteger(size) || size < 1) {\n    throw new RangeError(\"invalid batch size\");\n"
+    }
+  ],
+  "scope": "visible"
+}

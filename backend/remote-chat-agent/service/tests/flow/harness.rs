@@ -3,7 +3,7 @@
 //! router serves as `axum::serve` serves a socket. The environment the service reads is a map of the flow's own (`Env`).
 
 use rca_group_agent::host::{AtWorkspace, CliLauncher, FixedLinker};
-use super::doubles::{CommandsPort, FakeCommands, FakeOpencode, FakeOutbound, OpencodePort, OutboundPort};
+use super::doubles::{CommandsPort, FakeCommands, FakeOpencode, FakeOutbound, OpencodePort, OutboundPort, TwoSubscriptions};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{header, HeaderMap, Method, Request, StatusCode};
@@ -20,7 +20,7 @@ use rca_group_accounts::testing::ScriptedModelApi;
 use rca_group_schedules::testing::{CountingIds, FakeClock};
 use rca_service::infrastructure::provider_dirs::ProviderFiles;
 use rca_service::Accounts;
-use rca_service_core::application::environment::Environment;
+use rca_service_core::application::ports::environment::Environment;
 use rca_service_core::testing::MapEnv;
 use rca_service_core::application::ports::Ports;
 use serde_json::{json, Value};
@@ -122,7 +122,7 @@ pub struct Options {
     /// The files of the one-shot ladder; `files` when none.
     pub ask_files: Option<Arc<dyn remote_chat_agent_core::application::ports::WorkspaceFiles>>,
     /// Runs one-shot attempts as thread turns, as `RCA_ASK_EXECUTOR` does in production.
-    pub ask_threads: Option<Arc<dyn rca_service_core::application::thread_turns::ThreadTurns>>,
+    pub ask_threads: Option<Arc<dyn rca_service_core::application::ports::thread_turns::ThreadTurns>>,
     /// The CLI of a turn runs at the workspace host through the executor, as in production; otherwise the flow's spawner starts it.
     pub at_workspace: bool,
     /// The `browser` group answers instead of refusing.
@@ -134,11 +134,13 @@ pub struct Options {
     pub opencode_idle: Duration,
     /// The live CLIs a flow without an executor starts, in place of the launcher's own: none starts one.
     pub linker: Option<Arc<dyn rca_cli_driver::application::ports::Linker>>,
+    /// The model table of the one-shot runs; two subscriptions that passed every entry test when none.
+    pub models: Option<Arc<dyn rca_service_core::application::ports::models::ModelTables>>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, ask_threads: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None }
+        Self { gateway: None, secret: Some(SECRET), state_dir: None, hard_timeout_ms: 1_500, heartbeat: Duration::from_secs(15), default_cwd: None, requests_per_minute: rca_service::api::routes::REQUESTS_PER_MINUTE, ledger_error: None, files: None, ask_files: None, ask_threads: None, at_workspace: false, browser: false, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), linker: None, models: None }
     }
 }
 
@@ -191,13 +193,13 @@ pub fn agent_api_with(env: &Env, config: &Config, launcher: Arc<dyn CliLauncher>
     let attachments = rca_service::AttachmentParts::real(env.home.join(".local/state/rca/attachments"));
     let doubles = gateway.unwrap_or_else(|| GatewayDoubles { upstream: rca_group_gateway::testing::ScriptedUpstream::streaming(&[]), keys: Vec::new() });
     let gateway = rca_service::GatewayParts { store: Arc::new(rca_service::infrastructure::gateway_tokens::MemoryGrants::default()), keys: Arc::new(rca_group_gateway::testing::FixedKeys(doubles.keys)), upstream: doubles.upstream, ids: Arc::new(rca_service::infrastructure::gateway_tokens::RandomTokens), headroom: None };
-    rca_service::agent_api(config, launcher, state, bearers, accounts, schedules, attachments, Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), gateway, Arc::new(NoLadder))
+    rca_service::agent_api(config, launcher, state, bearers, accounts, schedules, attachments, Arc::new(rca_group_catalog::testing::ScriptedSpeech::saying("hello world")), gateway, Arc::new(NoLadder), None)
 }
 
 /// The groups the service registers, for the flows that read the table and answer nothing.
 pub fn agent_api(env: &Env) -> AgentApi {
     let home = env.home.to_string_lossy().into_owned();
-    let config = Config { port: 0, allowed_origins: Vec::new(), api_secret: Some(SECRET.into()), commit: "flow-sha".into(), default_cwd: home.clone(), hard_timeout_ms: 1_500, state_dir: None, exec_root: home, heartbeat: Duration::from_secs(15), requests_per_minute: 120, state_seq_base: 0, agent_public_url: None, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), opencode_models: None, browser: false };
+    let config = Config { port: 0, allowed_origins: Vec::new(), api_secret: Some(SECRET.into()), reader_password: None, reader_tailscale_login: None, commit: "flow-sha".into(), default_cwd: home.clone(), hard_timeout_ms: 1_500, state_dir: None, exec_root: home, heartbeat: Duration::from_secs(15), requests_per_minute: 120, state_seq_base: 0, agent_public_url: None, codex_idle: Duration::from_secs(600), claude_idle: Duration::from_secs(600), opencode_idle: Duration::from_secs(600), opencode_models: None, browser: false };
     agent_api_for(env, &config)
 }
 
@@ -231,6 +233,8 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
         port: 0,
         allowed_origins: rca_service::api::cors::parse_allowed_origins(Some(&format!("{ALLOWED_ORIGIN}/, "))),
         api_secret: options.secret.map(str::to_string),
+        reader_password: env.map.settings().reader_password,
+        reader_tailscale_login: Config::from_env(env.map.as_ref()).reader_tailscale_login,
         commit: "flow-sha".into(),
         default_cwd: default_cwd.clone(),
         hard_timeout_ms: options.hard_timeout_ms,
@@ -260,9 +264,9 @@ fn build(env: &Env, options: Options, opencode: Arc<FakeOpencode>, transport: Ar
     let settings = env.source().settings();
     let client = rca_service::compose::opencode_client(transport, env.source());
     let (orch, gateway) = rca_service::compose::orchestration(&config, &client, env.source().as_ref());
-    let threads_slot = Arc::new(rca_service_core::application::thread_turns::ThreadSlot::default());
+    let threads_slot = Arc::new(rca_service_core::application::ports::thread_turns::ThreadSlot::default());
     threads_slot.bind(options.ask_threads.clone().unwrap_or_else(|| Arc::new(crate::doubles::FakeThreads(opencode.clone()))));
-    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), env: env.source() };
+    let ports = Ports { documents: Arc::new(remote_chat_agent_host::Documents::new(commands_port.clone(), &settings)), speech: Arc::new(remote_chat_agent_speech::Speech::new(outbound_port.clone(), commands_port.clone(), env.source())), client, orch, gateway, commands: commands_port.clone(), outbound: outbound_port, ledgers: Arc::new(FileLedgers { error: options.ledger_error, env: env.source() }), files: options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles)), ask_files: options.ask_files.unwrap_or_else(|| options.files.clone().unwrap_or_else(|| Arc::new(remote_chat_agent_host::HostFiles))), ask_commands: commands_port.clone(), hosts: Arc::new(remote_chat_agent_host::Hosts::with_threads(threads_slot)), models: options.models.unwrap_or_else(|| Arc::new(TwoSubscriptions)), env: env.source() };
     let app = Arc::new(App::new(config, ports, agent_api));
     app.start();
     Service { router: router(Arc::clone(&app)), app, opencode, commands, outbound, spawner, models, clock }
@@ -459,7 +463,7 @@ pub struct Served {
 impl Service {
     /// Serves the router on a real loopback port the way `main` does (peer addresses included) and returns the port.
     /// The schedules the service answers for: a flow ticks their clock itself.
-    pub fn schedules(&self) -> Arc<rca_service_core::application::agent_groups::Schedules> {
+    pub fn schedules(&self) -> Arc<rca_service_core::infrastructure::Schedules> {
         Arc::clone(&self.app.schedules)
     }
 
@@ -587,8 +591,8 @@ impl Socket {
 pub struct NoLadder;
 
 #[async_trait::async_trait]
-impl rca_service_core::application::agent_groups::RunsPort for NoLadder {
-    async fn ask(&self, _request: rca_service_core::application::runs::Request) -> Result<serde_json::Value, rca_service_core::application::runs::Refused> {
-        Err(rca_service_core::application::runs::Refused::Invalid("this flow has no ladder".to_string()))
+impl rca_service_core::application::ports::runs::RunsPort for NoLadder {
+    async fn ask(&self, _request: rca_service_core::application::ports::runs::Request) -> Result<serde_json::Value, rca_service_core::application::ports::runs::Refused> {
+        Err(rca_service_core::application::ports::runs::Refused::Invalid("this flow has no ladder".to_string()))
     }
 }

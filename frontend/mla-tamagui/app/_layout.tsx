@@ -15,20 +15,23 @@ import { getBootSkin, subscribeSkinSelection } from '@lib/skin';
 import { RootProvider } from '@lib/skin/ui';
 import { configureMascotStorage } from '@lib/skin/mascot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, ThemeProvider, router, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
+import { getLinkingURL } from 'expo-linking';
+import { Stack, ThemeProvider, router, usePathname, useGlobalSearchParams, useNavigationContainerRef, type ErrorBoundaryProps, type Href } from 'expo-router';
 import { getRouteInfoFromState } from 'expo-router/build/global-state/getRouteInfoFromState';
-import { useRef, type ReactNode } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Fragment, type ReactNode } from 'react';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { FullWindowOverlay } from 'react-native-screens';
+import { Logger } from '@lib/logging';
 import { buoyEnabled, ContextBoundary, FailureNotice, ReportingBoundary, reportRenderCrash } from '@lib/app-platform';
 import { AgentDock } from '@feature/coding-agent/AgentDock';
 import { CodingAgentContainer } from '@feature/coding-agent/CodingAgentContainer';
 import { registerBuoyRouteTree, useBuoyRouteTree } from '@lib/app-platform/buoyRouterStore';
 
+import { isBareLaunch, launchDestination } from '../lib/launch';
 import { DeviceRunnerRoot, editorPageSource, PreparedEditorPages } from '@/features/leetcode';
 import { recordRoute, startPerfRecorder } from '@/features/perf-recorder';
 
@@ -40,12 +43,31 @@ import {
   useNavigationTheme,
 } from '@feature/shell';
 
+// Expo Go can normalize a bare update URL to an empty string, skipping +native-intent.
+// Seed the landscape screen before the portrait drawer mounts, only for a bare reader preview.
+export const unstable_settings =
+  Platform.OS === 'ios' && appConfig.initialRoute === '/reader' && isBareLaunch(getLinkingURL() ?? '')
+    ? { anchor: 'reader' }
+    : {};
+
 // A require, not an import: production inlines the flag and Platform.OS, so a flagless or native build (the CI's EAS
 // Update bakes the flag in for its seed) folds this branch away and the lab's web-only Alert never reaches the bundle.
 if (process.env.EXPO_PUBLIC_DEVICE_LAB === '1' && Platform.OS === 'web') {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- see above
   require('@/lib/device-lab').installDeviceLab();
 }
+
+const InputSession =
+  process.env.EXPO_PUBLIC_DEVICE_LAB === '1' &&
+  process.env.EXPO_PUBLIC_DEVICE_INPUTS === '1' &&
+  (Platform.OS === 'ios' || Platform.OS === 'web')
+    ? require('@/lib/device-lab/InputSession').InputSession
+    : Fragment;
+
+const FixtureLaunch =
+  process.env.EXPO_PUBLIC_SCENARIOS === '1'
+    ? (require('../lib/fixture-build/FixtureLaunch') as typeof import('../lib/fixture-build/FixtureLaunch')).FixtureLaunch
+    : Fragment;
 
 /**
  * The toast host, pushed clear of the screen header.
@@ -86,13 +108,18 @@ const PreviewTools = buoyEnabled
 
 function BuoyDevTools() {
   const { visualCapture } = useGlobalSearchParams<{ visualCapture?: string }>();
-  if (!PreviewTools || visualCapture === '1') return null;
+  const path = usePathname();
+  if (!PreviewTools || path === '/reader' || visualCapture === '1') return null;
   const tools = <PreviewTools />;
   return Platform.OS === 'ios' ? <FullWindowOverlay>{tools}</FullWindowOverlay> : tools;
 }
 
 /** The mascot rides above every screen, native modals included: on iOS those live in a window of their own. */
 function MascotOverlay({ children }: { children: ReactNode }) {
+  const { item, state } = useGlobalSearchParams<{ item?: string; state?: string }>();
+  const path = usePathname();
+  // An isolated showcase state stands alone: what captures or crawls it must not meet the mascot.
+  if (appConfig.initialRoute === '/reader' || path === '/reader' || (path === '/showcase' && item && state)) return null;
   if (Platform.OS !== 'ios') return children;
   return (
     <FullWindowOverlay>
@@ -126,7 +153,6 @@ export default function RootLayout() {
   const navigation = useNavigationContainerRef();
   const routeTree = useBuoyRouteTree();
   const buoyRouteTree = PreviewTools ? routeTree : null;
-  const initialPathHandled = useRef(false);
   // The route tree is the build's own and the navigation ref never changes: both are read once, as the root appears.
   useLifetime(() => {
     let tamagui = getBootSkin() === 'tamagui';
@@ -139,6 +165,7 @@ export default function RootLayout() {
       stopChrome = observeAppChrome(tamagui);
     });
     const stopBuoy = PreviewTools ? registerBuoyRouteTree(buoyRouteTree) : undefined;
+    let active = true;
     const stopLogging = observeRouteChanges(
       () => {
         const state = navigation.isReady() ? navigation.getRootState() : undefined;
@@ -155,15 +182,26 @@ export default function RootLayout() {
         };
       },
       (pathname) => {
-        if (initialPathHandled.current) return;
-        initialPathHandled.current = true;
-        const route = appConfig.initialRoute;
-        // A bare Expo Go update link can start at / without reaching +native-intent.
-        if (Platform.OS !== 'web' && pathname === '/' && route && route !== '/') router.replace(route as Href);
+        if (Platform.OS === 'web') return;
+        const open = (url: string | null = null) => {
+          const target = launchDestination(pathname, appConfig.initialRoute, url);
+          if (!active || !target || !navigation.isReady()) return;
+          if (getRouteInfoFromState(navigation.getRootState()).pathname === pathname) {
+            router.replace(target as Href);
+          }
+        };
+        // On cold iOS Expo Go launches the Expo URL can be empty while React Native retains the intent.
+        if (Platform.OS === 'ios' && !getLinkingURL()) {
+          void Linking.getInitialURL().then(open, () => {
+            Logger.warn('navigation.initial_url_unavailable');
+            open(null);
+          });
+        } else open(null);
       },
       recordRoute,
     );
     return () => {
+      active = false;
       stopLogging();
       stopBuoy?.();
       stopSkin();
@@ -174,8 +212,9 @@ export default function RootLayout() {
   return (
     <ReportingBoundary name="root" fallback={(recover) => <FailureNotice onRetry={recover} />}>
     <SafeAreaProvider>
+      <FixtureLaunch>
       <NavigationTouchBoundary>
-        <ContextBoundary name="root-provider"><RootProvider>
+        <ContextBoundary name="root-provider"><RootProvider><InputSession>
             {/* Headers are ON here. The leetcode routes set their own titles
                 and header buttons via Stack.Screen -- the editor's Info button
                 is the only way into the problem description. Only the drawer
@@ -201,6 +240,7 @@ export default function RootLayout() {
               {/* The leetcode group is a Stack of its own and its screens draw their
                   headers there; left on, this Stack paints a second bar captioned
                   with the group's name above them. */}
+              <Stack.Screen name="reader" options={{ headerShown: false, orientation: 'landscape' }} />
               <Stack.Screen name="leetcode" options={{ headerShown: false }} />
               {/* Full screens, so they keep a header -- but it has to be the
                   app's own, or the title falls back to the route pattern. */}
@@ -235,8 +275,9 @@ export default function RootLayout() {
                 <BuoyDevTools />
               </ContextBoundary>
             )}
-        </RootProvider></ContextBoundary>
+        </InputSession></RootProvider></ContextBoundary>
       </NavigationTouchBoundary>
+      </FixtureLaunch>
     </SafeAreaProvider>
     </ReportingBoundary>
   );

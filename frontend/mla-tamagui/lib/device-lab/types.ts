@@ -16,3 +16,7 @@ export interface DeviceLab {
   /** Every alert shown, with the index of the button that answered it. */
   alerts: LabAlert[];
 }
+
+export type Outcome = 'finished' | 'cancelled' | 'failed';
+export type Finish = (outcome: Outcome) => Promise<void>;
+export type Media = { mime: string; data: string };

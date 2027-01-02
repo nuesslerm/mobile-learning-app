@@ -109,7 +109,7 @@
 		"tag:ci-gh-hosted":   ["owner@example.com", "tag:mobile-learning"],
 	},
 
-	// Tailscale checks these on every `test` and `apply` of tailscale-acl.yml and refuses a policy that breaks one.
+	// Tailscale checks these on every `test` and `apply` of the policy and refuses a policy that breaks one.
 	"tests": [
 		{
 			"src":    "tag:ci-gh-hosted",

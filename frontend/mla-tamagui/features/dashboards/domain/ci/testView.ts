@@ -3,11 +3,12 @@ import type { CiReportDocument, CiTestEntry, CiTestKindReport, CiTestPlace, CiTe
 import { stepKeyOf, stepRouteId } from './stepView';
 import { within, type TimeWindow } from '../timeWindow';
 
-export type TestKind = 'flow' | 'integration' | 'e2e';
+export type TestKind = 'flow' | 'integration' | 'e2e' | 'unit';
 export const TEST_KINDS: readonly { value: TestKind; label: string }[] = [
   { value: 'flow', label: 'Flow' },
   { value: 'integration', label: 'Integration' },
   { value: 'e2e', label: 'E2E' },
+  { value: 'unit', label: 'Unit' },
 ];
 
 export type TestSort = 'time' | 'failures';
@@ -23,7 +24,7 @@ export const testRouteId = stepRouteId;
 export const testKeyOf = stepKeyOf;
 
 export function isTestKind(value: string | undefined | null): value is TestKind {
-  return value === 'flow' || value === 'integration' || value === 'e2e';
+  return TEST_KINDS.some((k) => k.value === value);
 }
 
 export function kindReport(doc: CiReportDocument, kind: TestKind): CiTestKindReport | null {
@@ -145,11 +146,11 @@ export function testsHref(filter: { kind: TestKind; runId?: string | null; job?:
   return `/dashboards/tests?${q}`;
 }
 
-/** A CI run page with one job opened and one of its steps picked: where a test ran. */
+/** The steps of a CI run with one job opened and one of its steps picked: where a test ran. */
 export function runHref(runId: string, place?: { job: string; stepNo: number | null } | null): string {
-  if (!place) return `/dashboards/ci/run/${runId}`;
+  if (!place) return `/dashboards/ci/steps/${runId}`;
   const q = [`job=${encodeURIComponent(place.job)}`, place.stepNo === null ? null : `step=${place.stepNo}`].filter(Boolean).join('&');
-  return `/dashboards/ci/run/${runId}?${q}`;
+  return `/dashboards/ci/steps/${runId}?${q}`;
 }
 
 export interface TestPage {

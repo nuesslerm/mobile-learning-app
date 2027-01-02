@@ -1,0 +1,14 @@
+## New
+
+- Export a note as PDF from the share menu.
+- Dark mode follows your system setting.
+
+## Fixed
+
+- Search finds notes in the archive again.
+- Adding a picture over 20 MB no longer closes the app.
+
+## Please note
+
+- iOS 16 is no longer supported; those phones stay on 2.7.
+- Shared links made before 1 March stop working on 30 June. Please make them again.

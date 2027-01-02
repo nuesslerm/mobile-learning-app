@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { getNativeChatMessageDay, getNativeChatMessageTimeFormatter } from '../domain/chatMessageTime';
-import { useCodingAgentPorts } from '../state/ports';
-import { ChatMessageMeta, ChatMessageText, ChatToolActivity, MessageBubble } from '@lib/skin/ui';
+import { useCopyMessage } from '../state/useCopyMessage';
+import { Text } from '@lib/skin/layout';
+import { Button, ChatMessageMeta, ChatMessageText, ChatToolActivity, MessageBubble } from '@lib/skin/ui';
 import { chatTranscript, type ToolGroup } from '../domain/chatTranscript';
 import type {
   T3Conversation,
@@ -66,12 +67,26 @@ function Activity({ group, session }: { group: ToolGroup; session?: T3Conversati
   );
 }
 
+function CaptureText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <Text>{expanded ? text : text.split('\n').filter(line => /^Capture \d+ · /.test(line)).join('\n')}</Text>
+      <Button
+        emphasis="plain"
+        label={expanded ? 'Hide capture text' : 'Show capture text'}
+        onPress={() => setExpanded(value => !value)}
+      />
+    </>
+  );
+}
+
 export function T3Transcript({ snapshot, session, newId }: {
   snapshot: T3Snapshot;
   session?: T3Conversation;
   newId: () => string;
 }) {
-  const { copyMessage } = useCodingAgentPorts();
+  const copyMessage = useCopyMessage();
   const { rows, queue } = useMemo(() => {
     const queue = heldTurns(snapshot);
     const queuedMessages = new Set(queue.map(turn => turn.message?.id));
@@ -91,6 +106,8 @@ export function T3Transcript({ snapshot, session, newId }: {
     }
     const message = row.message;
     if (message.role === 'system') return <ChatMessageText key={row.key} allowCodeWrap copyCode={copyMessage} text={message.text} />;
+    const capture = message.role === 'user' && message.runId?.startsWith('rca-run:') &&
+      /^Capture \d+ · /.test(message.text) && message.text.includes('\nAccessibility text (');
     const date = message.createdAt ? new Date(message.createdAt) : undefined;
     const hasTime = date !== undefined && Number.isFinite(date.getTime());
     const footer = (
@@ -103,7 +120,9 @@ export function T3Transcript({ snapshot, session, newId }: {
     return (
       <MessageBubble key={row.key} role={message.role} footer={footer}>
         {!!message.attachments?.length && <T3ChatAttachments attachments={message.attachments} session={session} />}
-        {!!message.text && <ChatMessageText tone={message.role} allowCodeWrap copyCode={copyMessage} text={message.text} />}
+        {capture ? <CaptureText text={message.text} /> : (
+          !!message.text && <ChatMessageText tone={message.role} allowCodeWrap copyCode={copyMessage} text={message.text} />
+        )}
         {row.activity && <Activity group={row.activity} session={session} />}
       </MessageBubble>
     );

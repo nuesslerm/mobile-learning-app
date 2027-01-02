@@ -1,0 +1,15 @@
+class Gate {
+  private tenants = new Map<string, { last: number; credit: number }>();
+  constructor(private capacity: number, private period: number) {}
+
+  admit(tenant: string, cost: number, at: number): Decision {
+    const maximum = this.capacity * this.period;
+    const current = this.tenants.get(tenant) ?? { last: at, credit: maximum };
+    if (at < current.last) throw new RangeError();
+    const available = Math.min(maximum, current.credit + (at - current.last));
+    const needed = cost * this.period;
+    const ok = available >= needed;
+    this.tenants.set(tenant, { last: at, credit: ok ? available - needed : available });
+    return { ok, retryMs: needed > maximum ? null : Math.max(0, needed - available) };
+  }
+}

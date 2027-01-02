@@ -8,9 +8,12 @@ mod engine;
 mod http;
 mod listener;
 mod log;
+mod screen;
 mod serve;
+pub mod show;
 mod view;
 
+pub use screen::{Frame, Input, Screen, NO_BROWSER};
 pub use descriptor::expand_tilde;
 use descriptor::env_or_vault;
 use std::net::TcpListener;
@@ -58,7 +61,7 @@ fn listen() -> Result<(), i32> {
 
     let tokens = engine::Tokens::default();
     let launcher = Arc::new(desktop::Launcher::new(desktop::Config::from_env()));
-    let viewer_launcher = launcher.clone();
+    let feed = Arc::new(screen::Feed::new(launcher.clone()));
     let deps = Arc::new(listener::Deps {
         trigger_secret,
         owners: owner.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect(),
@@ -69,7 +72,7 @@ fn listen() -> Result<(), i32> {
     // `tailscale serve` points at this process's own gate (loopback, plain HTTP: nothing but tailscale reaches it), which
     // enforces the per-session link token and serves the viewer.
     if binds_route(env_nonempty("VNC_AUTH_SMOKE").as_deref()) {
-        serve::bind_route(socket.as_deref(), &format!("http://127.0.0.1:{gate_port}")).map_err(|e| {
+        serve::bind_route(socket.as_deref(), 443, &format!("http://127.0.0.1:{gate_port}")).map_err(|e| {
             eprintln!("{e}");
             1
         })?;
@@ -77,7 +80,7 @@ fn listen() -> Result<(), i32> {
     let control = bind(("0.0.0.0", port))?;
     let port = control.local_addr().map_or(port, |a| a.port());
 
-    std::thread::spawn(move || view::serve(gate, viewer_launcher, tokens));
+    std::thread::spawn(move || view::serve(gate, feed, tokens));
     log::info("vnc_auth.gate.listening", &[("gatePort", gate_port.to_string())]);
     log::info("vnc_auth.listener.listening", &[("port", port.to_string())]);
     listener::serve(control, deps);

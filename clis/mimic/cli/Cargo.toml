@@ -18,14 +18,14 @@ test = false
 # The toy reference of the flow tests: a deterministic program that makes up an id and a timestamp on every run and speaks mimic-driver/1.
 [[bin]]
 name = "mimic-toy"
-path = "src/bin/mimic-toy.rs"
+path = "src/testing/mimic-toy.rs"
 required-features = ["testing"]
 test = false
 
 # The toy ws+http reference of the tap flow tests: a driver whose target is an in-process HTTP and WebSocket server, reached through a Tap.
 [[bin]]
 name = "mimic-toy-wire"
-path = "src/bin/mimic-toy-wire.rs"
+path = "src/testing/mimic-toy-wire.rs"
 required-features = ["testing"]
 test = false
 
@@ -37,17 +37,20 @@ inputs = ["../../../docs/reference/wf-cli.md", "../../../docs/plans/orca-mobile-
 testing = ["mimic-core/testing"]
 
 [dependencies]
+toolchain = { path = "../../toolchain" }
+use-case = { version = "0.2", registry = "mla" }
 wf-kit = { path = "../../wf-kit" }
-wf-bucket = { path = "../../wf-bucket" }
+ci-database = { path = "../../ci-database" }
 secrets = { path = "../../secrets" }
 cli-http = { path = "../../http" }
+ci-host = { path = "../../ci-host" }
 rca-exec = { path = "../../rca-exec" }
 mimic-coverage-core = { path = "../coverage" }
 mimic-plan-core = { path = "../plan" }
 mimic-proxy-core = { path = "../proxy-core" }
 mimic-core = { version = "0.1.2", registry = "mla" }
 mimic-script-core = { version = "0.1.7", registry = "mla" }
-mimic-script-host = { version = "0.1.14", registry = "mla" }
+mimic-script-host = { version = "0.1.15", registry = "mla" }
 mimic-script-orca = { version = "0.1.3", registry = "mla" }
 base64 = "0.22"
 sha1 = "0.10"
@@ -60,7 +63,7 @@ signal-hook = "0.4"
 socket2 = "0.6"
 tempfile = "3"
 toml = { version = "0.8", default-features = false, features = ["parse"] }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 
 # The pre-push gate runs the flow test without features: the self dev-dependency builds the toy for it.
 [dev-dependencies]

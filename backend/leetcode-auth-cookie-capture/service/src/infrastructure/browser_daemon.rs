@@ -40,10 +40,9 @@ impl WfBrowser {
 
     async fn wf_browser(&self, args: &[&str]) -> Result<(bool, String, String), PortError> {
         let mut command = tokio::process::Command::new(&self.wf);
-        command.args(["browser", "--json"]).args(args).stdin(std::process::Stdio::null()).kill_on_drop(true);
-        let out = tokio::time::timeout(std::time::Duration::from_secs(300), command.output())
+        command.args(["browser", "--json"]).args(args);
+        let out = waits::output_async(&mut command, std::time::Duration::from_secs(300))
             .await
-            .map_err(|_| PortError::new(format!("\"{}\" browser did not answer within 300 s", self.wf)))?
             .map_err(|e| PortError::new(format!("cannot run \"{}\": {e}", self.wf)))?;
         Ok((out.status.success(), String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned()))
     }

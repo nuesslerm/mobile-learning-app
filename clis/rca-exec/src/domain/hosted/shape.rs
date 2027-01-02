@@ -1,7 +1,7 @@
 //! What the CLIs printed, as the neutral result of the action: snake_case fields, milliseconds, the same shape for GitHub and GitLab. Pure:
 //! `gh` and `glab` output goes in, a JSON value or a refusal comes out. A field the provider does not give is null, never invented.
 use super::time::parse_ms;
-use exec_hosted::{HostedCall, HostedOp, Provider};
+use exec_hosted::{HostedCall, HostedOp, OwnerType, Provider, WorkKind};
 use exec_proto::{Code, ExecError, ExecResult};
 use serde_json::{json, Value};
 
@@ -355,33 +355,296 @@ fn stack_of(raw: &Value) -> Value {
     json!({"id": id, "number": raw.get("number"), "url": text(raw, "html_url").as_str().or_else(|| raw["url"].as_str()), "base": base, "layers": layers})
 }
 
+/// What the steps of an action printed.
+struct Printed<'a> {
+    github: bool,
+    program: &'static str,
+    outputs: &'a [Output],
+    last: &'a Output,
+}
+
+impl Printed<'_> {
+    fn body(&self, out: &Output) -> ExecResult<Value> {
+        json_of(self.program, out)
+    }
+
+    /// What the last step printed.
+    fn answer(&self) -> ExecResult<Value> {
+        self.body(self.last)
+    }
+
+    fn repo(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let repo = if self.github {
+            json!({"slug": text(&v, "nameWithOwner"), "name": text(&v, "name"), "description": text(&v, "description"), "url": text(&v, "url"), "ssh_url": text(&v, "sshUrl"), "private": v.get("isPrivate").and_then(Value::as_bool).unwrap_or(false),
+                "default_branch": login_of(&v, "defaultBranchRef", "name"), "permission": lower(&v, "viewerPermission"), "fork": v.get("isFork").and_then(Value::as_bool).unwrap_or(false)})
+        } else {
+            let level = v["permissions"]["project_access"]["access_level"].as_u64().max(v["permissions"]["group_access"]["access_level"].as_u64());
+            json!({"slug": text(&v, "path_with_namespace"), "name": text(&v, "name"), "description": text(&v, "description"), "url": text(&v, "web_url"), "ssh_url": text(&v, "ssh_url_to_repo"), "private": v.get("visibility").and_then(Value::as_str) != Some("public"),
+                "default_branch": text(&v, "default_branch"), "permission": level.map_or(Value::Null, |l| json!(permission_from_level(l))), "fork": v.get("forked_from_project").is_some_and(|f| !f.is_null())})
+        };
+        Ok(json!({"repo": repo}))
+    }
+
+    fn issue(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let issue = if self.github {
+            extend(gh_issue(&v), json!({"body": v.get("body").and_then(Value::as_str).unwrap_or(""), "closed_at_ms": ms(&v, "closedAt"), "assignees": names(&v, "assignees", "login")}))
+        } else {
+            extend(gl_issue(&v), json!({"body": v.get("description").and_then(Value::as_str).unwrap_or(""), "closed_at_ms": ms(&v, "closed_at"), "assignees": names(&v, "assignees", "username")}))
+        };
+        Ok(json!({"issue": issue}))
+    }
+
+    fn issue_comments(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let comments: Vec<Value> = if self.github {
+            items(&v, "comments").iter().map(|c| json!({"id": id_string(c, "id"), "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")})).collect()
+        } else {
+            v.as_array().map_or(&[][..], Vec::as_slice).iter().filter(|n| n.get("system").and_then(Value::as_bool) != Some(true)).map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect()
+        };
+        Ok(json!({"comments": comments}))
+    }
+
+    fn search(&self, kind: WorkKind, limit: u64, page: u64) -> ExecResult<Value> {
+        if self.github {
+            let v = self.answer()?;
+            let total = v.get("total_count").and_then(Value::as_u64);
+            let truncated = total.is_some_and(|t| t > page * limit.min(100));
+            return Ok(json!({"truncated": truncated, "total": total, "items": items(&v, "items").iter().map(gh_work).collect::<Vec<_>>()}));
+        }
+        let kinds: &[&str] = match kind {
+            WorkKind::Issue => &["issue"],
+            WorkKind::Pr => &["pr"],
+            WorkKind::All => &["issue", "pr"],
+        };
+        let (mut all, mut full) = (Vec::new(), false);
+        for (out, kind) in self.outputs.iter().zip(kinds) {
+            let rows = self.body(out)?;
+            let rows = rows.as_array().ok_or_else(|| io(format!("{} did not print a list", self.program)))?;
+            full |= rows.len() as u64 >= limit;
+            all.extend(rows.iter().map(|r| gl_work(r, kind)));
+        }
+        all.sort_by_key(|r| std::cmp::Reverse(r["updated_at_ms"].as_u64()));
+        all.truncate(limit as usize);
+        Ok(json!({"truncated": full, "total": Value::Null, "items": all}))
+    }
+
+    fn pull_request(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let pr = if self.github {
+            let mergeable = match v.get("mergeable").and_then(Value::as_str) {
+                Some("MERGEABLE") => "mergeable",
+                Some("CONFLICTING") => "conflicting",
+                _ => "unknown",
+            };
+            let reviewers: Vec<Value> = items(&v, "reviewRequests").iter().filter_map(|r| r.get("login").or_else(|| r.get("name")).cloned()).collect();
+            extend(gh_pr(&v), json!({"body": v.get("body").and_then(Value::as_str).unwrap_or(""), "merged_at_ms": ms(&v, "mergedAt"), "closed_at_ms": ms(&v, "closedAt"), "mergeable": mergeable, "head_sha": text(&v, "headRefOid"),
+                "additions": num(&v, "additions"), "deletions": num(&v, "deletions"), "changed_files": num(&v, "changedFiles"), "reviewers": reviewers, "assignees": names(&v, "assignees", "login")}))
+        } else {
+            let mergeable = if v.get("has_conflicts").and_then(Value::as_bool) == Some(true) {
+                "conflicting"
+            } else if v.get("detailed_merge_status").and_then(Value::as_str) == Some("mergeable") {
+                "mergeable"
+            } else {
+                "unknown"
+            };
+            extend(gl_mr(&v), json!({"body": v.get("description").and_then(Value::as_str).unwrap_or(""), "merged_at_ms": ms(&v, "merged_at"), "closed_at_ms": ms(&v, "closed_at"), "mergeable": mergeable, "head_sha": text(&v, "sha"),
+                "additions": Value::Null, "deletions": Value::Null, "changed_files": num(&v, "changes_count"), "reviewers": names(&v, "reviewers", "username"), "assignees": names(&v, "assignees", "username")}))
+        };
+        Ok(json!({"pr": pr}))
+    }
+
+    fn checks(&self) -> ExecResult<Value> {
+        if self.last.stdout.trim().is_empty() && self.last.stderr.contains("no checks reported") {
+            return Ok(json!({"checks": [], "pass": 0, "fail": 0, "pending": 0}));
+        }
+        let v = self.answer()?;
+        let rows = v.as_array().ok_or_else(|| io(format!("{} did not print a list", self.program)))?;
+        let checks: Vec<Value> = rows
+            .iter()
+            .map(|c| {
+                if self.github {
+                    json!({"name": text(c, "name"), "state": check_state(c.get("bucket").and_then(Value::as_str).unwrap_or("")), "workflow": text(c, "workflow"), "url": text(c, "link"), "started_at_ms": ms(c, "startedAt"), "completed_at_ms": ms(c, "completedAt")})
+                } else {
+                    let status = c.get("status").and_then(Value::as_str).unwrap_or("");
+                    let state = check_state(status);
+                    json!({"name": format!("pipeline #{}", c.get("id").map_or(String::new(), |i| i.to_string())), "state": state, "workflow": Value::Null, "url": text(c, "web_url"), "started_at_ms": ms(c, "created_at"), "completed_at_ms": if state == "pending" { Value::Null } else { ms(c, "updated_at") }})
+                }
+            })
+            .collect();
+        let count = |s: &str| checks.iter().filter(|c| c["state"] == s).count();
+        Ok(json!({"pass": count("pass"), "fail": count("fail"), "pending": count("pending"), "checks": checks}))
+    }
+
+    fn pull_request_comments(&self) -> ExecResult<Value> {
+        let comments: Vec<Value> = if self.github {
+            paged_nodes(self.program, self.outputs, "comments")?.iter().map(|c| extend(json!({"id": id_string(c, "id"), "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")}), gh_extras(c))).collect()
+        } else {
+            self.answer()?.as_array().map_or(&[][..], Vec::as_slice).iter().filter(|n| n.get("system").and_then(Value::as_bool) != Some(true)).map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect()
+        };
+        Ok(json!({"comments": comments}))
+    }
+
+    fn reviews(&self) -> ExecResult<Value> {
+        let reviews: Vec<Value> = if self.github {
+            paged_nodes(self.program, self.outputs, "reviews")?.iter().map(|r| extend(json!({"id": id_string(r, "id"), "author": login_of(r, "author", "login"), "state": lower(r, "state"), "body": r.get("body").and_then(Value::as_str).unwrap_or(""), "submitted_at_ms": ms(r, "submittedAt")}), gh_extras(r))).collect()
+        } else {
+            let v = self.answer()?;
+            items(&v, "approved_by").iter().map(|a| json!({"id": id_string(&a["user"], "id"), "author": login_of(a, "user", "username"), "state": "approved", "body": "", "submitted_at_ms": Value::Null})).collect()
+        };
+        Ok(json!({"reviews": reviews}))
+    }
+
+    fn threads(&self) -> ExecResult<Value> {
+        let threads: Vec<Value> = if self.github {
+            paged_threads(self.program, self.outputs)?
+                .iter()
+                .map(|t| {
+                    let comments: Vec<Value> = items(&t["comments"], "nodes").iter().map(|c| extend(json!({"id": if c.get("id").is_some_and(Value::is_string) { id_string(c, "id") } else { id_string(c, "databaseId") }, "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")}), gh_extras(c))).collect();
+                    extend(json!({"id": text(t, "id"), "resolved": t.get("isResolved").and_then(Value::as_bool).unwrap_or(false), "outdated": t.get("isOutdated").and_then(Value::as_bool).unwrap_or(false), "path": text(t, "path"), "line": num(t, "line"), "comments": comments}), thread_extras(t))
+                })
+                .collect()
+        } else {
+            self.answer()?
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .filter(|d| items(d, "notes").first().and_then(|n| n.get("resolvable")).and_then(Value::as_bool) == Some(true))
+                .map(|d| {
+                    let notes = items(d, "notes");
+                    let resolved = notes.iter().filter(|n| n.get("resolvable").and_then(Value::as_bool) == Some(true)).all(|n| n.get("resolved").and_then(Value::as_bool) == Some(true));
+                    let comments: Vec<Value> = notes.iter().map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect();
+                    json!({"id": text(d, "id"), "resolved": resolved, "outdated": false, "path": notes.first().map_or(Value::Null, |n| text(&n["position"], "new_path")), "line": notes.first().map_or(Value::Null, |n| num(&n["position"], "new_line")), "comments": comments})
+                })
+                .collect()
+        };
+        Ok(json!({"threads": threads}))
+    }
+
+    fn files(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let files: Vec<Value> = if self.github {
+            items(&v, "files").iter().map(|f| json!({"path": text(f, "path"), "additions": num(f, "additions"), "deletions": num(f, "deletions"), "status": lower(f, "changeType")})).collect()
+        } else {
+            items(&v, "changes")
+                .iter()
+                .map(|c| {
+                    let status = if c["new_file"] == true { "added" } else if c["deleted_file"] == true { "removed" } else if c["renamed_file"] == true { "renamed" } else { "modified" };
+                    let (a, d) = diff_counts(c.get("diff").and_then(Value::as_str).unwrap_or(""));
+                    json!({"path": text(c, "new_path"), "additions": a, "deletions": d, "status": status})
+                })
+                .collect()
+        };
+        Ok(json!({"files": files}))
+    }
+
+    fn stack(&self) -> ExecResult<Value> {
+        let Some(first) = self.outputs.first() else { return Ok(json!({"stack": null})) };
+        let listed = self.body(first)?;
+        let Some(found) = listed.as_array().and_then(|a| a.first()) else { return Ok(json!({"stack": null})) };
+        let detail = self.outputs.get(1).map(|o| self.body(o)).transpose()?;
+        Ok(json!({"stack": stack_of(detail.as_ref().unwrap_or(found))}))
+    }
+
+    fn resolved_thread(&self, thread: &str, resolved: bool) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let state = if self.github {
+            let t = &v["data"]["resolveReviewThread"]["thread"];
+            let t = if t.is_null() { &v["data"]["unresolveReviewThread"]["thread"] } else { t };
+            t.get("isResolved").and_then(Value::as_bool).unwrap_or(resolved)
+        } else {
+            items(&v, "notes").iter().filter(|n| n.get("resolvable").and_then(Value::as_bool) == Some(true)).all(|n| n.get("resolved").and_then(Value::as_bool) == Some(true))
+        };
+        Ok(json!({"thread": thread, "resolved": state}))
+    }
+
+    fn run(&self) -> ExecResult<Value> {
+        if self.github {
+            let v = self.answer()?;
+            let jobs: Vec<Value> = items(&v, "jobs").iter().map(|j| json!({"id": id_string(j, "databaseId"), "name": text(j, "name"), "status": lower(j, "status"), "conclusion": lower(j, "conclusion"), "started_at_ms": ms(j, "startedAt"), "completed_at_ms": ms(j, "completedAt"), "url": text(j, "url")})).collect();
+            Ok(json!({"run": gh_run(&v), "jobs": jobs}))
+        } else {
+            let run = self.body(self.outputs.first().unwrap_or(self.last))?;
+            let jobs_json = self.answer()?;
+            let jobs: Vec<Value> = jobs_json
+                .as_array()
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .map(|j| {
+                    let (status, conclusion) = run_status(j.get("status").and_then(Value::as_str).unwrap_or(""));
+                    json!({"id": id_string(j, "id"), "name": text(j, "name"), "status": status, "conclusion": conclusion, "started_at_ms": ms(j, "started_at"), "completed_at_ms": ms(j, "finished_at"), "url": text(j, "web_url")})
+                })
+                .collect();
+            Ok(json!({"run": gl_run(&run), "jobs": jobs}))
+        }
+    }
+
+    fn projects(&self) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let viewer = &v["data"]["viewer"];
+        if !viewer.is_object() {
+            return Err(io("gh answered no viewer"));
+        }
+        let login = text(viewer, "login");
+        let row = |n: &Value, owner: Value, owner_type: &str, source: String| json!({"id": text(n, "id"), "owner": owner, "owner_type": owner_type, "number": num(n, "number"), "title": n.get("title").and_then(Value::as_str).unwrap_or(""), "url": n.get("url").and_then(Value::as_str).unwrap_or(""), "source": source});
+        let usable = |n: &&Value| n.get("id").and_then(Value::as_str).is_some() && n.get("number").and_then(Value::as_u64).is_some();
+        let mut projects: Vec<Value> = items(&viewer["projectsV2"], "nodes")
+            .iter()
+            .filter(usable)
+            .map(|n| {
+                let org = n["owner"]["__typename"] == "Organization";
+                row(n, if text(&n["owner"], "login").is_null() { login.clone() } else { text(&n["owner"], "login") }, if org { "organization" } else { "user" }, "viewer".into())
+            })
+            .collect();
+        for org in items(&viewer["organizations"], "nodes") {
+            let Some(name) = org.get("login").and_then(Value::as_str) else { continue };
+            projects.extend(items(&org["projectsV2"], "nodes").iter().filter(usable).take(40).map(|n| row(n, json!(name), "organization", format!("org:{name}"))));
+        }
+        Ok(json!({"login": login, "projects": projects}))
+    }
+
+    fn project(&self, owner: &str, owner_type: OwnerType, number: Option<u64>) -> ExecResult<Value> {
+        let v = self.answer()?;
+        let root = match owner_type {
+            OwnerType::Organization => "organization",
+            OwnerType::User => "user",
+        };
+        let top = &v["data"][root];
+        if !top.is_object() {
+            return Err(ExecError::new(Code::NotFound, format!("owner not found: {owner}")));
+        }
+        let kind = if root == "organization" { "organization" } else { "user" };
+        match number {
+            None => Ok(json!({"owner": owner, "owner_type": kind, "number": null, "id": null, "title": null})),
+            Some(number) => {
+                let project = &top["projectV2"];
+                if text(project, "id").is_null() {
+                    return Err(ExecError::new(Code::NotFound, format!("project not found: {owner}/{number}")));
+                }
+                Ok(json!({"owner": owner, "owner_type": kind, "number": number, "id": project["id"], "title": project.get("title").and_then(Value::as_str).unwrap_or("")}))
+            }
+        }
+    }
+}
+
 /// The result of the action from the outputs of its steps (see `plan`).
 pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
     let github = op.provider == Provider::Github;
     let program = op.provider.program();
-    let last = outputs.last().cloned().unwrap_or_default();
+    let last = &outputs.last().cloned().unwrap_or_default();
     let body = |out: &Output| json_of(program, out);
+    let printed = Printed { github, program, outputs, last };
     let done = || Ok(json!({"done": true}));
     match &op.call {
-        HostedCall::RepoView => {
-            let v = body(&last)?;
-            let repo = if github {
-                json!({"slug": text(&v, "nameWithOwner"), "name": text(&v, "name"), "description": text(&v, "description"), "url": text(&v, "url"), "ssh_url": text(&v, "sshUrl"), "private": v.get("isPrivate").and_then(Value::as_bool).unwrap_or(false),
-                    "default_branch": login_of(&v, "defaultBranchRef", "name"), "permission": lower(&v, "viewerPermission"), "fork": v.get("isFork").and_then(Value::as_bool).unwrap_or(false)})
-            } else {
-                let level = v["permissions"]["project_access"]["access_level"].as_u64().max(v["permissions"]["group_access"]["access_level"].as_u64());
-                json!({"slug": text(&v, "path_with_namespace"), "name": text(&v, "name"), "description": text(&v, "description"), "url": text(&v, "web_url"), "ssh_url": text(&v, "ssh_url_to_repo"), "private": v.get("visibility").and_then(Value::as_str) != Some("public"),
-                    "default_branch": text(&v, "default_branch"), "permission": level.map_or(Value::Null, |l| json!(permission_from_level(l))), "fork": v.get("forked_from_project").is_some_and(|f| !f.is_null())})
-            };
-            Ok(json!({"repo": repo}))
-        }
+        HostedCall::RepoView => printed.repo(),
         HostedCall::RepoLabels { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let labels: Vec<Value> = v.as_array().map_or(&[][..], Vec::as_slice).iter().map(|l| json!({"name": text(l, "name"), "color": l.get("color").and_then(Value::as_str).map(|c| c.trim_start_matches('#')), "description": text(l, "description")})).collect();
             Ok(json!({"labels": labels}))
         }
         HostedCall::RepoReviewers { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let key = if github { "login" } else { "username" };
             let users: Vec<Value> = v.as_array().map_or(&[][..], Vec::as_slice).iter().map(|u| json!({"login": text(u, key), "name": text(u, "name"), "avatarUrl": text(u, "avatar_url")})).collect();
             Ok(json!({"users": users}))
@@ -395,7 +658,7 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
             Ok(json!({"repo": op.repo, "url": first_url(&printed), "remote": "origin"}))
         }
         HostedCall::PrList { limit, .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let rows = v.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
             let prs: Vec<Value> = rows
                 .iter()
@@ -407,32 +670,16 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
             Ok(json!({"truncated": rows.len() as u64 >= *limit, "prs": prs}))
         }
         HostedCall::IssueList { limit, .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let rows = v.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
             let issues: Vec<Value> = rows.iter().map(|r| if github { gh_issue(r) } else { gl_issue(r) }).collect();
             Ok(json!({"truncated": rows.len() as u64 >= *limit, "issues": issues}))
         }
-        HostedCall::IssueView { .. } => {
-            let v = body(&last)?;
-            let issue = if github {
-                extend(gh_issue(&v), json!({"body": v.get("body").and_then(Value::as_str).unwrap_or(""), "closed_at_ms": ms(&v, "closedAt"), "assignees": names(&v, "assignees", "login")}))
-            } else {
-                extend(gl_issue(&v), json!({"body": v.get("description").and_then(Value::as_str).unwrap_or(""), "closed_at_ms": ms(&v, "closed_at"), "assignees": names(&v, "assignees", "username")}))
-            };
-            Ok(json!({"issue": issue}))
-        }
-        HostedCall::IssueComments { .. } => {
-            let v = body(&last)?;
-            let comments: Vec<Value> = if github {
-                items(&v, "comments").iter().map(|c| json!({"id": id_string(c, "id"), "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")})).collect()
-            } else {
-                v.as_array().map_or(&[][..], Vec::as_slice).iter().filter(|n| n.get("system").and_then(Value::as_bool) != Some(true)).map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect()
-            };
-            Ok(json!({"comments": comments}))
-        }
+        HostedCall::IssueView { .. } => printed.issue(),
+        HostedCall::IssueComments { .. } => printed.issue_comments(),
         HostedCall::IssueComment { .. } if github => Ok(json!({"done": true, "url": first_url(&last.stdout)})),
         HostedCall::IssueComment { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             Ok(json!({"done": true, "url": null, "id": id_string(&v, "id"), "body": v["body"]}))
         }
         HostedCall::IssueEdit { .. } => done(),
@@ -442,145 +689,26 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
             Ok(json!({"number": url.as_deref().and_then(|u| number_after(u, "/issues/")), "url": url}))
         }
         HostedCall::IssueCreate { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             Ok(json!({"number": v.get("iid"), "url": text(&v, "web_url")}))
         }
-        HostedCall::IssueSearch { kind, limit, page, .. } => {
-            if github {
-                let v = body(&last)?;
-                let total = v.get("total_count").and_then(Value::as_u64);
-                let truncated = total.is_some_and(|t| t > page * (*limit).min(100));
-                return Ok(json!({"truncated": truncated, "total": total, "items": items(&v, "items").iter().map(gh_work).collect::<Vec<_>>()}));
-            }
-            let kinds: &[&str] = match kind {
-                exec_hosted::WorkKind::Issue => &["issue"],
-                exec_hosted::WorkKind::Pr => &["pr"],
-                exec_hosted::WorkKind::All => &["issue", "pr"],
-            };
-            let (mut all, mut full) = (Vec::new(), false);
-            for (out, kind) in outputs.iter().zip(kinds) {
-                let rows = body(out)?;
-                let rows = rows.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
-                full |= rows.len() as u64 >= *limit;
-                all.extend(rows.iter().map(|r| gl_work(r, kind)));
-            }
-            all.sort_by_key(|r| std::cmp::Reverse(r["updated_at_ms"].as_u64()));
-            all.truncate(*limit as usize);
-            Ok(json!({"truncated": full, "total": Value::Null, "items": all}))
-        }
+        HostedCall::IssueSearch { kind, limit, page, .. } => printed.search(*kind, *limit, *page),
         HostedCall::IssueCount { .. } => {
             let count: u64 = if github { last.stdout.trim().parse().map_err(|_| io(format!("gh printed no count: {}", brief(&last.stdout))))? } else { outputs.iter().map(gl_total).sum() };
             Ok(json!({"count": count}))
         }
         HostedCall::IssueTodos { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let rows = v.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
             Ok(json!({"todos": rows.iter().map(|r| if github { gh_todo(r) } else { gl_todo(r) }).collect::<Vec<_>>()}))
         }
-        HostedCall::PrView { .. } => {
-            let v = body(&last)?;
-            let pr = if github {
-                let mergeable = match v.get("mergeable").and_then(Value::as_str) {
-                    Some("MERGEABLE") => "mergeable",
-                    Some("CONFLICTING") => "conflicting",
-                    _ => "unknown",
-                };
-                let reviewers: Vec<Value> = items(&v, "reviewRequests").iter().filter_map(|r| r.get("login").or_else(|| r.get("name")).cloned()).collect();
-                extend(gh_pr(&v), json!({"body": v.get("body").and_then(Value::as_str).unwrap_or(""), "merged_at_ms": ms(&v, "mergedAt"), "closed_at_ms": ms(&v, "closedAt"), "mergeable": mergeable, "head_sha": text(&v, "headRefOid"),
-                    "additions": num(&v, "additions"), "deletions": num(&v, "deletions"), "changed_files": num(&v, "changedFiles"), "reviewers": reviewers, "assignees": names(&v, "assignees", "login")}))
-            } else {
-                let mergeable = if v.get("has_conflicts").and_then(Value::as_bool) == Some(true) {
-                    "conflicting"
-                } else if v.get("detailed_merge_status").and_then(Value::as_str) == Some("mergeable") {
-                    "mergeable"
-                } else {
-                    "unknown"
-                };
-                extend(gl_mr(&v), json!({"body": v.get("description").and_then(Value::as_str).unwrap_or(""), "merged_at_ms": ms(&v, "merged_at"), "closed_at_ms": ms(&v, "closed_at"), "mergeable": mergeable, "head_sha": text(&v, "sha"),
-                    "additions": Value::Null, "deletions": Value::Null, "changed_files": num(&v, "changes_count"), "reviewers": names(&v, "reviewers", "username"), "assignees": names(&v, "assignees", "username")}))
-            };
-            Ok(json!({"pr": pr}))
-        }
+        HostedCall::PrView { .. } => printed.pull_request(),
         HostedCall::PrDiff { .. } => Ok(json!({"diff": last.stdout, "truncated": last.truncated})),
-        HostedCall::PrChecks { .. } => {
-            if last.stdout.trim().is_empty() && last.stderr.contains("no checks reported") {
-                return Ok(json!({"checks": [], "pass": 0, "fail": 0, "pending": 0}));
-            }
-            let v = body(&last)?;
-            let rows = v.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
-            let checks: Vec<Value> = rows
-                .iter()
-                .map(|c| {
-                    if github {
-                        json!({"name": text(c, "name"), "state": check_state(c.get("bucket").and_then(Value::as_str).unwrap_or("")), "workflow": text(c, "workflow"), "url": text(c, "link"), "started_at_ms": ms(c, "startedAt"), "completed_at_ms": ms(c, "completedAt")})
-                    } else {
-                        let status = c.get("status").and_then(Value::as_str).unwrap_or("");
-                        let state = check_state(status);
-                        json!({"name": format!("pipeline #{}", c.get("id").map_or(String::new(), |i| i.to_string())), "state": state, "workflow": Value::Null, "url": text(c, "web_url"), "started_at_ms": ms(c, "created_at"), "completed_at_ms": if state == "pending" { Value::Null } else { ms(c, "updated_at") }})
-                    }
-                })
-                .collect();
-            let count = |s: &str| checks.iter().filter(|c| c["state"] == s).count();
-            Ok(json!({"pass": count("pass"), "fail": count("fail"), "pending": count("pending"), "checks": checks}))
-        }
-        HostedCall::PrComments { .. } => {
-            let comments: Vec<Value> = if github {
-                paged_nodes(program, outputs, "comments")?.iter().map(|c| extend(json!({"id": id_string(c, "id"), "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")}), gh_extras(c))).collect()
-            } else {
-                body(&last)?.as_array().map_or(&[][..], Vec::as_slice).iter().filter(|n| n.get("system").and_then(Value::as_bool) != Some(true)).map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect()
-            };
-            Ok(json!({"comments": comments}))
-        }
-        HostedCall::PrReviews { .. } => {
-            let reviews: Vec<Value> = if github {
-                paged_nodes(program, outputs, "reviews")?.iter().map(|r| extend(json!({"id": id_string(r, "id"), "author": login_of(r, "author", "login"), "state": lower(r, "state"), "body": r.get("body").and_then(Value::as_str).unwrap_or(""), "submitted_at_ms": ms(r, "submittedAt")}), gh_extras(r))).collect()
-            } else {
-                let v = body(&last)?;
-                items(&v, "approved_by").iter().map(|a| json!({"id": id_string(&a["user"], "id"), "author": login_of(a, "user", "username"), "state": "approved", "body": "", "submitted_at_ms": Value::Null})).collect()
-            };
-            Ok(json!({"reviews": reviews}))
-        }
-        HostedCall::PrThreads { .. } => {
-            let threads: Vec<Value> = if github {
-                paged_threads(program, outputs)?
-                    .iter()
-                    .map(|t| {
-                        let comments: Vec<Value> = items(&t["comments"], "nodes").iter().map(|c| extend(json!({"id": if c.get("id").is_some_and(Value::is_string) { id_string(c, "id") } else { id_string(c, "databaseId") }, "author": login_of(c, "author", "login"), "body": c.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(c, "createdAt"), "url": text(c, "url")}), gh_extras(c))).collect();
-                        extend(json!({"id": text(t, "id"), "resolved": t.get("isResolved").and_then(Value::as_bool).unwrap_or(false), "outdated": t.get("isOutdated").and_then(Value::as_bool).unwrap_or(false), "path": text(t, "path"), "line": num(t, "line"), "comments": comments}), thread_extras(t))
-                    })
-                    .collect()
-            } else {
-                body(&last)?
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .filter(|d| items(d, "notes").first().and_then(|n| n.get("resolvable")).and_then(Value::as_bool) == Some(true))
-                    .map(|d| {
-                        let notes = items(d, "notes");
-                        let resolved = notes.iter().filter(|n| n.get("resolvable").and_then(Value::as_bool) == Some(true)).all(|n| n.get("resolved").and_then(Value::as_bool) == Some(true));
-                        let comments: Vec<Value> = notes.iter().map(|n| json!({"id": id_string(n, "id"), "author": login_of(n, "author", "username"), "body": n.get("body").and_then(Value::as_str).unwrap_or(""), "created_at_ms": ms(n, "created_at"), "url": Value::Null})).collect();
-                        json!({"id": text(d, "id"), "resolved": resolved, "outdated": false, "path": notes.first().map_or(Value::Null, |n| text(&n["position"], "new_path")), "line": notes.first().map_or(Value::Null, |n| num(&n["position"], "new_line")), "comments": comments})
-                    })
-                    .collect()
-            };
-            Ok(json!({"threads": threads}))
-        }
-        HostedCall::PrFiles { .. } => {
-            let v = body(&last)?;
-            let files: Vec<Value> = if github {
-                items(&v, "files").iter().map(|f| json!({"path": text(f, "path"), "additions": num(f, "additions"), "deletions": num(f, "deletions"), "status": lower(f, "changeType")})).collect()
-            } else {
-                items(&v, "changes")
-                    .iter()
-                    .map(|c| {
-                        let status = if c["new_file"] == true { "added" } else if c["deleted_file"] == true { "removed" } else if c["renamed_file"] == true { "renamed" } else { "modified" };
-                        let (a, d) = diff_counts(c.get("diff").and_then(Value::as_str).unwrap_or(""));
-                        json!({"path": text(c, "new_path"), "additions": a, "deletions": d, "status": status})
-                    })
-                    .collect()
-            };
-            Ok(json!({"files": files}))
-        }
+        HostedCall::PrChecks { .. } => printed.checks(),
+        HostedCall::PrComments { .. } => printed.pull_request_comments(),
+        HostedCall::PrReviews { .. } => printed.reviews(),
+        HostedCall::PrThreads { .. } => printed.threads(),
+        HostedCall::PrFiles { .. } => printed.files(),
         HostedCall::PrCreate { .. } if !github => {
             let created = outputs.iter().filter_map(|o| serde_json::from_str::<Value>(&o.stdout).ok()).find(|v| v["iid"].is_u64() && v["web_url"].is_string());
             match created {
@@ -598,28 +726,28 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
         }
         HostedCall::PrComment { .. } if github => Ok(json!({"done": true, "url": first_url(&last.stdout)})),
         HostedCall::PrComment { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let a = &v["author"];
             Ok(json!({"done": true, "url": null, "id": id_string(&v, "id"), "database_id": v["id"], "author": text(a, "username"), "avatar_url": text(a, "avatar_url"), "is_bot": a["state"] == "bot", "body": v["body"], "created_at": text(&v, "created_at")}))
         }
         HostedCall::PrReply { comment_id: Some(_), .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let user = &v["user"];
             Ok(json!({"id": text(&v, "node_id"), "database_id": v["id"], "url": text(&v, "html_url"), "author": text(user, "login"), "avatar_url": text(user, "avatar_url"), "is_bot": user["type"] == "Bot", "body": v["body"], "created_at": text(&v, "created_at"), "path": text(&v, "path"), "line": v["line"]}))
         }
         HostedCall::PrReviewComment { .. } if github => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let user = &v["user"];
             Ok(json!({"id": text(&v, "node_id"), "database_id": v["id"], "thread": null, "url": text(&v, "html_url"), "author": text(user, "login"), "avatar_url": text(user, "avatar_url"), "is_bot": user["type"] == "Bot", "body": v["body"], "created_at": text(&v, "created_at"), "path": text(&v, "path"), "line": v["line"], "start_line": v["start_line"]}))
         }
         HostedCall::PrReviewComment { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let n = items(&v, "notes").first().cloned().unwrap_or(Value::Null);
             let a = &n["author"];
             Ok(json!({"id": id_string(&n, "id"), "database_id": n["id"], "thread": text(&v, "id"), "url": null, "author": text(a, "username"), "avatar_url": text(a, "avatar_url"), "is_bot": a["state"] == "bot" || a["bot"] == true, "body": n["body"], "created_at": text(&n, "created_at"), "path": n["position"]["new_path"], "line": n["position"]["new_line"], "start_line": null}))
         }
         HostedCall::PrReply { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             if github {
                 let c = &v["data"]["addPullRequestReviewThreadReply"]["comment"];
                 Ok(json!({"id": text(c, "id"), "url": text(c, "url")}))
@@ -629,106 +757,28 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
         }
         HostedCall::PrReact { content, undo: true, .. } => Ok(json!({"removed": outputs.len() == 3, "content": content})),
         HostedCall::PrReact { content, .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             Ok(json!({"id": id_string(&v, "id"), "content": content}))
         }
-        HostedCall::PrStack { .. } => {
-            let Some(first) = outputs.first() else { return Ok(json!({"stack": null})) };
-            let listed = body(first)?;
-            let Some(found) = listed.as_array().and_then(|a| a.first()) else { return Ok(json!({"stack": null})) };
-            let detail = outputs.get(1).map(body).transpose()?;
-            Ok(json!({"stack": stack_of(detail.as_ref().unwrap_or(found))}))
-        }
+        HostedCall::PrStack { .. } => printed.stack(),
         HostedCall::PrCommentEdit { .. } => Ok(json!({"done": true})),
-        HostedCall::PrResolveThread { thread, resolved, .. } => {
-            let v = body(&last)?;
-            let state = if github {
-                let t = &v["data"]["resolveReviewThread"]["thread"];
-                let t = if t.is_null() { &v["data"]["unresolveReviewThread"]["thread"] } else { t };
-                t.get("isResolved").and_then(Value::as_bool).unwrap_or(*resolved)
-            } else {
-                items(&v, "notes").iter().filter(|n| n.get("resolvable").and_then(Value::as_bool) == Some(true)).all(|n| n.get("resolved").and_then(Value::as_bool) == Some(true))
-            };
-            Ok(json!({"thread": thread, "resolved": state}))
-        }
+        HostedCall::PrResolveThread { thread, resolved, .. } => printed.resolved_thread(thread, *resolved),
         HostedCall::PrFileViewed { pull_request, path, viewed } => Ok(json!({"pull_request": pull_request, "path": path, "viewed": viewed})),
         HostedCall::PrState { number, closed } => Ok(json!({"number": number, "state": if *closed { "closed" } else { "open" }})),
         HostedCall::PrEdit { .. } | HostedCall::PrReady { .. } | HostedCall::PrReview { .. } | HostedCall::PrRequestReviewers { .. } | HostedCall::PrLabels { .. } | HostedCall::PrUpdateBranch { .. } | HostedCall::PrMerge { .. } => done(),
         HostedCall::RunList { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let rows = v.as_array().ok_or_else(|| io(format!("{program} did not print a list")))?;
             Ok(json!({"runs": rows.iter().map(|r| if github { gh_run(r) } else { gl_run(r) }).collect::<Vec<_>>()}))
         }
-        HostedCall::RunView { .. } => {
-            if github {
-                let v = body(&last)?;
-                let jobs: Vec<Value> = items(&v, "jobs").iter().map(|j| json!({"id": id_string(j, "databaseId"), "name": text(j, "name"), "status": lower(j, "status"), "conclusion": lower(j, "conclusion"), "started_at_ms": ms(j, "startedAt"), "completed_at_ms": ms(j, "completedAt"), "url": text(j, "url")})).collect();
-                Ok(json!({"run": gh_run(&v), "jobs": jobs}))
-            } else {
-                let run = body(outputs.first().unwrap_or(&last))?;
-                let jobs_json = body(&last)?;
-                let jobs: Vec<Value> = jobs_json
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .map(|j| {
-                        let (status, conclusion) = run_status(j.get("status").and_then(Value::as_str).unwrap_or(""));
-                        json!({"id": id_string(j, "id"), "name": text(j, "name"), "status": status, "conclusion": conclusion, "started_at_ms": ms(j, "started_at"), "completed_at_ms": ms(j, "finished_at"), "url": text(j, "web_url")})
-                    })
-                    .collect();
-                Ok(json!({"run": gl_run(&run), "jobs": jobs}))
-            }
-        }
+        HostedCall::RunView { .. } => printed.run(),
         HostedCall::RunRerun { run, failed_only } => Ok(json!({"run": run, "failed_only": *failed_only && github})),
         HostedCall::PrAutoMerge { number, enabled, .. } => Ok(json!({"number": number, "enabled": enabled})),
         HostedCall::PrCheckDetails { check, run } => check_details(github, check.is_some(), run.is_some(), outputs),
-        HostedCall::ProjectList => {
-            let v = body(&last)?;
-            let viewer = &v["data"]["viewer"];
-            if !viewer.is_object() {
-                return Err(io("gh answered no viewer"));
-            }
-            let login = text(viewer, "login");
-            let row = |n: &Value, owner: Value, owner_type: &str, source: String| json!({"id": text(n, "id"), "owner": owner, "owner_type": owner_type, "number": num(n, "number"), "title": n.get("title").and_then(Value::as_str).unwrap_or(""), "url": n.get("url").and_then(Value::as_str).unwrap_or(""), "source": source});
-            let usable = |n: &&Value| n.get("id").and_then(Value::as_str).is_some() && n.get("number").and_then(Value::as_u64).is_some();
-            let mut projects: Vec<Value> = items(&viewer["projectsV2"], "nodes")
-                .iter()
-                .filter(usable)
-                .map(|n| {
-                    let org = n["owner"]["__typename"] == "Organization";
-                    row(n, if text(&n["owner"], "login").is_null() { login.clone() } else { text(&n["owner"], "login") }, if org { "organization" } else { "user" }, "viewer".into())
-                })
-                .collect();
-            for org in items(&viewer["organizations"], "nodes") {
-                let Some(name) = org.get("login").and_then(Value::as_str) else { continue };
-                projects.extend(items(&org["projectsV2"], "nodes").iter().filter(usable).take(40).map(|n| row(n, json!(name), "organization", format!("org:{name}"))));
-            }
-            Ok(json!({"login": login, "projects": projects}))
-        }
-        HostedCall::ProjectResolve { owner, owner_type, number } => {
-            let v = body(&last)?;
-            let root = match owner_type {
-                exec_hosted::OwnerType::Organization => "organization",
-                exec_hosted::OwnerType::User => "user",
-            };
-            let top = &v["data"][root];
-            if !top.is_object() {
-                return Err(ExecError::new(Code::NotFound, format!("owner not found: {owner}")));
-            }
-            let kind = if root == "organization" { "organization" } else { "user" };
-            match number {
-                None => Ok(json!({"owner": owner, "owner_type": kind, "number": null, "id": null, "title": null})),
-                Some(number) => {
-                    let project = &top["projectV2"];
-                    if text(project, "id").is_null() {
-                        return Err(ExecError::new(Code::NotFound, format!("project not found: {owner}/{number}")));
-                    }
-                    Ok(json!({"owner": owner, "owner_type": kind, "number": number, "id": project["id"], "title": project.get("title").and_then(Value::as_str).unwrap_or("")}))
-                }
-            }
-        }
+        HostedCall::ProjectList => printed.projects(),
+        HostedCall::ProjectResolve { owner, owner_type, number } => printed.project(owner, *owner_type, *number),
         HostedCall::ProjectViews { owner, owner_type, number } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let root = match owner_type {
                 exec_hosted::OwnerType::Organization => "organization",
                 exec_hosted::OwnerType::User => "user",
@@ -741,20 +791,20 @@ pub fn shape(op: &HostedOp, outputs: &[Output]) -> ExecResult<Value> {
             Ok(json!({"views": views}))
         }
         HostedCall::ProjectFieldSet { .. } | HostedCall::ProjectFieldClear { .. } | HostedCall::IssueTypeSet { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             match v.get("errors").and_then(Value::as_array).and_then(|e| e.first()) {
                 Some(first) => Err(io(format!("gh: {}", brief(first["message"].as_str().unwrap_or("the mutation was refused"))))),
                 None => done(),
             }
         }
         HostedCall::CommentAdd { .. } => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let user = &v["user"];
             Ok(json!({"comment": {"id": v["id"], "author": text(user, "login"), "avatar_url": text(user, "avatar_url"), "body": v.get("body").and_then(Value::as_str).unwrap_or(""), "created_at": text(&v, "created_at"), "url": text(&v, "html_url"), "is_bot": user["type"] == "Bot"}}))
         }
         HostedCall::CommentEdit { .. } | HostedCall::CommentDelete { .. } | HostedCall::IssueUpdate(_) => done(),
         HostedCall::RepoIssueTypes => {
-            let v = body(&last)?;
+            let v = body(last)?;
             let types: Vec<Value> = items(&v["data"]["repository"]["issueTypes"], "nodes")
                 .iter()
                 .filter(|n| n.get("id").and_then(Value::as_str).is_some() && n.get("name").and_then(Value::as_str).is_some())

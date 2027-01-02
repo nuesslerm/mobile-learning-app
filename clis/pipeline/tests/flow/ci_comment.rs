@@ -1,6 +1,6 @@
 //! `wf ci comment` through the built binary, against a loopback fake of the GitHub API: the jobs of a run, a job log behind the
 //! redirect GitHub answers with, and the commit comments. No request leaves the machine.
-use crate::support::{last_json, run_wf, MockReply, MockRequest, MockServer, RunOpts, RunResult};
+use crate::support::{create_sh_stub, last_json, run_wf, MockReply, MockRequest, MockServer, RunOpts, RunResult};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -21,10 +21,10 @@ const TOKEN: &str = "flowtesttoken-0123456789";
 const OLD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const COMMENTS: &str = "/repos/o/r/commits/0123456789abcdef0123456789abcdef01234567/comments";
 const PR_COMMENTS: &str = "/repos/o/r/issues/7/comments";
-const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:cargo-flow  [local cache]
-2026-10-23T10:00:06.0000000Z > nx run crate-wf-plan:cargo-flow
-2026-10-23T10:00:07.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
-2026-10-23T10:00:08.0000000Z wf: build cache {\"hits\":9,\"misses\":1,\"puts\":1,\"skipped\":0,\"requests\":12,\"bytes\":100,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":10,\"sumMs\":630.0,\"maxMs\":210.0},\"put\":{\"n\":1,\"sumMs\":90.0,\"maxMs\":90.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}
+const PASS_LOG: &str = "2026-10-23T10:00:05.0000000Z > nx run crate-wf-report:flow  [local cache]
+2026-10-23T10:00:06.0000000Z > nx run crate-wf-plan:flow
+2026-10-23T10:00:07.0000000Z ts=1792749607 level=info source=ci-cache msg=\"targets.summary\" stage=tests target=flow ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:00:08.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":9,\"misses\":1,\"puts\":1,\"skipped\":0,\"requests\":12,\"bytes\":100,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":10,\"sumMs\":630.0,\"maxMs\":210.0},\"put\":{\"n\":1,\"sumMs\":90.0,\"maxMs\":90.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}}
 2026-10-23T10:00:09.0000000Z #4 CACHED
 2026-10-23T10:00:10.0000000Z #5 DONE 3.1s
 2026-10-23T10:00:11.0000000Z {\"exportS\": 219.5, \"uploadS\": 39.3, \"servedS\": 0.2}
@@ -49,8 +49,8 @@ const FLOW_LOG: &str = "2026-10-23T10:00:01.1234567Z ##[group]Run wf test run --
 2026-10-23T10:02:06.0000000Z 2e9df672078b Pulling fs layer
 2026-10-23T10:02:06.0000000Z 2e9df672078b Pull complete
 2026-10-23T10:02:07.0000000Z Error response from daemon: removal of container 3fb6baf70133 is already in progress
-2026-10-23T10:03:03.0000000Z wf: build cache {\"hits\":0,\"misses\":12,\"puts\":0}
-2026-10-23T10:03:03.5000000Z wf: sccache {\"hits\":\"0\",\"misses\":\"22\"}
+2026-10-23T10:03:03.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":0,\"misses\":12,\"puts\":0}}
+2026-10-23T10:03:03.5000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"compiler\",\"outcome\":\"ok\",\"compiler\":{\"hits\":0,\"misses\":22,\"writeErrors\":0}}
 2026-10-23T10:03:04.0000000Z ##[error]Process completed with exit code 101.
 2026-10-23T10:03:05.0000000Z Post job cleanup.
 ";
@@ -173,9 +173,19 @@ impl Github {
             .env("NO_PROXY", "127.0.0.1")
             .env("no_proxy", "127.0.0.1");
         let opts = env.iter().fold(opts, |opts, (key, value)| opts.env(key, value));
+        // the key `UNREADABLE_KEY` stands for a history that cannot be read: its database file is not a database
+        let garbage = tempfile::tempdir().unwrap();
+        let opts = if env.contains(&("CI_DB_KEY", UNREADABLE_KEY)) {
+            std::fs::write(garbage.path().join("db.sqlite"), "this is not a database").unwrap();
+            opts.env("WF_CI_DB_FILE", &garbage.path().join("db.sqlite").display().to_string())
+        } else {
+            opts
+        };
         run_wf(&argv, &opts)
     }
 }
+
+const UNREADABLE_KEY: &str = "0808080808080808080808080808080808080808080808080808080808080808";
 
 fn job(id: u64, name: &str, conclusion: &str, done: &str, steps: Value) -> Value {
     json!({ "id": id, "name": name, "status": "completed", "conclusion": conclusion, "started_at": "2026-10-23T10:00:00Z", "completed_at": done, "html_url": format!("https://github.com/o/r/actions/runs/77/job/{id}"), "steps": steps })
@@ -236,7 +246,7 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
     let after_marker = |text: &str| text.split_once('\n').map(|(_, rest)| rest.to_string()).unwrap_or_default();
     assert_eq!(after_marker(shown["body"].as_str().unwrap()), after_marker(&body), "the preview is the body that is posted");
 
-    // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the Nx replays, the docker
+    // And a reader finds the verdict, the commit and the run, and the report: each job's cache hit rate, the replayed targets, the docker
     // layers, the EAS seconds, what the compiler left in the bundle, and for each crate whether its tests ran or were replayed
     assert!(body.starts_with("<!-- ci-comment run:77 runner:github-actions-1 -->\n"), "{body}");
     assert!(body.lines().nth(1).is_some_and(|title| title.contains("failed") && title.contains("0123456")), "{body}");
@@ -244,16 +254,16 @@ fn a_red_run_gets_one_commit_comment_with_a_table_of_what_failed_and_no_secret_i
         assert!(body.contains(link), "{link} missing: {body}");
     }
     let compiler = "Tamagui compiler (tamagui): 70 + 70 stacks left to the runtime, 365 hoisted styles, 59 theme-bound views, 13729697 bytes of iOS JS";
-    for fact in ["90% hit", "Nx replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
+    for fact in ["90% hit", "Targets replayed 1 of 2", "docker layers cached 1 of 2", "EAS export 219.5 s, upload 39.3 s, served 0.2 s", compiler] {
         assert!(body.contains(fact), "{fact} missing: {body}");
     }
     let line_of = |needle: &str| body.lines().find(|l| l.contains(needle)).unwrap_or_else(|| panic!("{needle} missing: {body}")).to_string();
     assert!(line_of("crate-wf-report").contains("replayed") && line_of("crate-wf-plan").contains(" ran"), "{body}");
     assert!(body.contains("flow-tests") && body.contains("Flow tests") && body.contains("3m 05s"), "the failed job, its step and how long it took: {body}");
     let failure = body.split("### Jobs").next().unwrap();
-    assert!(failure.contains("test ci::posts_one_comment ... FAILED") && !failure.contains("sccache {"), "the cache figures printed at the end of the log are not the cause: {failure}");
+    assert!(failure.contains("test ci::posts_one_comment ... FAILED") && !failure.contains("cache.session.finished"), "the cache figures printed at the end of the log are not the cause: {failure}");
     let first_cause = body.find("test ci::posts_one_comment ... FAILED").expect("the cause");
-    assert!(first_cause < body.find("Nx replayed").expect("the report"), "what failed comes before the figures: {body}");
+    assert!(first_cause < body.find("Targets replayed").expect("the report"), "what failed comes before the figures: {body}");
     for cause in ["test ci::posts_one_comment ... FAILED", "panicked at clis/wf/tests/flow/ci.rs:42:9:", "assertion `left == right` failed: one comment", "test result: FAILED. 1 passed; 1 failed; 0 ignored"] {
         assert!(body.contains(cause), "{cause} missing from {body}");
     }
@@ -288,7 +298,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
          2026-10-31T14:08:30.1100000Z wf test flow --all\n\
          2026-10-31T14:08:30.1200000Z ##[endgroup]\n\
          2026-10-31T14:09:10.2000000Z test deploy::ship::a_redeploy_is_sent_once ... FAILED\n\
-         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow/ship.rs:88:9:\n\
+         2026-10-31T14:09:10.2100000Z thread 'deploy::ship::a_redeploy_is_sent_once' panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:\n\
          2026-10-31T14:09:10.2200000Z assertion `left == right` failed: one redeploy\n\
          2026-10-31T14:09:10.2300000Z ##[error]Process completed with exit code 101.\n"
     );
@@ -303,7 +313,7 @@ fn a_failed_job_of_runner_2_338_2_shows_its_cause_not_the_runner_header() {
     let shown = last_json(&preview);
     assert_eq!((preview.exit_code, shown["failedJobs"].clone()), (0, json!(["flow-tests"])), "{}{}", preview.stdout, preview.stderr);
     let body = shown["body"].as_str().unwrap();
-    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
+    for cause in ["test deploy::ship::a_redeploy_is_sent_once ... FAILED", "panicked at clis/deploy/tests/flow_units/testing/ship.rs:88:9:", "assertion `left == right` failed: one redeploy"] {
         assert!(body.contains(cause), "{cause} missing from {body}");
     }
     let failure = body.split("### Jobs").next().unwrap();
@@ -372,7 +382,7 @@ fn a_green_run_reports_on_the_pull_request_and_in_the_summary_and_a_refused_comm
 }
 
 const QUOTA_LOG: &str = "2026-10-23T10:00:08.0000000Z wf: build cache storage quota exceeded: the tenancy's Object Storage is full and no write can succeed
-2026-10-23T10:00:09.0000000Z wf: build cache {\"hits\":4,\"misses\":2,\"puts\":0,\"skipped\":0,\"quotaExceeded\":2,\"requests\":8,\"bytes\":0,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":6,\"sumMs\":60.0,\"maxMs\":20.0},\"put\":{\"n\":2,\"sumMs\":40.0,\"maxMs\":30.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}
+2026-10-23T10:00:09.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":4,\"misses\":2,\"puts\":0,\"skipped\":0,\"quotaExceeded\":2,\"requests\":8,\"bytes\":0,\"degraded\":null,\"latencyMs\":{\"get\":{\"n\":6,\"sumMs\":60.0,\"maxMs\":20.0},\"put\":{\"n\":2,\"sumMs\":40.0,\"maxMs\":30.0},\"exists\":{\"n\":0,\"sumMs\":0.0,\"maxMs\":0.0}}}}
 ";
 
 #[test]
@@ -472,13 +482,13 @@ const NX_LOG: &str = "2026-10-23T10:02:00.0000000Z crate-wf-login: error: proces
 2026-10-23T10:02:00.1000000Z crate-wf-login: --- stderr
 2026-10-23T10:02:00.2000000Z crate-wf-login: sccache: error: Connection to server timed out: Connection refused
 2026-10-23T10:02:05.0000000Z {\"ok\":false,\"stage\":\"flow-tests\",\"fresh\":false}
-2026-10-23T10:02:06.0000000Z wf: build cache {\"hits\":0,\"misses\":12}
+2026-10-23T10:02:06.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"targets\",\"outcome\":\"ok\",\"store\":{\"hits\":0,\"misses\":12}}
 2026-10-23T10:02:06.5000000Z wf: flow-tests: unit in crate-a, crate-b
 ";
 
 #[test]
 fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_summary_is_not() {
-    // Given a failed job whose log has the error behind Nx's `crate-x: ` label, then the run's summary lines
+    // Given a failed job whose log has the error behind the build engine's `crate-x: ` label, then the run's summary lines
     let github = Github::start();
     github.serve_log(&red_run(), json!([]), json!([]), created(), updated(), NX_LOG);
 
@@ -489,26 +499,25 @@ fn a_failure_a_task_prints_behind_nxs_project_label_is_the_cause_and_the_stage_s
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     let failure = body.split("### Jobs").next().unwrap();
     assert!(failure.contains("Connection to server timed out"), "{failure}");
-    assert!(!failure.contains("\"stage\"") && !failure.contains("build cache {") && !failure.contains("unit in crate-a"), "{failure}");
+    assert!(!failure.contains("\"stage\"") && !failure.contains("cache.session.finished") && !failure.contains("unit in crate-a"), "{failure}");
 }
 
 const TIMED_LOG: &str = "2026-10-23T10:00:00.0000000Z crate-slow: test ci::very_slow ... 
-2026-10-23T10:00:00.0000000Z - **pnpm** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
+2026-10-23T10:00:00.0000000Z - **packages** (core-tests): partial (matched restore key `pnpm-Linux-X64-previous`), restored 2095 MB
 2026-10-23T10:03:20.0000000Z crate-slow: ok
 2026-10-23T10:03:21.0000000Z crate-slow: test result: ok. 1 passed; 0 failed; finished in 200.00s
 2026-10-23T10:03:30.0000000Z Task Execution Timings:
 2026-10-23T10:03:30.0000000Z {
-2026-10-23T10:03:30.0000000Z   \"crate-slow:cargo-flow\": 200000
+2026-10-23T10:03:30.0000000Z   \"crate-slow:flow\": 200000
 2026-10-23T10:03:30.0000000Z }
 2026-10-23T10:03:30.0000000Z   Run duration:      3m 30s
 2026-10-23T10:03:30.0000000Z   Cache:             0/1 hit (0%)
 2026-10-23T10:03:30.0000000Z   Critical path:     3m 20s (1 task)
 2026-10-23T10:03:30.0000000Z   Recoverable time:  10.0s (5% of the run)
-2026-10-23T10:03:30.0000000Z verify: nx lint over 2 projects: 1 of 2 tasks replayed from the cache
-2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
-2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=1 replayed=2 replay_ratio=0.67
-2026-10-23T10:03:31.0000000Z - **sccache-flow-tests** (core-tests) before save: 214 MB, Compile requests 10;Cache hits 3;Cache misses 7;Cache misses (Rust) 7;, not saving, exact key hit
-2026-10-23T10:03:31.0000000Z wf: nx cost {\"target\":\"cargo-flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=typecheck-lint-unit-tests target=lint ran=1 replayed=1 replay_ratio=0.50
+2026-10-23T10:03:30.0000000Z ts=1792749810 level=info source=ci-cache msg=\"targets.summary\" stage=flow-tests target=flow ran=1 replayed=2 replay_ratio=0.67
+2026-10-23T10:03:31.0000000Z {\"msg\":\"cache.session.finished\",\"source\":\"ci-cache\",\"schemaVersion\":1,\"kind\":\"compiler\",\"outcome\":\"ok\",\"compiler\":{\"hits\":3,\"misses\":7,\"writeErrors\":0}}
+2026-10-23T10:03:31.0000000Z wf: targets cost {\"target\":\"flow\",\"cpuSeconds\":120.0,\"writtenBytes\":2000000000,\"seconds\":100.0}
 ";
 
 #[test]
@@ -530,12 +539,12 @@ fn the_report_says_where_the_time_went_what_waited_and_what_the_caches_missed() 
     // Then the wait is named, the slow test and task are named, and the cache misses are listed
     let body = last_json(&r)["body"].as_str().unwrap().to_string();
     assert!(body.contains("Waited for the runner: **flow-tests** 1m 40s"), "{body}");
-    assert!(body.contains("ci::very_slow") && body.contains("crate-slow:cargo-flow"), "{body}");
-    assert!(body.contains("sccache 30% (3/10)") && body.contains("Nx runs"), "{body}");
-    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("Nx tasks replayed 57% (4/7)"), "{body}");
-    assert!(body.contains("pnpm store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
+    assert!(body.contains("ci::very_slow") && body.contains("crate-slow:flow"), "{body}");
+    assert!(body.contains("compiler cache 30% (3/10)") && body.contains("target runs"), "{body}");
+    assert!(body.contains("| flow-tests | 60% (3/5) |") && body.contains("targets replayed 57% (4/7)"), "{body}");
+    assert!(body.contains("package store 0 exact, 1 fallback, 0 miss, 0 failed"), "{body}");
     assert!(body.lines().any(|line| line.starts_with("| flow-tests |") && line.contains("| fallback |")), "{body}");
-    assert!(body.contains("| flow-tests | cargo-flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
+    assert!(body.contains("| flow-tests | flow | 120 s | 60% | 2.0 GB | 100 s |"), "the stage's CPU seconds, share of both cores and bytes written: {body}");
 }
 
 const BASE: i64 = 1_793_000_000;
@@ -546,17 +555,7 @@ fn timed_job(id: u64, name: &str, conclusion: &str, secs: i64) -> Value {
     j
 }
 
-fn ledger_line(tasks: &[(&str, &str, &str, i64)]) -> String {
-    let list: Vec<Value> = tasks.iter().map(|(task, hash, outcome, ms)| json!({ "task": task, "hash": hash, "outcome": outcome, "ms": ms, "passed": true })).collect();
-    format!("2026-10-30T10:00:00.0000000Z wf: nx ledger {}\n", json!({ "tasks": list }))
-}
-
-/// This run (77) with one job whose log is `log`, and the other runs of the workflow as `(started, updated)` seconds from BASE.
-fn audit_github(current: &Value, log: &str, others: &[(i64, i64)]) -> Github {
-    audit_github_of(std::slice::from_ref(current), log, others)
-}
-
-/// The same with several jobs; job 500's log is `log`.
+/// This run (77) with its jobs, job 500's log being `log`, and the other runs of the workflow as `(started, updated)` seconds from BASE.
 fn audit_github_of(jobs: &[Value], log: &str, others: &[(i64, i64)]) -> Github {
     let github = Github::start();
     let runs: Vec<Value> = others.iter().enumerate().map(|(i, (a, b))| json!({ "id": 900 + i, "run_started_at": iso(BASE + a), "updated_at": iso(BASE + b) })).collect();
@@ -566,437 +565,6 @@ fn audit_github_of(jobs: &[Value], log: &str, others: &[(i64, i64)]) -> Github {
         ("GET /repos/o/r/actions/jobs/500/logs", MockReply::text(200, log)),
     ]);
     github
-}
-
-struct Audit {
-    ledger: std::path::PathBuf,
-    nx: std::path::PathBuf,
-    limits: std::path::PathBuf,
-}
-
-impl Audit {
-    /// A ledger file holding `earlier` (as JSON lines), an `nx` that says `affected` changed, and the thresholds file `limits`.
-    fn new(name: &str, earlier: &[Value], affected: &str, limits: Value) -> Audit {
-        let dir = std::env::temp_dir().join(format!("ci-audit-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (ledger, nx, limits_file) = (dir.join("ledger.jsonl"), dir.join("nx"), dir.join("limits.json"));
-        std::fs::write(&ledger, earlier.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
-        std::fs::write(&nx, format!("#!/bin/sh\nprintf '%s' '{affected}'\n")).unwrap();
-        std::process::Command::new("chmod").args(["755", nx.to_str().unwrap()]).status().unwrap();
-        std::fs::write(&limits_file, limits.to_string()).unwrap();
-        Audit { ledger, nx, limits: limits_file }
-    }
-
-    /// Audits the one run 77 (`--run`), or with `extra` whatever else the test passes.
-    fn run_with(&self, github: &Github, extra: &[&str]) -> RunResult {
-        let mut argv = vec!["ci", "audit"];
-        argv.extend_from_slice(extra);
-        run_wf(
-            &argv,
-            &ci_opts()
-                .env("GITHUB_TOKEN", TOKEN)
-                .env("GITHUB_REPOSITORY", "o/r")
-                .env("GITHUB_RUN_ID", "1")
-                .env("GITHUB_SHA", SHA)
-                .env("GITHUB_API_URL", &github.url())
-                .env("WF_CI_LOG_CACHE", &log_cache())
-                .env("WF_CI_LEDGER_FILE", self.ledger.to_str().unwrap())
-                .env("WF_NX_BIN", self.nx.to_str().unwrap())
-                .env("WF_CI_AUDIT_FILE", self.limits.to_str().unwrap())
-                .env("WF_VM_STATS_URL", "http://127.0.0.1:9")
-                .env("WF_TAILNET_SOCKS", "")
-                .env("NO_PROXY", "127.0.0.1")
-                .env("no_proxy", "127.0.0.1"),
-        )
-    }
-
-    fn run(&self, github: &Github, dry: bool) -> RunResult {
-        let mut extra = vec!["--run", "77"];
-        if dry {
-            extra.push("--dry-run");
-        }
-        self.run_with(github, &extra)
-    }
-}
-
-fn earlier_task(run: &str, ts: i64, task: &str, hash: &str, outcome: &str, ms: i64) -> Value {
-    json!({ "t": "task", "run": run, "sha": format!("sha{run}"), "ts": ts, "job": "flow-tests", "task": task, "hash": hash, "outcome": outcome, "ms": ms, "passed": true })
-}
-
-fn kinds(out: &Value) -> Vec<String> {
-    out["findings"].as_array().unwrap().iter().map(|b| b["kind"].as_str().unwrap().to_string()).collect()
-}
-
-#[test]
-fn a_task_that_ran_on_inputs_an_earlier_run_already_cached_is_named_with_its_seconds_and_the_next_step_and_fails_nothing() {
-    // Given a task that was replayed from the cache before and ran again now under the same input hash
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "ran", 90_000), earlier_task("71", now - 5000, "app:lint", "h1", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h1", "ran", 95_000)]), &[]);
-    let audit = Audit::new("hit", &earlier, "", json!({}));
-
-    // When the run is audited
-    let r = audit.run(&github, true);
-
-    // Then the cache's miss is a correctness finding with a next step, and the command still exits 0
-    let out = last_json(&r);
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    let finding = &out["findings"][0];
-    let message = finding["message"].as_str().unwrap();
-    assert!(message.contains("app:lint") && message.contains("1m 35s"), "{message}");
-    assert_eq!((finding["hard"].clone(), finding["run"].clone(), out["ok"].clone()), (json!(true), json!("77"), json!(false)), "{out}");
-    assert!(!finding["next"].as_str().unwrap().is_empty(), "{out}");
-}
-
-#[test]
-fn a_task_that_ran_because_its_inputs_changed_is_not_waste() {
-    // Given a task whose hash is new (its inputs changed), with the project reported as changed
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h2", "ran", 95_000)]), &[]);
-    let audit = Audit::new("changed", &earlier, "app\n", json!({}));
-    // When the run is audited
-    let r = audit.run(&github, true);
-    // Then nothing is found
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, kinds(&out), out["ok"].clone()), (0, Vec::<String>::new(), json!(true)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_hash_that_moved_although_nothing_it_depends_on_changed_is_named_as_drift() {
-    // Given a task whose hash differs from the previous run's while nx says no project changed
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "old", "hit", 50)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "new", "hit", 40)]), &[]);
-    // When the run is audited
-    let r = Audit::new("drift", &earlier, "", json!({})).run(&github, true);
-    // Then the drift is named and the command passes
-    assert_eq!((r.exit_code, kinds(&last_json(&r))), (0, vec!["key-drift".to_string()]), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_same_work_taking_far_longer_than_before_is_reported_as_the_machine_being_slow() {
-    // Given a task that ran twice before under this hash in about ten seconds and now took a minute
-    let now = BASE * 1000;
-    let earlier = [earlier_task("68", now - 30_000, "app:t", "h", "ran", 10_000), earlier_task("69", now - 20_000, "app:t", "h", "ran", 11_000)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:t", "h", "ran", 60_000)]), &[]);
-    // When the run is audited
-    let r = Audit::new("slow", &earlier, "app\n", json!({})).run(&github, true);
-    // Then the slowdown under the same inputs is named
-    assert!(kinds(&last_json(&r)).contains(&"slower-same-work".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_wait_behind_another_run_is_not_a_finding_and_an_unexplained_one_is() {
-    // Given a job created at BASE that started 15 minutes later
-    let mut waited = timed_job(500, "flow-tests", "success", 1500);
-    waited["started_at"] = json!(iso(BASE + 900));
-    // When another run was holding the runner the whole time
-    let busy = audit_github(&waited, "ok\n", &[(0, 950)]);
-    let r = Audit::new("wait-a", &[], "", json!({})).run(&busy, true);
-    // Then the wait is not reported
-    assert!(!kinds(&last_json(&r)).contains(&"runner-wait".to_string()), "{}{}", r.stdout, r.stderr);
-    // When no other run was running
-    let idle = audit_github(&waited, "ok\n", &[]);
-    let r = Audit::new("wait-b", &[], "", json!({})).run(&idle, true);
-    // Then the wait is reported
-    assert!(kinds(&last_json(&r)).contains(&"runner-wait".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_job_whose_cache_refused_to_write_is_a_correctness_finding_that_still_fails_nothing() {
-    // Given a run whose job log says the build cache read only
-    let log = "wf: build cache reads only for this run, dirty: the work tree has changes: ARCHITECTURE.md\n";
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), log, &[]);
-    // When the run is audited
-    let r = Audit::new("refused", &[], "", json!({})).run(&github, true);
-    // Then the cache is named as a hard finding and the exit code is 0
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, kinds(&out), out["findings"][0]["hard"].clone()), (0, vec!["cache-read-only".to_string()], json!(true)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn a_run_with_a_failed_job_is_not_judged_for_time_because_its_timings_say_nothing() {
-    let github = audit_github(&timed_job(500, "flow-tests", "failure", 1200), "ok\n", &[]);
-    let r = Audit::new("failed", &[], "", json!({})).run(&github, true);
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["runs"][0]["judged"].clone()), (0, json!(false)), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn what_a_run_did_is_in_the_ledger_for_the_next_run_to_be_judged_against() {
-    // Given a run whose task ran under a new hash
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:lint", "h9", "ran", 5000)]), &[]);
-    let audit = Audit::new("record", &[], "app\n", json!({}));
-    // When the audit runs for real
-    let first = audit.run(&github, false);
-    assert_eq!(first.exit_code, 0, "{}{}", first.stdout, first.stderr);
-    // Then a later run that reruns the same task on the same hash after a replay is judged against it
-    let stored = std::fs::read_to_string(&audit.ledger).unwrap();
-    assert!(stored.contains("\"hash\":\"h9\"") && stored.contains("\"job\":\"flow-tests\""), "{stored}");
-}
-
-#[test]
-fn the_cpu_seconds_threshold_is_what_names_a_run_and_a_pnpm_pack_outside_flow_tests_is_named() {
-    // Given a run whose test job packed the pnpm store and whose window the VM was busy in (the reporting-service is unreachable here, so the
-    // CPU-seconds cannot be measured: the threshold only decides when there is a number)
-    let pack = "2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=75.2\n";
-    let github = audit_github(&timed_job(500, "typecheck-lint-unit-tests", "success", 600), pack, &[]);
-    // When the run is audited
-    let r = Audit::new("pnpm", &[], "", json!({ "cpuSecondsThreshold": 1 })).run(&github, true);
-    // Then the pack is named with the job that did it, and only core-tests may do it
-    let out = last_json(&r);
-    let found: Vec<&Value> = out["findings"].as_array().unwrap().iter().filter(|f| f["kind"] == "pnpm-packed-outside-flow-tests").collect();
-    assert_eq!(found.len(), 1, "{out}");
-    assert_eq!(found[0]["subject"], "typecheck-lint-unit-tests", "{out}");
-    let own = audit_github(&timed_job(500, "core-tests", "success", 600), pack, &[]);
-    let r = Audit::new("pnpm-own", &[], "", json!({})).run(&own, true);
-    assert!(!kinds(&last_json(&r)).contains(&"pnpm-packed-outside-flow-tests".to_string()), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_audit_without_a_run_judges_every_completed_run_on_dev_since_the_given_time_oldest_first() {
-    // Given three completed runs, one of them older than the window, and a task that reran in the newer run what the older one already cached
-    let now = BASE * 1000;
-    let earlier = [earlier_task("70", now - 10_000, "app:lint", "h1", "ran", 90_000), earlier_task("71", now - 5000, "app:lint", "h1", "hit", 50)];
-    let github = Github::start();
-    let run = |id: u64, started: i64, event: &str| json!({ "id": id, "head_sha": SHA, "event": event, "run_started_at": iso(BASE + started) });
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(200, json!({ "workflow_runs": [run(78, 5000, "push"), run(77, 100, "push"), run(60, -90_000, "push"), run(61, 200, "pull_request")] }))),
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&per_page=30", MockReply::json(200, json!({ "workflow_runs": [] }))),
-        ("GET /repos/o/r/actions/runs/77/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(500, "flow-tests", "success", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/500/logs", MockReply::text(200, &ledger_line(&[("app:lint", "h1", "ran", 95_000)]))),
-        ("GET /repos/o/r/actions/runs/78/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(501, "flow-tests", "failure", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/501/logs", MockReply::text(200, "ok\n")),
-    ]);
-    // When the audit runs with a window start between the old run and the two newer ones
-    let r = Audit::new("window", &earlier, "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then the two push runs are judged oldest first (the old run and the pull request's are not), and the miss is named on the first
-    let out = last_json(&r);
-    let runs: Vec<&str> = out["runs"].as_array().unwrap().iter().map(|r| r["run"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, runs), (0, vec!["77", "78"]), "{}{}", r.stdout, r.stderr);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    assert_eq!(out["runs"][1]["judged"], json!(false), "{out}");
-}
-
-#[test]
-fn the_audit_judges_the_hosted_workflow_too_and_calls_a_scheduled_or_dispatched_run_cold() {
-    // Given a scheduled and a pushed run of the CI workflow
-    let earlier: [Value; 0] = [];
-    let github = Github::start();
-    let run = |id: u64, started: i64, event: &str| json!({ "id": id, "head_sha": SHA, "event": event, "run_started_at": iso(BASE + started) });
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(200, json!({ "workflow_runs": [run(78, 200, "schedule"), run(79, 300, "push")] }))),
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&per_page=30", MockReply::json(200, json!({ "workflow_runs": [] }))),
-        ("GET /repos/o/r/actions/runs/78/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(501, "flow-tests", "success", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/501/logs", MockReply::text(200, &ledger_line(&[("app:lint", "h1", "ran", 95_000)]))),
-        ("GET /repos/o/r/actions/runs/79/jobs?per_page=100&page=1", MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(502, "flow-tests", "failure", 600)] }))),
-        ("GET /repos/o/r/actions/jobs/502/logs", MockReply::text(200, "ok\n")),
-    ]);
-    // When the audit runs over a window that holds both
-    let r = Audit::new("hosted", &earlier, "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then both are listed oldest first, only the scheduled one is cold, both say they ran GitHub-hosted, and a note says the runs' times were not judged
-    let out = last_json(&r);
-    let seen: Vec<(String, bool, bool)> = out["runs"].as_array().unwrap().iter().map(|r| (r["run"].as_str().unwrap().to_string(), r["cold"] == true, r["hosted"] == true)).collect();
-    assert_eq!((r.exit_code, seen), (0, vec![("78".to_string(), true, true), ("79".to_string(), false, true)]), "{}{}", r.stdout, r.stderr);
-    assert!(out["notes"].to_string().contains("GitHub-hosted"), "{out}");
-}
-
-const HOSTED_FILES: [&str; 1] = ["ci-compiled-graph.yml"];
-
-#[test]
-fn the_audit_judges_the_runs_of_the_hosted_workflow() {
-    // Given one push run of the hosted workflow
-    let github = Github::start();
-    let run = |id: u64, started: i64| json!({ "id": id, "head_sha": SHA, "event": "push", "run_started_at": iso(BASE + started) });
-    let mut table: Vec<(String, MockReply)> = Vec::new();
-    for (n, file) in HOSTED_FILES.iter().enumerate() {
-        let id = 100 + n as u64;
-        table.push((format!("GET /repos/o/r/actions/workflows/{file}/runs?branch=dev&status=completed&per_page=50"), MockReply::json(200, json!({ "workflow_runs": [run(id, 100 + n as i64 * 10)] }))));
-        table.push((format!("GET /repos/o/r/actions/workflows/{file}/runs?branch=dev&per_page=30"), MockReply::json(200, json!({ "workflow_runs": [] }))));
-        table.push((format!("GET /repos/o/r/actions/runs/{id}/jobs?per_page=100&page=1"), MockReply::json(200, json!({ "total_count": 1, "jobs": [timed_job(600 + id, "flow-tests", "success", 600)] }))));
-        table.push((format!("GET /repos/o/r/actions/jobs/{}/logs", 600 + id), MockReply::text(200, "ok\n")));
-    }
-    github.server.routes(&table.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
-
-    // When the audit lists the window
-    let r = Audit::new("six", &[], "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-
-    // Then its run is judged and the exit code is 0
-    let out = last_json(&r);
-    let runs: Vec<&str> = out["runs"].as_array().unwrap().iter().map(|r| r["run"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, runs), (0, vec!["100"]), "{}{}", r.stdout, r.stderr);
-}
-
-fn group_job(run: &str, job: &str, key: &str, started: i64, secs: i64, conclusion: &str) -> Value {
-    json!({ "t": "job", "run": run, "sha": "s", "ts": (BASE + started) * 1000, "kind": "push", "job": job, "secs": secs, "queued": 0, "group_key": key, "started": BASE + started, "conclusion": conclusion })
-}
-
-fn audit_groups(name: &str, rows: &[Value]) -> Value {
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), "ok\n", &[]);
-    let r = Audit::new(name, rows, "", json!({})).run_with(&github, &["--run", "77", "--dry-run", "--since", &(BASE - 1000).to_string()]);
-    assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
-    last_json(&r)
-}
-
-#[test]
-fn two_runs_that_held_one_concurrency_group_at_the_same_time_are_named_and_back_to_back_runs_are_not() {
-    // Given two jobs of different runs in group k1 whose intervals overlap, and two in group k2 where the second starts when the first ends
-    let rows = [
-        group_job("70", "integration-tests (1/4)", "k1", 100, 300, "success"),
-        group_job("71", "integration-tests (1/4)", "k1", 250, 200, "success"),
-        group_job("70", "integration-tests (2/4)", "k2", 100, 100, "success"),
-        group_job("71", "integration-tests (2/4)", "k2", 200, 100, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("overlap", &rows);
-
-    // Then exactly the overlap of k1 is a hard finding, on the later run, naming both runs and the group
-    assert_eq!(kinds(&out), ["group-overlap"], "{out}");
-    let f = &out["findings"][0];
-    let message = f["message"].as_str().unwrap();
-    assert_eq!((f["run"].clone(), f["hard"].clone()), (json!("71"), json!(true)), "{out}");
-    assert!(message.contains("run 70") && message.contains("run 71") && message.contains("`k1`"), "{message}");
-    assert!(!f["next"].as_str().unwrap().is_empty(), "{out}");
-}
-
-#[test]
-fn a_job_cancelled_after_it_started_is_named_and_one_replaced_while_waiting_is_not() {
-    // Given a job of group k1 that was cancelled after 40 s of running, and one of group k2 that was cancelled while pending (it never started)
-    let mut pending = group_job("71", "integration-tests (2/4)", "k2", 0, 0, "cancelled");
-    pending["started"] = json!(0);
-    let rows = [group_job("70", "integration-tests (1/4)", "k1", 100, 40, "cancelled"), pending];
-
-    // When the audit runs
-    let out = audit_groups("cancelled", &rows);
-
-    // Then only the started one is a finding
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 70"), "{out}");
-}
-
-#[test]
-fn a_pending_job_a_newer_one_replaced_is_expected_and_a_job_killed_while_running_is_still_a_finding() {
-    // Given a shard of run 70 that GitHub cancelled one second after its recorded start (a replaced pending job) and a shard of run 71 cancelled after 90 s of running
-    let rows = [group_job("70", "core-tests (1/3)", "hosted-core-tests-CI core-1-k1", 100, 1, "cancelled"), group_job("71", "integration-tests (1/4)", "hosted-integration-CI core-1-k2", 100, 90, "cancelled")];
-
-    // When the audit runs
-    let out = audit_groups("replaced", &rows);
-
-    // Then only the killed one is a finding, on run 71; the replaced one is expected
-    let found: Vec<(String, String)> = out["findings"].as_array().unwrap().iter().map(|f| (f["kind"].as_str().unwrap().to_string(), f["run"].as_str().unwrap().to_string())).collect();
-    assert_eq!(found, [("cancelled-while-running".to_string(), "71".to_string())], "{out}");
-}
-
-#[test]
-fn a_job_cancelled_two_seconds_after_its_start_is_replaced_and_one_cancelled_three_seconds_after_is_a_kill() {
-    // Given a job of run 70 cancelled 2 s after its recorded start and one of run 71 cancelled 3 s after
-    let rows = [group_job("70", "core-tests (1/3)", "k1", 100, 2, "cancelled"), group_job("71", "core-tests (2/3)", "k2", 100, 3, "cancelled")];
-
-    // When the audit runs
-    let out = audit_groups("boundary", &rows);
-
-    // Then the 2 s one is expected and only the 3 s one is a running job killed
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 71"), "{out}");
-}
-
-#[test]
-fn two_runs_of_the_same_shard_inputs_in_one_group_that_never_overlap_and_a_replaced_pending_job_are_no_finding() {
-    // Given core-tests (1/2) of run 70 running 100 s in group k1, run 71's pending job of k1 replaced 1 s after its recorded start, and run 72's job of k1 starting after run 70 ended
-    let rows = [
-        group_job("70", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 100, 100, "success"),
-        group_job("71", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 200, 1, "cancelled"),
-        group_job("72", "core-tests (1/2)", "hosted-core-tests-CI core-1-k1", 201, 100, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("serialised", &rows);
-
-    // Then nothing is found: the group serialised the runs and the replacement is expected
-    assert!(kinds(&out).is_empty(), "{out}");
-}
-
-#[test]
-fn a_run_cancelled_by_hand_ends_several_started_jobs_at_once_and_is_not_a_finding() {
-    // Given run 70 whose three running jobs were all cancelled together, and run 71 with one running job cancelled alone
-    let rows = [
-        group_job("70", "integration-tests (1/4)", "k1", 100, 40, "cancelled"),
-        group_job("70", "integration-tests (2/4)", "k2", 100, 41, "cancelled"),
-        group_job("70", "core-tests (1/2)", "k3", 100, 40, "cancelled"),
-        group_job("71", "integration-tests (1/4)", "k4", 100, 40, "cancelled"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("operator-cancel", &rows);
-
-    // Then only the lone kill of run 71 is named
-    assert_eq!(kinds(&out), ["cancelled-while-running"], "{out}");
-    assert!(out["findings"][0]["message"].as_str().unwrap().contains("run 71"), "{out}");
-}
-
-#[test]
-fn two_workflows_that_plan_the_same_shard_key_run_side_by_side_and_are_not_one_group() {
-    // Given core-tests (1/2) of two workflows recorded under their own full group strings (the same shard key `none`), running at the same time
-    let rows = [
-        group_job("70", "core-tests (1/2)", "hosted-core-tests-CI core-1-none", 100, 300, "success"),
-        group_job("71", "core-tests (1/2)", "hosted-core-tests-CI mobile-1-none", 120, 300, "success"),
-    ];
-
-    // When the audit runs
-    let out = audit_groups("two-workflows", &rows);
-
-    // Then nothing is found
-    assert_eq!((kinds(&out), out["ok"].clone()), (Vec::<String>::new(), json!(true)), "{out}");
-}
-
-#[test]
-fn jobs_of_different_groups_that_run_side_by_side_and_a_ledger_with_no_groups_are_clean() {
-    // Given overlapping jobs in different groups, and a job with no group
-    let mut ungrouped = group_job("72", "lint", "x", 100, 300, "success");
-    ungrouped["group_key"] = Value::Null;
-    let rows = [group_job("70", "integration-tests (1/4)", "k1", 100, 300, "success"), group_job("71", "integration-tests (2/4)", "k2", 120, 300, "success"), ungrouped];
-
-    // When the audit runs
-    let out = audit_groups("clean", &rows);
-
-    // Then nothing is found
-    assert_eq!((kinds(&out), out["ok"].clone()), (Vec::<String>::new(), json!(true)), "{out}");
-}
-
-#[test]
-fn a_task_run_again_under_a_hash_another_run_already_ran_is_the_duplicate_the_single_flight_should_prevent() {
-    // Given run 70 ran app:t under hash h1, the task was replayed from the cache under another hash before, and run 77 runs app:t under h1 as well
-    let now = BASE * 1000;
-    let earlier = [earlier_task("69", now - 20_000, "app:t", "h0", "hit", 50), earlier_task("70", now - 10_000, "app:t", "h1", "ran", 80_000)];
-    let github = audit_github(&timed_job(500, "flow-tests", "success", 600), &ledger_line(&[("app:t", "h1", "ran", 82_000)]), &[]);
-
-    // When the audit runs
-    let r = Audit::new("duplicate", &earlier, "app\n", json!({})).run(&github, true);
-
-    // Then the duplicate is a correctness finding naming the earlier run
-    let out = last_json(&r);
-    assert_eq!(kinds(&out), ["should-have-hit"], "{out}");
-    let f = &out["findings"][0];
-    assert!(f["message"].as_str().unwrap().contains("run 70") && f["hard"] == json!(true), "{out}");
-}
-
-#[test]
-fn an_audit_whose_workflow_cannot_be_listed_exits_0_with_no_runs_and_says_so() {
-    // Given a GitHub that answers 404 for the CI workflow
-    let github = Github::start();
-    github.server.routes(&[
-        ("GET /repos/o/r/actions/workflows/ci-compiled-graph.yml/runs?branch=dev&status=completed&per_page=50", MockReply::json(404, json!({ "message": "Not Found" }))),
-    ]);
-    // When the audit runs
-    let r = Audit::new("no-hosted", &[], "", json!({})).run_with(&github, &["--dry-run", "--since", &(BASE - 1000).to_string()]);
-    // Then no run is judged, the exit code is 0 and a note names the workflow that could not be listed
-    let out = last_json(&r);
-    let notes = out["notes"].to_string();
-    assert_eq!((r.exit_code, out["runs"].as_array().unwrap().len()), (0, 0), "{}{}", r.stdout, r.stderr);
-    assert!(notes.contains("ci-compiled-graph.yml"), "{notes}");
 }
 
 #[test]
@@ -1024,11 +592,15 @@ fn preflight_names_every_check_that_failed_and_what_to_do_about_it() {
     // Then it fails, naming the checks that failed, each with what to do
     assert_eq!(r.exit_code, 1, "{}{}", r.stdout, r.stderr);
     let failed: Vec<&str> = out["failed"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert!(failed.contains(&"github") && failed.contains(&"svc") && failed.contains(&"build-cache"), "{out}");
+    assert!(failed.contains(&"ci-host") && failed.contains(&"svc") && failed.contains(&"build-cache"), "{out}");
     assert!(out["checks"].as_array().unwrap().iter().filter(|c| c["ok"] == false).all(|c| !c["next"].as_str().unwrap().is_empty()), "{out}");
 }
 
 fn build_cache_check(stores: &str) -> Value {
+    build_cache_check_with(stores, &std::env::var("PATH").unwrap())
+}
+
+fn build_cache_check_with(stores: &str, path: &str) -> Value {
     let github = Github::start();
     github.server.routes(&[("GET /rate_limit", MockReply::json(200, json!({ "resources": { "core": { "remaining": 4000 } } })))]);
     let r = run_wf(
@@ -1039,6 +611,7 @@ fn build_cache_check(stores: &str) -> Value {
             .env("GITHUB_RUN_ID", "77")
             .env("GITHUB_SHA", SHA)
             .env("GITHUB_API_URL", &github.url())
+            .env("PATH", path)
             .env("BUILD_CACHE_READ_STORES", stores)
             .env("BUILD_CACHE_WRITE_STORES", stores)
             .env("BUILD_CACHE_READ_PAR_URL", "")
@@ -1079,6 +652,22 @@ fn preflight_warns_but_does_not_fail_when_one_of_two_declared_stores_is_down() {
     let text = check.to_string();
     assert!(text.contains("1 of 2 stores answered") && text.contains("par+http://127.0.0.1:9") && !text.contains("LINK-SECRET"), "{check}");
     assert_eq!(check["required"], false, "{check}");
+}
+
+#[test]
+fn given_no_declared_store_needs_a_login_when_the_preflight_runs_then_the_login_tool_is_never_started() {
+    // Given one store that is a directory, and an `az` that writes down every call
+    let dir = tempfile::tempdir().unwrap();
+    let calls = dir.path().join("az-calls");
+    create_sh_stub(&dir.path().join("az"), &format!("echo \"$*\" >> '{}'", calls.display()));
+    let path = format!("{}:{}", dir.path().display(), std::env::var("PATH").unwrap());
+
+    // When the preflight runs
+    let check = build_cache_check_with(&format!("file://{}/store", dir.path().display()), &path);
+
+    // Then the store passed its probe and no call was written down
+    assert_eq!(check["ok"], true, "{check}");
+    assert!(!calls.exists(), "{}", std::fs::read_to_string(&calls).unwrap_or_default());
 }
 
 #[test]
@@ -1184,9 +773,6 @@ fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_re
     ]);
     github.server.routes(&[
         ("GET /repos/o/r/pulls?head=o:dev&state=open&per_page=1", MockReply::json(200, json!([{ "number": 7, "head": { "sha": SHA } }]))),
-        (&format!("GET /repos/o/r/actions/runs?head_sha={SHA}&per_page=100"), MockReply::json(200, json!({ "workflow_runs": [
-            { "id": 77, "name": "mobile_core+lint+pre-release-testing", "status": "in_progress" }
-        ] }))),
         (&format!("GET {PR_COMMENTS}?per_page=100&page=1"), MockReply::json(200, comments)),
         ("PATCH /repos/o/r/issues/comments/9001", MockReply::json(200, json!({ "id": 9001 }))),
         ("DELETE /repos/o/r/issues/comments/8000", MockReply::json(204, json!({}))),
@@ -1198,12 +784,12 @@ fn given_a_new_pull_request_link_when_ci_reports_then_it_updates_the_link_and_re
     assert_eq!((github.sent("PATCH").len(), github.sent("POST").len(), github.sent("DELETE").len()), (1, 0, 1));
     let body = posted_body(&github.sent("PATCH")[0]);
     assert!(body.starts_with("<!-- ci-live:ci-observatory run:77 -->"));
-    assert!(body.contains("1 active") && body.contains(&format!("#/commit/{SHA}")));
+    assert!(body.contains(&SHA[..7]) && body.contains("(https://nuesslerm.github.io/mobile-learning-app/dashboards/ci)"), "{body}");
 }
 
 #[test]
 fn given_the_dashboard_comment_when_a_job_of_a_running_run_starts_then_it_spends_no_api_call() {
-    // Given a run whose pull request carries the dashboard comment (its counts change only when a run starts or ends)
+    // Given a run whose pull request carries the dashboard comment (a link that changes only when a run starts or ends)
     let github = Github::start();
 
     // When a job in the middle of the run refreshes the live comment
@@ -1309,16 +895,15 @@ fn a_filling_runner_volume_loses_what_can_be_rebuilt_and_nothing_else_and_an_emp
     let _ = std::fs::remove_dir_all(&root);
 }
 
-const SICK_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=nx hits=3 misses=1 puts=4 skipped=0 requests=9 bytes=10 degraded=no seeded_checked=4 seeded_present=3
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=warn source=ci-cache msg=\"cache.put.dropped\" kind=sccache dropped=3 quota_exceeded=3 error_class=quota-exceeded error_status=400
-2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=75.2
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=5 replayed=0 replay_ratio=0.00
-2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"
-";
+const SICK_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"error","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":3}}}
+2026-10-23T10:00:09.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":3,"puts":0,"droppedPuts":3}}
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=5 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg="cache.shim.disabled" reason="WF_BLOB_CACHE=off"
+"#;
 
-const HEALTHY_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=info source=ci-cache msg=\"cache.run\" kind=nx hits=3 misses=1 puts=4 skipped=0 requests=9 bytes=10 degraded=no seeded_checked=4 seeded_present=4
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=0 replayed=5 replay_ratio=1.00
-";
+const HEALTHY_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"targets","outcome":"ok","store":{"hits":3,"misses":1,"puts":4,"seeded":{"checked":4,"present":4}}}
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=0 replayed=5 replay_ratio=1.00
+"#;
 
 fn health_wf(github: &Github, event: &str) -> RunResult {
     health_wf_with(github, event, &[])
@@ -1334,7 +919,6 @@ fn health_wf_with(github: &Github, event: &str, extra: &[(&str, &str)]) -> RunRe
         .env("GITHUB_SERVER_URL", "https://github.com")
         .env("GITHUB_REF_NAME", "dev")
         .env("GITHUB_EVENT_NAME", event)
-        .env("WF_CI_PUSH_GATE", "on")
         .env("WF_CI_LOG_CACHE", &log_cache())
         .env("NO_PROXY", "127.0.0.1")
         .env("no_proxy", "127.0.0.1");
@@ -1346,7 +930,7 @@ fn health_wf_with(github: &Github, event: &str, extra: &[(&str, &str)]) -> RunRe
 
 #[test]
 fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_passes_a_healthy_one() {
-    // Given a green run whose flow-tests job logged a lost write, refused sccache writes, a 75 s pnpm save, a stage that replayed nothing
+    // Given a green run whose flow-tests job logged a lost write, dropped compiler writes, a stage that replayed nothing
     // and a disabled shim
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
@@ -1359,7 +943,7 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     let out = last_json(&r);
     assert_eq!((r.exit_code, out["ok"].clone()), (1, json!(false)), "{}{}", r.stdout, r.stderr);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "replayed-nothing", "seeded-lost"], "{out}");
+    assert_eq!(kinds, ["rejected-write", "seeded-lost"], "{out}");
     let seeded = out["findings"].as_array().unwrap().iter().find(|f| f["kind"] == "seeded-lost").unwrap();
     assert!(seeded["job"] == "flow-tests" && seeded["detail"].as_str().unwrap().contains("seeded 3 of 4"), "{out}");
     assert!(out["notes"][0].as_str().unwrap().contains("WF_BLOB_CACHE=off"), "{out}");
@@ -1368,7 +952,7 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     let other = health_wf(&github, "pull_request");
     // Then a stage that replayed nothing is no problem there, the others still are
     let kinds: Vec<String> = last_json(&other)["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap().to_string()).collect();
-    assert_eq!(kinds, ["pnpm-save-slow", "rejected-write", "seeded-lost"]);
+    assert_eq!(kinds, ["rejected-write", "seeded-lost"]);
 
     // Given a run whose cache did everything it should
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), HEALTHY_LOG);
@@ -1379,58 +963,48 @@ fn the_cache_health_verb_fails_a_run_whose_layers_lost_or_refused_writes_and_pas
     assert_eq!(out["stages"][0], json!({ "job": "flow-tests", "stage": "flow-tests", "replayed": 5, "tasks": 5 }));
 }
 
-fn typecheck_log(task: &str) -> String {
-    format!("2026-10-23T10:00:08.0000000Z wf: nx ledger {{\"tasks\":[{{\"task\":\"{task}\",\"hash\":\"12495670247005852844\",\"outcome\":\"ran\",\"ms\":1260,\"passed\":true}}]}}
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"nx.stage.summary\" stage=typecheck-lint-unit-tests target=typecheck ran=1 replayed=0 replay_ratio=0.00
-")
-}
-
 #[test]
-fn the_cache_health_verb_does_not_blame_the_gate_for_a_docs_only_push_whose_only_task_is_the_workspace_root_typecheck() {
-    // Given a push to dev that changed only docs, so the stage's one task is the workspace root's typecheck and it ran, not replayed
+fn given_a_job_with_two_cache_sessions_when_reported_then_target_and_compiler_counters_are_counted_once() {
+    // Given a job that ended a target session with one lost and one refused write, and a compiler session
     let github = Github::start();
-    let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "typecheck-lint-unit-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
-    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &typecheck_log("expo-hello-world-app-2-workspace:typecheck"));
+    let jobs = json!([job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
+    let session = |kind: &str, outcome: &str, store: Value, compiler: Value| json!({
+        "msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":kind,"outcome":outcome,
+        "durationMs":100,"runId":"77","runAttempt":1,"job":"flow-tests","commit":SHA,
+        "store":store,"compiler":compiler,"webdav":null
+    });
+    let targets = session("targets", "error", json!({"hits":1,"misses":3,"puts":2,"quotaExceeded":1,"seeded":{"checked":2,"present":1}}), Value::Null);
+    let compiler = session("compiler", "ok", json!({"hits":99,"misses":1,"puts":3}), json!({"hits":8,"misses":0,"writeErrors":0}));
+    let log = format!("2026-10-23T10:00:08.3000000Z crate-pipeline: {targets}\n2026-10-23T10:00:08.4000000Z crate-pipeline: {compiler}\n");
+    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &log);
 
-    // When the health of the push is asked
-    let r = health_wf(&github, "push");
+    // When the run is reported
+    let comment = github.comment_wf(&["--dry-run"]);
 
-    // Then no replayed-nothing finding is raised, and the stage is still reported
-    let out = last_json(&r);
-    assert_eq!((r.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", r.stdout, r.stderr);
-    assert_eq!(out["stages"][0], json!({ "job": "typecheck-lint-unit-tests", "stage": "typecheck-lint-unit-tests", "replayed": 0, "tasks": 1 }));
+    // Then each counter stands once, and the compiler's store traffic is not taken for its hits
+    assert_eq!(comment.exit_code, 0, "{}{}", comment.stdout, comment.stderr);
+    let body = last_json(&comment);
+    assert!(body["body"].as_str().unwrap().contains("build cache 25% (1/4) · targets replayed - · compiler cache 100% (8/8)"), "{body}");
 
-    // Given the same stage whose one task is a package's typecheck, which the gate does seed
-    github.serve_log(&jobs, json!([]), json!([]), created(), updated(), &typecheck_log("mla-tamagui:typecheck"));
-
-    // When the health is asked again
-    let blamed = health_wf(&github, "push");
-
-    // Then the stage that replayed nothing is a replayed-nothing finding
-    let out = last_json(&blamed);
-    let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!((blamed.exit_code, kinds), (1, vec!["replayed-nothing"]), "{out}");
-
-    // Given a repo whose pre-push hook seeds nothing (WF_CI_PUSH_GATE=off), and the same stage that replayed nothing
-    let unseeded = health_wf_with(&github, "push", &[("WF_CI_PUSH_GATE", "off")]);
-
-    // Then there is no replayed-nothing finding to blame the gate for
-    let out = last_json(&unseeded);
-    assert_eq!((unseeded.exit_code, out["findings"].clone()), (0, json!([])), "{}{}", unseeded.stdout, unseeded.stderr);
+    // And its health names the refused and the lost write
+    let health = health_wf(&github, "push");
+    let health_body = last_json(&health);
+    assert_eq!(health.exit_code, 1, "{}{}", health.stdout, health.stderr);
+    let findings = health_body["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "rejected-write" && f["detail"].as_str().unwrap().contains("Object Storage is full")), "{health_body}");
+    assert!(findings.iter().any(|f| f["kind"] == "seeded-lost" && f["detail"].as_str().unwrap().contains("targets seeded 1 of 2")), "{health_body}");
 }
 
-const COLD_LOG: &str = "2026-10-23T10:00:08.0000000Z ts=1793000000 level=warn source=ci-cache msg=\"cache.run\" kind=sccache hits=0 misses=0 puts=0 skipped=9 requests=0 bytes=0 degraded=unreachable seeded_checked=0 seeded_present=0
-2026-10-23T10:00:09.0000000Z ts=1793000001 level=info source=ci-cache msg=\"cache.save\" kind=pnpm verb=save done=true bytes=100 reason=\"\" seconds=3.0 error_class=rejected error_status=503
-2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=cargo-flow ran=4 replayed=0 replay_ratio=0.00
-2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg=\"nx.stage.summary\" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
-2026-10-23T10:00:12.0000000Z ts=1793000004 level=warn source=ci-cache msg=\"drift.report\" compared=10 drifted=2 causes=\"env\"
-wf: build cache {\"degraded\":\"budget\",\"droppedPuts\":0}
-";
+const COLD_LOG: &str = r#"2026-10-23T10:00:08.0000000Z {"msg":"cache.session.finished","source":"ci-cache","schemaVersion":1,"kind":"compiler","outcome":"error","store":{"hits":0,"misses":0,"puts":0,"skipped":9,"degraded":"unreachable"}}
+2026-10-23T10:00:10.0000000Z ts=1793000002 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=flow ran=4 replayed=0 replay_ratio=0.00
+2026-10-23T10:00:11.0000000Z ts=1793000003 level=info source=ci-cache msg="targets.summary" stage=flow-tests target=test:flow ran=0 replayed=6 replay_ratio=1.00
+"#;
 
 #[test]
-fn the_cache_health_verb_names_a_cold_layer_and_drift_and_judges_a_stage_by_all_its_kinds_and_a_save_by_what_it_stored() {
-    // Given a push to dev whose logs hold a cold sccache, a budget-degraded shim line, a drift report, a pnpm save that stored fine
-    // after a 503 on an earlier lookup, and a stage whose cargo kind replayed nothing while its other kind replayed everything
+fn the_cache_health_verb_names_a_cold_layer_and_judges_a_stage_by_all_its_kinds() {
+    // Given a push to dev whose logs hold a cold compiler cache and a stage whose cargo kind replayed nothing while its other kind
+    // replayed everything
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), COLD_LOG);
@@ -1438,13 +1012,12 @@ fn the_cache_health_verb_names_a_cold_layer_and_drift_and_judges_a_stage_by_all_
     // When the health is asked
     let r = health_wf(&github, "push");
 
-    // Then the cold layer and the drift are findings, and neither the stored save nor the half-replayed stage is
+    // Then the cold layer is a finding, and the half-replayed stage is not
     let out = last_json(&r);
     let kinds: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap()).collect();
-    assert_eq!((r.exit_code, kinds), (1, vec!["degraded", "drift"]), "{out}");
+    assert_eq!((r.exit_code, kinds), (1, vec!["degraded"]), "{out}");
     let degraded = out["findings"][0]["detail"].as_str().unwrap();
     assert!(degraded.contains("unreachable"), "{out}");
-    assert!(out["findings"][1]["detail"].as_str().unwrap().contains("2 of 10"), "{out}");
     assert_eq!(out["stages"][0], json!({ "job": "flow-tests", "stage": "flow-tests", "replayed": 6, "tasks": 10 }));
 }
 
@@ -1479,12 +1052,12 @@ fn the_cache_health_verb_uses_published_cache_events_when_github_is_unavailable(
     let ledger = tempfile::tempdir().unwrap();
     let job = ledger.path().join("ci-db-core-tests-4");
     std::fs::create_dir(&job).unwrap();
-    let db = wf_bucket::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
+    let db = ci_database::ci_db::open_ledger(&job.join("rows.sqlite")).unwrap();
     db.execute_batch(
         "INSERT INTO CI_METRIC (RUN_ID, TS, METRIC, SCOPE, NAME, VALUE) VALUES
            ('77', 1, 'ci.cache.degraded', 'nx', 'credential', 1),
-           ('77', 2, 'ci.nx.tasks', 'flow-tests', 'hit', 3),
-           ('77', 3, 'ci.nx.tasks', 'flow-tests', 'ran', 1),
+           ('77', 2, 'ci.targets.count', 'flow-tests', 'hit', 3),
+           ('77', 3, 'ci.targets.count', 'flow-tests', 'ran', 1),
            ('76', 4, 'ci.cache.degraded', 'metro', 'unreachable', 1);
          INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, JOB, STAGE, SHARD, LAYER, PHASE, MATCH_KIND, OUTCOME, REASON)
          VALUES ('77', 5, 'core-tests', 'core-tests', '4/6', 'pnpm', 'restore', 'none', 'error', 'HTTP 503');",
@@ -1529,33 +1102,19 @@ fn a_cache_restore_that_failed_turns_the_cache_health_check_red_and_names_the_la
 }
 
 #[test]
-fn the_comment_lists_each_failed_restore_under_cache_problems_the_reasons_tasks_ran_and_the_replay_rate_per_stage() {
-    // Given a finished run whose job log holds a failed restore and a skipped save, the jobs' databases of this run, and a sealed history of an earlier run
+fn the_comment_lists_each_failed_restore_once_under_cache_problems() {
+    // Given a finished run whose job log holds a failed restore
     let github = Github::start();
     let jobs = json!([job(500, "plan", "success", "2026-10-23T10:00:20Z", json!([])), job(501, "flow-tests", "success", "2026-10-23T10:02:00Z", json!([]))]);
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), RESTORE_FAILED_LOG);
-    let f = crate::ci_cache_misses::Fixture::new("70", "77");
-    let ledgers = f.ledgers().display().to_string();
-    let sealed = f.sealed().display().to_string();
 
     // When the report job builds the comment
-    let body = dry_body(&github, &[("CI_DB_KEY", crate::ci_cache_misses::KEY), ("WF_CI_SEALED_FILE", sealed.as_str()), ("WF_CI_LEDGERS", ledgers.as_str())]);
+    let body = dry_body(&github, &[]);
 
-    // Then the Cache problems block has the failed restore with its layer, job, key and reason (once, though the database holds it too), and the skipped save
+    // Then the Cache problems block has the restore with its layer, job, key and reason
     let block = under(&body, "### Cache problems");
     assert!(block.contains("🔴 **1 cache restore or save failed**"), "{block}");
-    assert!(block.contains("| nx | flow-tests | restore failed | `nx-integration-tests-3of4-Linux-X64-Pipeline-77-1` | Failed to restore: HTTP 503 |"), "{block}");
-    assert!(block.contains("| nx | flow-tests | save skipped, results left behind |") && block.contains("3 task(s) ran and passed, and their results are not saved"), "{block}");
-    assert_eq!(block.matches("| restore failed |").count(), 1, "{block}");
-
-    // And it breaks down why tasks ran, with the seconds each reason cost and the never-stored ones unmarked
-    assert!(block.contains("🔴 **6 of 8 task(s) that ran had their hash executed before (60 s lost)**"), "{block}");
-    assert!(block.contains("| 🔴 earlier-save-skipped | 1 | 10 s |") && block.contains("| 🔴 restore-failed | 1 | 10 s |") && block.contains("| never-stored | 1 | 10 s |"), "{block}");
-
-    // And the cache section shows, per stage, the replay over the last runs split into inputs changed and exact hash seen before
-    let cache = under(&body, "### 🗄️ Cache");
-    assert!(cache.contains("**Nx replay per stage over the last 20 runs**"), "{cache}");
-    assert!(cache.contains("| core-tests | 11 | 9% | 6 | 🔴 20% (1 of 5) |"), "{cache}");
+    assert_eq!(block.matches("| nx | flow-tests | restore failed | `nx-integration-tests-3of4-Linux-X64-Pipeline-77-1` | Failed to restore: HTTP 503 |").count(), 1, "{block}");
 }
 
 #[test]
@@ -1597,7 +1156,7 @@ fn the_live_comment_has_a_cache_health_section_naming_the_problems_and_a_healthy
     github.serve_log(&jobs, json!([]), json!([]), created(), updated(), HEALTHY_LOG);
     github.comment_wf_with(&[], &[("GITHUB_STEP_SUMMARY", clean.to_str().unwrap())]);
     let report = std::fs::read_to_string(&clean).unwrap();
-    assert!(report.contains("🟢 Healthy") && report.contains("Nx replayed 5 of 5"), "{report}");
+    assert!(report.contains("🟢 Healthy") && report.contains("Targets replayed 5 of 5"), "{report}");
 }
 
 #[test]
@@ -1705,25 +1264,6 @@ fn the_live_comment_of_a_called_workflow_shows_a_sharded_job_by_its_own_name() {
     let body = posted_body(&github.sent("POST")[0]);
     assert!(body.contains("flow-tests (2/4)") && body.contains("in: Flow tests") && body.contains("clis"), "{body}");
     assert!(!body.contains("run / "), "{body}");
-}
-
-#[test]
-fn the_audit_of_a_called_workflow_judges_a_job_by_its_own_name_and_never_judges_its_report_jobs() {
-    // Given a run of the shared workflow where a sharded job waited fifteen minutes for a runner, and the run's report job waited as long
-    let mut waited = timed_job(500, "run / flow-tests (2/4)", "success", 1500);
-    waited["started_at"] = json!(iso(BASE + 900));
-    let mut report = timed_job(501, "run / report", "success", 1500);
-    report["started_at"] = json!(iso(BASE + 900));
-    let github = audit_github_of(&[waited, report], "ok\n", &[]);
-
-    // When the audit judges the run
-    let r = Audit::new("called", &[], "", json!({})).run(&github, true);
-
-    // Then only the sharded job's wait is reported, under its own name
-    let out = last_json(&r);
-    let waits: Vec<&Value> = out["findings"].as_array().unwrap().iter().filter(|b| b["kind"] == "runner-wait").collect();
-    assert_eq!(waits.len(), 1, "{out}");
-    assert_eq!(waits[0]["subject"], "flow-tests (2/4)", "{out}");
 }
 
 // ---- one comment per workflow: converging duplicates and pruning old heads ----
@@ -2134,13 +1674,13 @@ fn the_runner_table_states_the_sampled_cores_and_memory_not_two_cores() {
 
 fn cache_log(stage: &str) -> String {
     format!(
-        "2026-10-23T10:00:07.0000000Z ts=1 level=info source=ci-cache msg=\"nx.stage.summary\" stage={stage} ran=3 replayed=0\n2026-10-23T10:00:08.0000000Z ts=2 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"\n"
+        "2026-10-23T10:00:07.0000000Z ts=1 level=info source=ci-cache msg=\"targets.summary\" stage={stage} ran=3 replayed=0\n2026-10-23T10:00:08.0000000Z ts=2 level=warn source=ci-cache msg=\"cache.shim.disabled\" reason=\"WF_BLOB_CACHE=off\"\n"
     )
 }
 
 #[test]
-fn eleven_jobs_that_replayed_nothing_are_one_row_with_the_job_count_and_the_disabled_shim_is_one_note() {
-    // Given eleven jobs whose logs say the stage replayed nothing and the shim was off
+fn a_disabled_shared_cache_in_eleven_jobs_is_one_note_with_the_job_count() {
+    // Given eleven jobs whose logs say the shared cache was off
     let jobs: Vec<Value> = (0..11).map(|i| timed_job(500 + i, &format!("flow-tests ({}/11)", i + 1), "success", 100)).collect();
     let github = Github::start();
     let mut routes = vec![("GET /repos/o/r/actions/runs/77/jobs?per_page=100&page=1".to_string(), MockReply::json(200, json!({ "total_count": 11, "jobs": jobs })))];
@@ -2149,17 +1689,12 @@ fn eleven_jobs_that_replayed_nothing_are_one_row_with_the_job_count_and_the_disa
     }
     github.server.routes(&routes.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
 
-    // When the push gate is off for the hosted stages
-    let off = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev"), ("WF_CI_PUSH_GATE", "off")]);
-    // Then there is no replayed-nothing row and the shim is one note with the count
-    assert!(!off.contains("replayed-nothing"), "{off}");
-    assert_eq!(off.matches("The shared build cache is off").count(), 1, "{off}");
-    assert!(off.contains("in 11 jobs"), "{off}");
+    // When the comment is written
+    let body = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev")]);
 
-    // and with the gate on, one row with the job count
-    let on = dry_body(&github, &[("GITHUB_EVENT_NAME", "push"), ("GITHUB_REF_NAME", "dev"), ("WF_CI_PUSH_GATE", "on")]);
-    assert_eq!(on.matches("| replayed-nothing |").count(), 1, "{on}");
-    assert!(on.contains("| replayed-nothing | 11 jobs |"), "{on}");
+    // Then the disabled cache is one note with the count
+    assert_eq!(body.matches("The shared build cache is off").count(), 1, "{body}");
+    assert!(body.contains("in 11 jobs"), "{body}");
 }
 
 fn results_file(units: &[(&str, &str)]) -> String {
@@ -2221,7 +1756,7 @@ fn the_report_has_a_headline_with_wall_runner_seconds_peak_jobs_efficiency_the_c
     ]);
 
     // When the report is built
-    let body = dry_body(&github, &[("WF_CI_CORE_SHARD_KEYS", "[\"\",\"k1\",\"k2\"]"), ("GITHUB_WORKFLOW", "CI core")]);
+    let body = dry_body(&github, &[]);
 
     // Then the headline carries the profile's numbers, and the verdict names the critical path, the wait and the fixed cost
     assert!(body.contains("wall 10m 00s · runner time 23m 20s"), "{body}");
@@ -2229,7 +1764,7 @@ fn the_report_has_a_headline_with_wall_runner_seconds_peak_jobs_efficiency_the_c
     assert!(body.contains("The critical path is plan &gt; core-tests (1/2) (10m 00s, 100% of the wall time)"), "{body}");
     assert!(body.contains("Jobs waited 3m 00s for a runner in total, 45s at worst"), "{body}");
     assert!(body.contains("| setup-job | 2m 40s | 4 | 40s |"), "{body}");
-    assert!(body.contains("core-tests (1/2) queued 45s; its concurrency group is `hosted-core-tests-CI core-1-k1`") && body.contains("plan waited 45s for a runner"), "{body}");
+    assert!(body.contains("core-tests (1/2) waited 45s for a runner") && body.contains("plan waited 45s for a runner"), "{body}");
 }
 
 #[test]
@@ -2272,8 +1807,8 @@ const LAST_SHA: &str = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
 const DB_KEY: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 /// The run profile the fixtures store: `jobs` jobs, the critical path through `path`.
-fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> wf_bucket::ci_db::RunProfile {
-    wf_bucket::ci_db::RunProfile {
+fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, path: &str) -> ci_database::ci_db::RunProfile {
+    ci_database::ci_db::RunProfile {
         run: run.into(),
         workflow: workflow.into(),
         wall_s: wall,
@@ -2289,16 +1824,16 @@ fn stored_profile(run: &str, workflow: &str, wall: f64, queue: f64, jobs: i64, p
     }
 }
 
-fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> wf_bucket::ci_db::JobRow {
-    wf_bucket::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
+fn stored_job(run: &str, sha: &str, ts: i64, job: &str, secs: i64, conclusion: &str) -> ci_database::ci_db::JobRow {
+    ci_database::ci_db::JobRow { run: run.into(), sha: sha.into(), ts, kind: "push".into(), job: job.into(), secs, queued: 0, conclusion: Some(conclusion.into()), started: None, group_key: None, step: None, excerpt: None, queued_s: None, runner: None }
 }
 
-fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> wf_bucket::ci_db::StepRow {
-    wf_bucket::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
+fn stored_step(run: &str, job: &str, no: i64, step: &str, secs: i64) -> ci_database::ci_db::StepRow {
+    ci_database::ci_db::StepRow { run: run.into(), job: job.into(), step_no: no, step: step.into(), started: Some(0), completed: Some(0), duration_s: Some(secs), conclusion: Some("success".into()) }
 }
 
-fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
-    wf_bucket::ci_db::JobResources {
+fn stored_sampler(run: &str, job: &str) -> ci_database::ci_db::JobResources {
+    ci_database::ci_db::JobResources {
         run: run.into(), job: job.into(), cores: 4, samples: 20, cpu_avg: 40.0, cpu_p95: 80.0, cpu_max: 95.0, iowait_avg: 3.0, mem_avg_mb: 2000.0, mem_peak_mb: 3000.0, mem_total_mb: 16000.0, load1_max: 2.5, psi_cpu_max: 5.0, psi_mem_max: 6.0,
         psi_io_max: 7.0, read_mb: 10.0, write_mb: 20.0, duration_s: 100.0, idle_s: 30.0, saturated_s: 10.0, ..Default::default()
     }
@@ -2308,11 +1843,11 @@ fn stored_sampler(run: &str, job: &str) -> wf_bucket::ci_db::JobResources {
 fn sealed_history(dir: &std::path::Path, runs: &[(String, &str, f64, f64, i64, &str)]) -> String {
     let local = dir.join("rows.sqlite");
     for (run, workflow, wall, queue, ts, conclusion) in runs {
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
-        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, *queue, 2, "plan")).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &[stored_job(run, "abc", *ts, "plan", 5, conclusion)]).unwrap();
     }
     let sealed = dir.join("ci.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -2324,12 +1859,12 @@ type JobRun = (String, &'static str, f64, i64, Vec<(&'static str, i64)>);
 fn sealed_jobs(dir: &std::path::Path, runs: &[JobRun]) -> String {
     let local = dir.join("job-rows.sqlite");
     for (run, workflow, wall, ts, jobs) in runs {
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(run, workflow, *wall, 0.0, 2, "plan")).unwrap();
         let rows: Vec<_> = jobs.iter().map(|(name, secs)| stored_job(run, "abc", *ts, name, *secs, if *secs == 0 { "skipped" } else { "success" })).collect();
-        wf_bucket::ci_db::record_jobs_at(&local, &rows).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &rows).unwrap();
     }
     let sealed = dir.join("jobs.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
@@ -2355,7 +1890,7 @@ fn trend_run(github: &Github, workflow: &str) {
 }
 
 fn trend_body(github: &Github, sealed: &str, key: &str) -> String {
-    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
+    let r = github.comment_wf_with(&["--dry-run"], &[("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", "")]);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
     last_json(&r)["body"].as_str().unwrap_or_default().to_string()
 }
@@ -2371,19 +1906,19 @@ fn frame_comment_compares_this_job_with_history_before_its_ledger_is_merged() {
             "android.loopGrowthBytes": { "unit": "bytes", "median": memory, "min": memory, "max": memory, "values": [memory] }
         }
     });
-    let work = wf_bucket::ci_db::Working::from_sealed([7; 32], None).unwrap();
-    wf_bucket::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
+    let work = ci_database::ci_db::Working::detached().unwrap();
+    ci_database::frame_history::import(&work.path, &report("2026-12-01T10:00:00Z", 28.0, 0.0), Some("76"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let sealed = dir.path().join("history.sealed");
-    std::fs::write(&sealed, work.sealed().unwrap()).unwrap();
+    std::fs::write(&sealed, std::fs::read(&work.path).unwrap()).unwrap();
     let path = dir.path().join("ci-db-android-performance/rows.sqlite");
-    wf_bucket::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
+    ci_database::frame_history::import(&path, &report("2026-12-03T10:00:00Z", 25.0, -524288.0), Some("77"), Some("sdk-emulator-480x1040-60hz")).unwrap();
     let github = Github::start();
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({"id":77,"name":"mobile_build+publish"}))));
     let jobs = json!([job(501, "mobile_build / android-performance", "success", "2026-12-03T10:05:00Z", json!([]))]);
     github.serve(&jobs, json!([]), created(), updated());
     let result = github.comment_wf_with(&["--dry-run"], &[
         ("WF_CI_LABEL", "mobile_build+publish"), ("WF_CI_LEDGERS", dir.path().to_str().unwrap()),
-        ("WF_CI_SEALED_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
+        ("WF_CI_DB_FILE", sealed.to_str().unwrap()), ("CI_DB_KEY", DB_KEY),
     ]);
     let output = last_json(&result);
     let body = output["body"].as_str().unwrap();
@@ -2597,26 +2132,24 @@ fn a_workflow_with_fewer_than_three_runs_has_no_chart_and_other_workflows_jobs_a
 
 #[test]
 fn a_database_that_does_not_open_leaves_the_trend_out_and_the_rest_of_the_comment_as_it_was() {
-    // Given a sealed database with history, and a key that does not open it
+    // Given a file that is not a database
     let dir = tempfile::tempdir().unwrap();
     let runs: Vec<(String, &str, f64, f64, i64, &str)> = (0..5).map(|i| (format!("{}", 1000 + i), "backend_core+publish", 400.0, 10.0, 100 + i, "success")).collect();
     let sealed = sealed_history(dir.path(), &runs);
     let github = Github::start();
     trend_run(&github, "backend_core+publish");
 
-    // When the comment is previewed with the wrong key, and then for a run of a workflow that is not a hosted one
-    let unreadable = trend_body(&github, &sealed, &"08".repeat(32));
+    // When the comment is previewed from it, and then for a run of a workflow that is not a hosted one
+    let unreadable = trend_body(&github, &sealed, UNREADABLE_KEY);
     let not_hosted = {
         let other = Github::start();
         trend_run(&other, "CI core");
         trend_body(&other, &sealed, DB_KEY)
     };
 
-    // Then the trend is missing, the cache problems block says the reasons are unavailable and why, and the rest is the body a run outside the hosted workflows gets
+    // Then the trend is missing and the rest is the body a run outside the hosted workflows gets
     assert!(!unreadable.contains("Trend") && unreadable.contains("### Jobs"), "{unreadable}");
-    let notice = "\n\n_why tasks ran is unavailable: ci database: it does not open with CI_DB_KEY (another key, or changed)_";
-    assert!(unreadable.contains(notice), "{unreadable}");
-    assert_eq!(unreadable.replace(notice, ""), not_hosted);
+    assert_eq!(unreadable, not_hosted);
 }
 
 /// A sealed database of five successful earlier runs of backend_core (wall 400 s, no wait; setup 10 s, install 10 s and tests 80 s per job, so 20% overhead; shard
@@ -2626,20 +2159,20 @@ fn sealed_actions(dir: &std::path::Path) -> String {
 }
 
 /// `sealed_actions` with `more` run on the job-local database before it is merged (extra rows for the previous run, 14).
-fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &wf_bucket::ci_db::Connection)) -> String {
+fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &ci_database::ci_db::Connection)) -> String {
     let local = dir.join("actions-rows.sqlite");
-    let conn = wf_bucket::ci_db::Connection::open(&local).unwrap();
-    wf_bucket::ci_db::ensure_store(&local).unwrap();
+    let conn = ci_database::ci_db::Connection::open(&local).unwrap();
+    ci_database::ci_db::ensure_store(&local).unwrap();
     for i in 0..5 {
         let run = format!("{}", 10 + i);
-        wf_bucket::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
-        wf_bucket::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
+        ci_database::ci_db::record_run_profile_at(&local, &stored_profile(&run, "backend_core+publish", 400.0, 0.0, 1, "core-tests")).unwrap();
+        ci_database::ci_db::record_jobs_at(&local, &[stored_job(&run, LAST_SHA, BASE - 7300 + i, "plan", 5, "success")]).unwrap();
         let steps = [(1, "Set up job", 10, 1.0), (2, "Run ./.github/actions/install-test-deps", 10, 6.0), (3, "Flow tests", 80, 40.0)];
-        wf_bucket::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
-        let sampler = wf_bucket::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
-        wf_bucket::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
-        let step_resources = steps.map(|(no, step, secs, idle)| wf_bucket::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
-        wf_bucket::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
+        ci_database::ci_db::record_steps_at(&local, &steps.map(|(no, step, secs, _)| stored_step(&run, "core-tests (1/3)", no, step, secs))).unwrap();
+        let sampler = ci_database::ci_db::JobResources { workflow: "backend_core+publish".into(), runner: "GitHub Actions 3".into(), ..stored_sampler(&run, "core-tests-1") };
+        ci_database::ci_db::record_job_resources_at(&local, &[sampler]).unwrap();
+        let step_resources = steps.map(|(no, step, secs, idle)| ci_database::ci_db::StepResources { run: run.clone(), job: "core-tests (1/3)".into(), step_no: no, step: step.into(), duration_s: secs as f64, idle_s: idle, saturated_s: 0.0, iowait_avg: 2.0 });
+        ci_database::ci_db::record_step_resources_at(&local, &step_resources).unwrap();
         conn.execute(
             "INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES (?1, ?2, '1', 'backend_core+publish', 'core-tests', 'core-tests', '1of3', 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, ?3, 'Failed to restore: HTTP 503', NULL, NULL, NULL)",
             &[json!(run), json!(BASE - 7300 + i), json!(if i == 4 { "error" } else { "ok" })],
@@ -2653,14 +2186,14 @@ fn sealed_actions_with(dir: &std::path::Path, more: &dyn Fn(&std::path::Path, &w
     more(&local, &conn);
     drop(conn);
     let sealed = dir.join("actions.sealed").display().to_string();
-    let merged = run_wf(&["ci", "db", "merge", "--sealed-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
+    let merged = run_wf(&["ci", "db", "merge", "--db-file", &sealed, &local.display().to_string()], &RunOpts::default().env("CI_DB_KEY", DB_KEY));
     assert_eq!(merged.exit_code, 0, "{}{}", merged.stdout, merged.stderr);
     sealed
 }
 
 /// Run 77 of backend_core+publish: plan for 100 s, then core-tests (1/3) from 100 s to 520 s with six steps (30 s setup, 100 s install, 60 s nx-cache, 200 s tests, 10 s and 20 s
-/// of teardown), the sampler's file for it (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
-/// its Nx ledger (four tasks: three replayed, one ran). Returns the directory holding both.
+/// of teardown) on the runner the sampler's file for it names (CPU idle but for the first 110 s of the tests and the last 90 s of them idle again; 12% I/O wait; a 45% I/O pressure peak) and
+/// its target ledger (four tasks: three replayed, one ran). Returns the directory holding both.
 fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let at = |s: i64| iso(BASE + s);
     let mut plan = job(500, "plan", "success", &at(100), json!([]));
@@ -2668,7 +2201,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
     let timeline = [("Set up job", 100, 130), ("Run ./.github/actions/install-test-deps", 130, 230), ("Run ./.github/actions/nx-cache", 230, 290), ("Flow tests", 290, 490), ("Post Run ./.github/actions/nx-cache", 490, 500), ("Complete job", 500, 520)];
     let steps: Vec<Value> = if with_steps { timeline.iter().map(|(n, a, b)| json!({ "name": n, "conclusion": "success", "started_at": at(*a), "completed_at": at(*b) })).collect() } else { Vec::new() };
     let mut tests = job(501, "core-tests (1/3)", "success", &at(520), json!(steps));
-    (tests["created_at"], tests["started_at"]) = (json!(at(100)), json!(at(100)));
+    (tests["created_at"], tests["started_at"], tests["runner_name"]) = (json!(at(100)), json!(at(100)), json!("GitHub Actions 7"));
     github.extra.borrow_mut().push(("GET /repos/o/r/actions/runs/77".to_string(), MockReply::json(200, json!({ "id": 77, "name": "backend_core+publish", "run_started_at": at(0), "created_at": at(0) }))));
     github.serve(&json!([plan, tests]), json!([]), created(), updated());
 
@@ -2687,7 +2220,7 @@ fn actions_run(github: &Github, with_steps: bool) -> std::path::PathBuf {
         })
         .collect();
     std::fs::write(stats.join("stats-core-tests-1.jsonl"), samples.join("\n")).unwrap();
-    let conn = wf_bucket::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
+    let conn = ci_database::ci_db::open_ledger(&ledgers.join("rows.sqlite")).unwrap();
     for (task, outcome) in [("t0", "hit"), ("t1", "hit"), ("t2", "hit"), ("t3", "ran")] {
         conn.execute("INSERT INTO CI_TASK (RUN_ID, SHA, TS, JOB, TASK, HASH, OUTCOME, MS, PASSED, STARTED_MS, ENDED_MS, CPU_S) VALUES ('77', 'abc', 1, 'core-tests-1', ?1, ?1, ?2, 10, 1, 0, 0, 0.0)", &[json!(task), json!(outcome)]).unwrap();
     }
@@ -2700,7 +2233,7 @@ fn actions_body(github: &Github, dir: &std::path::Path, sealed: &str, key: &str)
 
 fn actions_body_with(github: &Github, dir: &std::path::Path, sealed: &str, key: &str, extra: &[(&str, &str)]) -> String {
     let (stats, ledgers, now) = (dir.join("runner-stats").display().to_string(), dir.join("ci-db").display().to_string(), iso(BASE));
-    let mut env = vec![("WF_CI_SEALED_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
+    let mut env = vec![("WF_CI_DB_FILE", sealed), ("CI_DB_KEY", key), ("WF_VM_STATS_URL", "http://127.0.0.1:9"), ("WF_TAILNET_SOCKS", ""), ("WF_CI_RUNNER_STATS_DIR", stats.as_str()), ("WF_CI_LEDGERS", ledgers.as_str()), ("WF_CI_NOW", now.as_str())];
     env.extend_from_slice(extra);
     let r = github.comment_wf_with(&["--dry-run"], &env);
     assert_eq!(r.exit_code, 0, "{}{}", r.stdout, r.stderr);
@@ -2757,7 +2290,7 @@ fn every_amber_or_red_signal_has_one_action_line_from_the_fixed_table_and_a_gree
     assert!(line("Idle share").starts_with("- 🔴 **Idle share 74%** (red; amber over 35, red over 55"), "{lines:?}");
     assert!(line("Idle share").contains("Most idle is in install steps: make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing."), "{lines:?}");
     assert!(line("I/O wait average").starts_with("- 🟠 **I/O wait average 12%**") && line("I/O wait average").contains("Worst: core-tests-1."), "{lines:?}");
-    assert!(line("Nx replay").starts_with("- 🟠 **Nx replay 25 points under**") && line("Nx replay").contains("skip the runner"), "{lines:?}");
+    assert!(line("Target replay").starts_with("- 🟠 **Target replay 25 points under**") && line("Target replay").contains("skip the runner"), "{lines:?}");
     // And the green signals say nothing, the 45% peak included (it lasted one sample), and no line tells to merge jobs
     assert!(!body.contains("Parallel efficiency") && !body.contains("Queue wait in total") && !body.contains("pressure"), "{body}");
     assert!(!this_run(&body, "### What to do").contains("merge"), "{body}");
@@ -2806,7 +2339,7 @@ fn a_run_with_no_step_rows_and_no_samples_has_a_none_idle_block_and_no_overhead_
 
     // When both comments are previewed, and the second again with a key that does not open the database
     let without = actions_body(&bare, &bare_dir, &sealed, DB_KEY);
-    let unreadable = actions_body(&full, &full_dir, &sealed, &"08".repeat(32));
+    let unreadable = actions_body(&full, &full_dir, &sealed, UNREADABLE_KEY);
 
     // Then the first has its idle heading over the table whose This run cell is a none sentence (no overhead line of its own, no loading text), and the previous run's
     // overhead stands in the Last run cell
@@ -2815,7 +2348,7 @@ fn a_run_with_no_step_rows_and_no_samples_has_a_none_idle_block_and_no_overhead_
     assert!(row.starts_with("| **Overhead** (setup, install, runner start and stop, teardown): 20% of all step seconds → (median 20% of the last 4 successful runs). |"), "{row}");
     // And with the database unreadable the idle block stays without its median, and the lines that need history (wall, replay) are left out while the idle one remains
     assert!(unreadable.contains("### Where the idle time is") && unreadable.contains("**Overhead** (setup, install, runner start and stop, teardown): 38% of all step seconds. |"), "{unreadable}");
-    assert!(!unreadable.contains("(median") && !unreadable.contains("**Wall time") && !unreadable.contains("**Nx replay"), "{unreadable}");
+    assert!(!unreadable.contains("(median") && !unreadable.contains("**Wall time") && !unreadable.contains("**Target replay"), "{unreadable}");
     assert!(unreadable.contains("**Idle share 74%**"), "{unreadable}");
 }
 
@@ -2927,12 +2460,12 @@ fn a_section_that_does_not_apply_is_in_no_render() {
         let jobs = if partial { json!([job(500, "plan", "success", &iso(BASE + 100), json!([])), queued]) } else { json!([job(500, "plan", "success", &iso(BASE + 100), json!([]))]) };
         github.serve(&jobs, json!([]), created(), updated());
         let sealed = sealed_actions(dir.path());
-        let body = dry_body(&github, &[("WF_CI_SEALED_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
+        let body = dry_body(&github, &[("WF_CI_DB_FILE", sealed.as_str()), ("CI_DB_KEY", DB_KEY), ("WF_CI_LABEL", "GitHub-hosted"), ("WF_VM_STATS_URL", "http://127.0.0.1:9")]);
         (body, partial)
     };
 
     // When it is rendered while it runs and when it is over, and a hosted run is rendered with a key that does not open its history
-    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", &"08".repeat(32)), partial);
+    let hosted = |partial| (skeleton_body(partial, "backend_core+publish", UNREADABLE_KEY), partial);
     for (body, partial) in [plain(true), plain(false)] {
         // Then neither has a trend (not a hosted workflow) or a VM section (a labelled pipeline), both have the runners heading (only the report job knows the sampler directory), and both keep the sections of every run
         let list = headings(&body);
@@ -2981,7 +2514,7 @@ const SPLIT: [&str; 6] = ["### What to do", "### 🗄️ Cache health", "### Cac
 
 #[test]
 fn the_last_run_half_is_filled_from_the_previous_runs_rows_while_this_run_waits_and_then_fills_in_place() {
-    // Given a run in progress of a workflow whose previous run (a commit two hours ago) left its steps, runner samples, Nx tasks and a failed cache restore in the database
+    // Given a run in progress of a workflow whose previous run (a commit two hours ago) left its steps, runner samples, targets and a failed cache restore in the database
     let labelled = [("WF_CI_LABEL", "GitHub-hosted")];
     let partial = skeleton_body_with(true, "backend_core+publish", DB_KEY, &labelled);
 
@@ -2991,12 +2524,12 @@ fn the_last_run_half_is_filled_from_the_previous_runs_rows_while_this_run_waits_
     for heading in SPLIT.iter().chain(&["### 🖥️ Runners during the run"]) {
         assert!(under(&partial, heading).contains(&label), "{heading} {partial}");
     }
-    // And the previous run's halves hold its numbers: the overhead against its own earlier runs, the red Nx replay, the runner of its job, the cache, the failed restore, the slow step
+    // And the previous run's halves hold its numbers: the overhead against its own earlier runs, the red Target replay, the runner of its job, the cache, the failed restore, the slow step
     assert!(under(&partial, "### Where the idle time is").contains("| **Overhead** (setup, install, runner start and stop, teardown): 20% of all step seconds → (median 20% of the last 4 successful runs). |"), "{partial}");
     assert!(under(&partial, "### Where the idle time is").contains("| Flow tests | core-tests (1/3) | 40s | 85% | test wait |"), "{partial}");
-    assert!(under(&partial, "### What to do").contains("- 🔴 **Nx replay 50 points under**"), "{partial}");
+    assert!(under(&partial, "### What to do").contains("- 🔴 **Target replay 50 points under**"), "{partial}");
     assert!(under(&partial, "### 🖥️ Runners during the run").contains("| 🔴 core-tests-1 | 40% | **95%** | 2.0 GB | **3.0 GB** (19%) | 2.5 | 20 |"), "{partial}");
-    assert!(under(&partial, "### 🗄️ Cache").contains("Nx tasks replayed 50% (2/4)"), "{partial}");
+    assert!(under(&partial, "### 🗄️ Cache").contains("targets replayed 50% (2/4)"), "{partial}");
     assert!(under(&partial, "### 🗄️ Cache health").contains("🔴 **1 problem(s)**") && under(&partial, "### 🗄️ Cache health").contains("the nx restore failed (Failed to restore: HTTP 503)"), "{partial}");
     assert!(under(&partial, "### Cache problems").contains("| nx | core-tests (1of3) | restore failed | `nx-key` | Failed to restore: HTTP 503 |"), "{partial}");
     assert!(under(&partial, "### Slowest steps per job").contains("| core-tests (1/3) | Flow tests 1m 20s<br>Run ./.github/actions/install-test-deps 10s |"), "{partial}");
@@ -3066,7 +2599,7 @@ fn a_workflow_with_no_previous_run_says_none_recorded_in_every_last_run_half_and
 
 #[test]
 fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_others() {
-    // Given a previous run that has a profile and jobs but no steps, samples, Nx tasks or cache events (rows never recorded)
+    // Given a previous run that has a profile and jobs but no steps, samples, targets or cache events (rows never recorded)
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_jobs(db.path(), &job_history_runs(3, "backend_core+publish", 10, &|_| vec![("plan", 60)]));
     let dir = actions_run(&github, true);
@@ -3085,11 +2618,11 @@ fn a_previous_run_with_rows_for_some_sections_only_says_none_recorded_in_the_oth
 #[test]
 fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_before_this_runs_do() {
     // Given a previous run with long halves (200 jobs of steps, 80 runners, tasks, failed restores), and runs of many jobs of their own
-    let more = |path: &std::path::Path, conn: &wf_bucket::ci_db::Connection| {
+    let more = |path: &std::path::Path, conn: &ci_database::ci_db::Connection| {
         let steps: Vec<_> = (0..200).map(|i| stored_step("14", &format!("core-tests ({i}/200)"), 1, "Flow tests", 90)).collect();
-        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        ci_database::ci_db::record_steps_at(path, &steps).unwrap();
         let samplers: Vec<_> = (0..80).map(|i| stored_sampler("14", &format!("shard-{i}"))).collect();
-        wf_bucket::ci_db::record_job_resources_at(path, &samplers).unwrap();
+        ci_database::ci_db::record_job_resources_at(path, &samplers).unwrap();
         for i in 0..80 {
             let job = format!("shard-{i}");
             conn.execute("INSERT INTO CI_CACHE_EVENT (RUN_ID, TS, ATTEMPT, WORKFLOW, JOB, STAGE, SHARD, LAYER, PHASE, KEY_REQUESTED, KEY_MATCHED, MATCH_KIND, SIZE_BYTES, DURATION_MS, OUTCOME, REASON, ENTRIES, DB_ROWS, WAL_BYTES) VALUES ('14', ?1, '1', 'backend_core+publish', ?2, 'core-tests', ?3, 'nx', 'restore', 'nx-key', NULL, 'none', NULL, 2100, 'error', 'Failed to restore: HTTP 503', NULL, NULL, NULL)", &[json!(BASE - 7000 + i), json!(job), json!(format!("{i}of80"))]).unwrap();
@@ -3136,9 +2669,9 @@ fn a_very_long_run_stays_under_the_size_limit_and_the_last_run_halves_shrink_bef
 #[test]
 fn a_long_last_run_slowest_steps_half_is_cut_with_its_details_block_closed_so_this_run_stays_outside_it() {
     // Given a previous run with 80 jobs of slow steps, so its collapsed Slowest steps table is over the half's cap
-    let more = |path: &std::path::Path, _: &wf_bucket::ci_db::Connection| {
+    let more = |path: &std::path::Path, _: &ci_database::ci_db::Connection| {
         let steps: Vec<_> = (0..80).map(|i| stored_step("14", &format!("core-tests ({i}/80)"), 1, "Flow tests", 90)).collect();
-        wf_bucket::ci_db::record_steps_at(path, &steps).unwrap();
+        ci_database::ci_db::record_steps_at(path, &steps).unwrap();
     };
     let (db, github) = (tempfile::tempdir().unwrap(), Github::start());
     let sealed = sealed_actions_with(db.path(), &more);

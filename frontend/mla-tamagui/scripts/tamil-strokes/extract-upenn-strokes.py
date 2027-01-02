@@ -488,9 +488,9 @@ def trace_contours(mask):
             found = False
             for k in range(8):
                 d = (prev_dir + 5 + k) % 8 if contour else k
-                ny, nx = b[0] + NB[d][0], b[1] + NB[d][1]
-                if padded[ny, nx] == inside:
-                    prev_dir = d; b = (ny, nx); contour.append(b); found = True
+                to_y, to_x = b[0] + NB[d][0], b[1] + NB[d][1]
+                if padded[to_y, to_x] == inside:
+                    prev_dir = d; b = (to_y, to_x); contour.append(b); found = True
                     break
             if not found: break
             if b == start and len(contour) > 2: break

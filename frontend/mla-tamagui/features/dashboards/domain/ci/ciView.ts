@@ -287,15 +287,6 @@ export function slowestJob(waterfall: Waterfall): string | null {
   return [...waterfall.jobs].sort((a, b) => b.durationS - a.durationS)[0]?.job ?? null;
 }
 
-/** Wall time against the run this one was compared with, when that run is in the report. */
-export function baselineChange(doc: CiReportDocument, run: CiReportRun): { runId: string; changePct: number } | null {
-  const baseline = doc.runs.find((r) => r.run.run_id === run.run.baseline_run_id);
-  const a = baseline?.run.wall_s ?? null;
-  const b = run.run.wall_s;
-  if (!baseline || a === null || b === null || a === 0) return null;
-  return { runId: baseline.run.run_id, changePct: ((b - a) / a) * 100 };
-}
-
 export interface RuntimeBar {
   runId: string;
   label: string;

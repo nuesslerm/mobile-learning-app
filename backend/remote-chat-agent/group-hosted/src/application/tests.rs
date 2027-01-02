@@ -119,20 +119,6 @@ async fn until(what: &str, mut ready: impl FnMut() -> bool) {
     waits::poll_until_async(what, Duration::from_secs(5), || ready().then_some(())).await.unwrap_or_else(|m| panic!("{m}"));
 }
 
-#[test]
-fn given_the_groups_when_compared_with_the_contract_then_each_serves_its_methods_in_order_naming_the_actions_of_their_specs() {
-    // Given the four groups
-    let r = rig(ScriptedChannel::new(|_, _| ok(json!({}))), None);
-    let rows: Vec<(Method, Vec<&str>)> = r.api.served().map(|s| (s.method, s.actions.to_vec())).collect();
-    // Then the rows are the contract's methods in order, with the actions of their specs
-    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), api::all_methods());
-    for spec in api::all_specs() {
-        assert_eq!(rows.iter().find(|r| r.0 == spec.method).unwrap().1, spec.actions, "{}", spec.method.name());
-    }
-    // And every group is complete, so service.status lists all four
-    assert_eq!(r.api.listed().iter().map(|g| g.as_str()).collect::<Vec<_>>(), ["hosted.pr", "hosted.issue", "hosted.project", "hosted.clone", "hosted.auth"]);
-}
-
 #[tokio::test]
 async fn given_every_pr_and_mr_method_when_called_then_the_executor_is_asked_its_action_with_the_forwarded_params_and_the_providers_default_and_the_result_comes_back_as_it_came() {
     // Given an executor that answers each action with a marker naming it

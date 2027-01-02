@@ -43,7 +43,7 @@ function viewport(width: number) {
 afterEach(() => act(() => viewport(0)));
 
 describe('Perf metric rail (fixture gateway, no network)', () => {
-  it('given the real report, when the Perf tab renders, then the strip, the rail tiles, the frame chart and the empty span and resource cards show', async () => {
+  it('given the real report, when the Perf tab renders, then the strip, the rail tiles, the frame chart and the empty resource card show', async () => {
     await open(real);
 
     await waitFor(() => expect(screen.getByTestId('PerfRail')).toBeTruthy());
@@ -52,7 +52,6 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     expect(text('PerfTile-frame-Value')).toMatch(/^\d+\.\d ms$/);
     expect(text('PerfTile-js-Missing')).toContain('no run writes a JS thread metric');
     expect(screen.getAllByTestId(/^PerfChart-Plot-Point-\d+$/).length).toBeGreaterThan(0);
-    expect(text('PerfSpansCard-Reason')).toContain('PerfSpan');
     expect(text('PerfResourcesCard-Reason')).toContain('PerfResources');
   });
 
@@ -84,7 +83,7 @@ describe('Perf metric rail (fixture gateway, no network)', () => {
     expect(text('PerfChart-Plot-Summary')).toContain('latest 30.0 ms');
     expect(text('PerfChart-Plot-Threshold-0')).toBe('1 frame at 60 Hz · 16.7 ms');
     expect(text('PerfChart-Plot-Threshold-1')).toBe('2 frames · 33.3 ms');
-    expect(screen.getByTestId('PerfChart-Plot').querySelector('polyline')).toBeTruthy();
+    expect(screen.getByTestId('PerfChart-Plot').querySelector('line[stroke-linecap="round"]')).toBeTruthy();
     expect(text('PerfChart-Plot-Value')).toBe('30.1 ms');
     expect(screen.getByTestId('PerfChart-Plot-Delta')).toBeTruthy();
 

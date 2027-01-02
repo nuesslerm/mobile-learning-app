@@ -1,8 +1,8 @@
-//! In-memory doubles of the ports a flow test cannot run for real: leetcode.com, the capture tool and the clock.
+//! In-memory doubles of the ports.
 
-use crate::application::ports::{CaptureTool, Clock, Leetcode, PortResult};
-use crate::application::requests::{SubmitRequest, TestRequest};
-use crate::application::session::Session;
+use crate::application::ports::{CaptureTool, Clock, CodeRunner, Leetcode, PortResult, SessionStore};
+use crate::domain::requests::{FormatRequest, RunRequest, SubmitRequest, TestRequest};
+use crate::domain::session::Session;
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -103,5 +103,51 @@ impl FixedClock {
 impl Clock for FixedClock {
     fn now_ms(&self) -> u64 {
         self.0.load(Ordering::SeqCst)
+    }
+}
+
+#[derive(Default)]
+pub struct MemorySessions(Mutex<Option<Session>>);
+
+impl MemorySessions {
+    pub fn holding(session: Option<Session>) -> Arc<Self> {
+        Arc::new(Self(Mutex::new(session)))
+    }
+
+    /// The stored session, an expired one included.
+    pub fn stored(&self) -> Option<Session> {
+        lock(&self.0).clone()
+    }
+}
+
+#[async_trait]
+impl SessionStore for MemorySessions {
+    async fn get(&self) -> PortResult<Option<Session>> {
+        Ok(self.stored().filter(|session| session.to_value()["status"] == json!("active")))
+    }
+
+    async fn set(&self, session: &Session) -> PortResult<()> {
+        *lock(&self.0) = Some(session.clone());
+        Ok(())
+    }
+
+    async fn mark_expired(&self) -> PortResult<()> {
+        let mut stored = lock(&self.0);
+        *stored = stored.take().map(Session::expired);
+        Ok(())
+    }
+}
+
+/// Answers with the name of what it was asked to do.
+pub struct EchoRunner;
+
+#[async_trait]
+impl CodeRunner for EchoRunner {
+    async fn run(&self, _request: &RunRequest) -> PortResult<Value> {
+        Ok(json!("run"))
+    }
+
+    async fn format(&self, _request: &FormatRequest) -> PortResult<Value> {
+        Ok(json!("format"))
     }
 }

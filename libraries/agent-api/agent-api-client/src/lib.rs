@@ -1,4 +1,4 @@
-//! A blocking client of the rca agent API (`GET /agent/v1/socket`, `docs/plans/rca-client/architecture.md`), the one thing every mapper
+//! A blocking client of the rca agent API (`GET /agent/v1/socket`, `docs/solutions/architecture/rca-client-parts.md`), the one thing every mapper
 //! (`t3 serve`, an Orca mapper) reaches the service through. It knows the envelopes (`agent-api-proto`) and no method: a caller names the
 //! method of each call and the one that opens each subscription, in the words of the group crate it uses.
 //!

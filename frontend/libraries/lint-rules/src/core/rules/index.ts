@@ -1,3 +1,4 @@
+import applicationExportsOnlyUseCases from '@/core/rules/application-exports-only-use-cases.js';
 import noDependentRefCallback from '@/core/rules/no-dependent-ref-callback.js';
 import noDirectScreenHeader from '@/core/rules/no-direct-screen-header.js';
 import noHermesUnsupportedApi from '@/core/rules/no-hermes-unsupported-api.js';
@@ -5,6 +6,7 @@ import noReactEffectHooks from '@/core/rules/no-react-effect-hooks.js';
 import noUnhandledCatch from '@/core/rules/no-unhandled-catch.js';
 import noUntracedIo from '@/core/rules/no-untraced-io.js';
 import { noDesignSystemOutsideASkin, noReactNativeControls, onlyRootNamesASkin } from '@/core/rules/skin-imports.js';
+import useCaseRunsThroughItsBinding from '@/core/rules/use-case-runs-through-its-binding.js';
 import type { Node } from 'estree';
 
 export interface RuleMeta {
@@ -32,6 +34,7 @@ export interface Rule {
 }
 
 const rules: Record<string, Rule> = {
+  'application-exports-only-use-cases': applicationExportsOnlyUseCases,
   'no-direct-screen-header': noDirectScreenHeader,
   'no-dependent-ref-callback': noDependentRefCallback,
   'no-hermes-unsupported-api': noHermesUnsupportedApi,
@@ -41,6 +44,7 @@ const rules: Record<string, Rule> = {
   'no-design-system-outside-a-skin': noDesignSystemOutsideASkin,
   'no-react-native-controls': noReactNativeControls,
   'only-root-names-a-skin': onlyRootNamesASkin,
+  'use-case-runs-through-its-binding': useCaseRunsThroughItsBinding,
 };
 
 export default rules;

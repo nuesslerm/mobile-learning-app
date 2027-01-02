@@ -67,25 +67,4 @@ impl BlobStore for DirStore {
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
         self.place(key, if_absent, |temp| std::fs::write(temp, body))
     }
-
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        let mut part = dest.as_os_str().to_owned();
-        part.push(format!(".part-{}", std::process::id()));
-        let part = PathBuf::from(part);
-        match std::fs::copy(self.root.join(key.as_str()), &part) {
-            Ok(_) => std::fs::rename(&part, dest).map(|()| true).map_err(|error| {
-                let _ = std::fs::remove_file(&part);
-                unreachable(error)
-            }),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-            Err(error) => {
-                let _ = std::fs::remove_file(&part);
-                Err(unreachable(error))
-            }
-        }
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.place(key, if_absent, |temp| std::fs::copy(source, temp).map(|_| ()))
-    }
 }

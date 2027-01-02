@@ -1,0 +1,26 @@
+Usage: wf design tokens --out <file> [--page <name>] [--tokens <file>]
+
+Writes the Figma Plugin API script that makes the app's numeric tokens Figma variables: the collections Space, Radius
+and Font size hold the token source's `space`, `radius` and `size`, one variable a token, and nothing else. A variable
+the source no longer has is removed, one whose value changed is set, a new one is added after the ones already there.
+A token key's full stop is written as an underscore (`space/0_5`): Figma takes none in a name.
+
+It also gives the Skin collection one colour for each colour every skin's theme names (`compact/background`): in a
+skin's mode it follows that skin's own colour of the Scheme collection (`orca/compact/background`), so a screen frame
+bound to it changes with its skin. A colour some skin lacks is not made and is named as partial.
+
+The script then binds one page's values to those variables: each gap and padding of an auto-layout frame, each corner
+radius and each font size that equals a token follows that token's variable, the first the source declares when two
+hold the value. An instance is left as its component draws it. A value no token holds stays as it is and is counted.
+
+  --out     the file the script goes to
+  --page    the Figma page whose values are bound (default: Components)
+  --tokens  the token source (default: frontend/libraries/tamagui-design-system/src/core/theme/tokens.ts in the
+            repo): a file that declares the three groups as `<key>: <number>` literals
+
+Result: {script, chars, page, tokens, collections: [{collection, variables}]}. An agent runs the script through the
+Figma connector's use_figma, once a page. It answers {collections: [{collection, variables, created, changed,
+removed}], skin: {variables, created, partial}, page, bound, newly, offToken, resized}: `bound` counts the values that
+follow a variable, `newly` those of them this run bound, `offToken` counts by group (space, radius, size) and value
+what no token holds, and `resized` names each layer whose box changed when it was bound (none is expected). The script
+is TypeScript: Node 22.13 or later (WF_NODE, else node on the PATH) reads it.

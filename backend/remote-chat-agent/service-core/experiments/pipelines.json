@@ -1,0 +1,191 @@
+{
+  "combined": [
+    {
+      "id": "answer",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "answer@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    }
+  ],
+  "sequential": [
+    {
+      "id": "solution",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "solution@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "explanation",
+      "depends": [
+        "solution"
+      ],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture",
+        "solution"
+      ],
+      "prompt": "explanation@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    }
+  ],
+  "parallel": [
+    {
+      "id": "solution",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "solution@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "explanation",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "explanation@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    }
+  ],
+  "checked": [
+    {
+      "id": "solution",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "solution@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "explanation",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "explanation@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "consistency",
+      "depends": [
+        "solution",
+        "explanation"
+      ],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture",
+        "solution",
+        "explanation"
+      ],
+      "prompt": "consistency@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    }
+  ],
+  "planned": [
+    {
+      "id": "plan",
+      "depends": [],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture"
+      ],
+      "prompt": "plan@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "solution",
+      "depends": [
+        "plan"
+      ],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture",
+        "plan"
+      ],
+      "prompt": "solution@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    },
+    {
+      "id": "explanation",
+      "depends": [
+        "plan"
+      ],
+      "model": "$candidate",
+      "parameters": {
+        "effort": "$effort"
+      },
+      "inputs": [
+        "$capture",
+        "plan"
+      ],
+      "prompt": "explanation@1.0.0",
+      "evaluators": [
+        "structure@1"
+      ]
+    }
+  ]
+}

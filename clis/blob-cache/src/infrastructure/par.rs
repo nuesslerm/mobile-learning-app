@@ -4,7 +4,6 @@ use super::http::{Auth, HttpStore, Side};
 use crate::domain::Key;
 use crate::ports::{BlobStore, PutOutcome, StoreError};
 use cli_http::Via;
-use std::path::Path;
 
 pub struct OciParStore(HttpStore);
 
@@ -35,14 +34,6 @@ impl BlobStore for OciParStore {
 
     fn put(&self, key: &Key, body: &[u8], if_absent: bool) -> Result<PutOutcome, StoreError> {
         self.0.put(key, body, if_absent)
-    }
-
-    fn get_file(&self, key: &Key, dest: &Path) -> Result<bool, StoreError> {
-        self.0.get_file(key, dest)
-    }
-
-    fn put_file(&self, key: &Key, source: &Path, if_absent: bool) -> Result<PutOutcome, StoreError> {
-        self.0.put_file(key, source, if_absent)
     }
 
     fn requests_per_put(&self, if_absent: bool) -> u64 {

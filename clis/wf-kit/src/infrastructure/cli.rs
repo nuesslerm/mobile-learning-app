@@ -24,6 +24,16 @@ pub struct Recorder {
     pub record: fn(&[String], i32, Instant, &str),
 }
 
+/// Runs `work`, all that the command `name` does, inside its span, and exports what it traced. A binary that reads its own command line starts here.
+pub fn traced<T>(name: &str, work: impl FnOnce() -> T) -> T {
+    let _exporter = crate::infrastructure::performance::install();
+    // A local, so that it ends before the exporter does.
+    let span = tracing::info_span!("cli.command", otel.name = %format!("cli.{name}")).entered();
+    let result = work();
+    drop(span);
+    result
+}
+
 /// Serves the command line the process was started with and exits with its code.
 pub fn run(surface: &Surface) -> ! {
     help::register(surface.help, surface.hooks);
@@ -49,14 +59,15 @@ pub fn run(surface: &Surface) -> ! {
     if program.performance {
         std::process::exit(crate::infrastructure::performance::command(&rest));
     }
-    let exporter = crate::infrastructure::performance::install();
     std::env::set_var("WF_APP", "mla-tamagui");
     let command = surface.commands.iter().find(|(name, _)| rest.first().is_some_and(|arg| arg == name)).map_or("help", |(name, _)| *name);
-    let code = tracing::info_span!("cli.command", otel.name = %format!("cli.{command}")).in_scope(|| dispatch(surface, &rest));
-    if let Some(recorder) = &surface.recorder {
-        (recorder.record)(&rest, code, started, surface.version);
-    }
-    drop(exporter);
+    let code = traced(command, || {
+        let code = dispatch(surface, &rest);
+        if let Some(recorder) = &surface.recorder {
+            (recorder.record)(&rest, code, started, surface.version);
+        }
+        code
+    });
     std::process::exit(code);
 }
 

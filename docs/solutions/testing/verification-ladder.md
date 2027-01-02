@@ -17,7 +17,7 @@ Every test in this repo is one of these types, and a report names the type that 
 | Unit | One piece of business logic (a domain rule or a use case), no I/O | Every port it uses | wf's free-tier check: an A1 VM at 2 OCPU / 12 GB passes, 3 OCPU is refused |
 | Flow | The whole service or app, in-process, through its main entry point: the router, `main`, the CLI binary, a mounted route | Only the outside world: network, vault, LeetCode, opencode, adb | `backend/leetcode-backend/service/tests/flow.rs`: the real router with its auth and rate limit, a submit journey, LeetCode doubled |
 | Integration | The real service, started as it runs in production (its binary or process) | The traffic to the services around it, mocked: fake servers, stub binaries on `PATH`, mock upstreams | a removed directory: the real vm-ops-api process over real HTTP, with its Docker Engine and its `docker` and `wf` binaries doubled (a fake Engine on a Unix socket and stubs on `PATH`) |
-| Deployment verification | A deployed service on the VM, with its real dependencies, through its public interface | Nothing | remote-chat-agent's `test:verify:deployed`: POST /api/chat to the deployed agent, expect an SSE stream with no error |
+| Deployment verification | A deployed service on the VM, with its real dependencies, through its public interface | Nothing | `wf test deployed`: request health and check the deployed service's revision |
 | Browser / Android e2e | The real app, driven like a user: a web export of the tree that the run serves on loopback (`wf test prepare --web`) for Chromium, the EAS Update CI published for the commit (`against: update`) on `rdl`, the one Android device | Nothing (a network stub only where the test says so) | `e2e/editor-typing.lua`: open two-sum, type with the keyboard, tap Done, Run Local, check the result |
 | Runbook | A plain-text, step-by-step test written as Given/When/Then, executed entirely by an agent against the deployed system and recorded (`wf rca ask --runbook <name>`) | Nothing | `docs/runbooks/device-lab-codemirror-typing.md`: the CodeMirror typing gate, every step run and checked by an agent |
 
@@ -49,7 +49,7 @@ Worked example, `backend/remote-chat-agent` (Rust):
 - e2e: `wf vm exec` probes the deployed `remote-chat-agent` on the VM with the real vault and the real opencode.
 - e2e with a real CLI and model, no deployed service: `backend/remote-chat-agent/host/tests/real_codex_session.rs`, the Codex live session against the real `codex app-server` on a second Codex login, run on `dev` by the `codex-session-proof` job through `wf mimic exec --clis real:codex-ci` (`real-codex-session.md`).
 
-Naming trap in Rust: Cargo calls every file under `tests/` an "integration test", but those run in-process against the crate's public API, which is a flow test here. Name them `tests/flow*.rs`, never `tests/integration*.rs`; integration tests in this repo are the black-box suites started as real processes; a package runs its suite as its `test:integration` script. A new integration suite is written in Rust: a crate of its own whose tests start the service's process, or, in a `clis/wf-*` crate, a `tests/integration.rs` for the journeys that need a real process the flow tests double (a Chromium, ffmpeg): its `cargo-integration` Nx task runs one test at a time. CI runs every integration test in the `deployment-verification-tests` stage, after the CLIs are built and the services deployed, never in `flow-tests`. A real Chromium in a flow test is a violation of the flow rule: move the test.
+Naming trap in Rust: Cargo calls every file under `tests/` an "integration test", but those run in-process against the crate's public API, which is a flow test here. Name them `tests/flow*.rs`, never `tests/integration*.rs`; integration tests in this repo are the black-box suites started as real processes; a package runs its suite as its `test:integration` script. A new integration suite is written in Rust: a crate of its own whose tests start the service's process, or, in a `clis/wf-*` crate, a `tests/integration.rs` for the journeys that need a real process the flow tests double (a Chromium, ffmpeg): its `integration` Nx task runs one test at a time. CI runs every integration test in the `deployment-verification-tests` stage, after the CLIs are built and the services deployed, never in `flow-tests`. A real Chromium in a flow test is a violation of the flow rule: move the test.
 
 ## Replay and behaviour tests: the parity oracle
 
@@ -100,7 +100,5 @@ Every tier but a browser e2e test runs on the VM in a session worktree (`/worksp
 
 ## See also
 
-- Cheap-flow planner: `.agents/skills/plan/SKILL.md` — how to choose a tier; half-done work gates at `unit`/`flow`, a finished UI unit gates at `visual`.
-- Cheap-flow worker: `.agents/skills/plan/SKILL.md` (Run the plan) — manifest reads the `tiers:` line.
 - Evidence handling: `docs/archive/README.md` — evidence referenced again is published with a link, not pasted inline.
 - Doctrine source: `docs/archive/README.md`; tier enum: `clis/rca/src/infrastructure/worker_plan.rs`.

@@ -11,9 +11,10 @@ path = "src/lib.rs"
 doctest = false
 
 [dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 rca-service-core = { path = "../service-core" }
+rca-service-log = { path = "../service-log" }
 remote-chat-agent-core = { path = "../core" }
 serde_json.workspace = true
 tempfile.workspace = true

@@ -2,10 +2,10 @@
 //! (poppler), a DOCX read by `remote_chat_agent_render::docx`, a picture through the `tesseract` binary. `PDFTOTEXT_PATH` and `TESSERACT_PATH`
 //! name the binaries when they are not on `PATH`.
 
-use rca_service_core::application::settings::Settings;
+use rca_service_core::domain::settings::Settings;
 use async_trait::async_trait;
 use remote_chat_agent_core::application::ports::{Commands, DocumentText};
-use rca_service_core::application::log;
+use rca_service_log as log;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;

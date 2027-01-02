@@ -10,6 +10,7 @@ features: leetcode
 -- Nothing here judges a number: the script asserts only that the line exists. The iframe shares the app's main thread and a desktop parses fast, so
 -- these are not phone numbers; the Android units of editor-typing print the emulator's.
 -- wf browser test e2e/editor-cold-start.lua --env base=http://127.0.0.1:8800/mla-tamagui
+local choose_runner = dofile("e2e/support/choose-runner.lua")
 local base = env.base or "http://127.0.0.1:8800/mla-tamagui"
 local RELOADS = 5
 
@@ -30,14 +31,13 @@ local function median(values)
 end
 
 local function choose(runner)
-  local id = runner == 'device' and 'LeetcodeListRunnerDevice' or 'LeetcodeListRunnerBackend'
+  local id = runner == 'device' and 'LeetcodeListRunner-device' or 'LeetcodeListRunner-backend'
   device:clear_logs()
   device:open_link(base .. "/leetcode/settings")
   device:assert_visible({id='LeetcodeListRunnerRow'}, {timeout=60000})
   device:extended_wait_until{condition=function() return logged_line('route.change') ~= nil end, timeout=60000, interval=250, label='the page hydrated'}
   device:scroll_until_visible{element={id=id}, direction='DOWN'}
-  device:tap_on({id=id})
-  device:extended_wait_until{condition=function() return logged_line('leetcode.list.runner_tap') ~= nil end, timeout=15000, interval=250, label='the tap reached the screen'}
+  choose_runner(device, runner)
 end
 
 for _, runner in ipairs({'device', 'backend'}) do

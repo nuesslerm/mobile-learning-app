@@ -122,7 +122,7 @@ fn forward(out: &mut TcpStream, req: &Request) -> Result<(), String> {
         let _span = wf_kit::performance::external("android.http.forward");
     let host = req.header("host").ok_or("no Host header to forward to")?;
     let addr = upstream(host);
-    let mut up = TcpStream::connect(&addr).map_err(|e| format!("cannot reach {addr}: {e}"))?;
+    let mut up = waits::connect(&addr, waits::CONNECT_DEADLINE).map_err(|e| format!("cannot reach {addr}: {e}"))?;
     let path = req.target.strip_prefix("http://").and_then(|t| t.find('/').map(|i| &t[i..])).unwrap_or(&req.target);
     let mut head = format!("{} {} HTTP/1.1\r\n", req.method, path);
     for (k, v) in req.headers.iter().filter(|(k, _)| !k.eq_ignore_ascii_case("connection") && !k.eq_ignore_ascii_case("keep-alive")) {

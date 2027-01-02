@@ -11,7 +11,8 @@ import { ProblemCatalog } from '../../../domain/problemCatalog';
 import type { TestResult } from '../../../domain/run/execution';
 import { createPyodideRunner, type RunnerLimits } from '../../../data/pyodide/pyodideRunner';
 import { useConsoleCasesStore } from '../../../state/console/consoleCasesStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../../domain/editor-settings/defaults';
 import { answers, createFakePageHost, createGatedCodeRunner, passingRun, type GatedCodeRunner } from '../../../testing';
 
 const gateway = {
@@ -401,22 +402,22 @@ describe('a stale answer and the locks while pending', () => {
 
     it('given a run pending with the console open, when the back handler runs, then it answers true and does not close', async () => {
       (Platform as { OS: string }).OS = 'android';
-      const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+      const listeners: Parameters<typeof BackHandler.addEventListener>[1][] = [];
       // oxlint-disable-next-line no-restricted-properties -- react-native's BackHandler is a native API with no runtime in jsdom
       vi.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-        handlers.push(handler);
-        return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+        listeners.push(handler);
+        return { remove: () => void listeners.splice(listeners.indexOf(handler), 1) };
       });
       const runner = createGatedCodeRunner();
       await openEditor({ runner });
       await tap('ConsoleBarOpen');
-      await waitFor(() => expect(handlers).toHaveLength(1));
+      await waitFor(() => expect(listeners).toHaveLength(1));
       await tap('ConsoleFooterRun');
       await waitFor(() => expect(runner.held).toBe(1));
 
       let answer = false;
       act(() => {
-        answer = handlers[0]?.({} as never) ?? false;
+        answer = listeners[0]?.({} as never) ?? false;
       });
 
       expect(answer).toBe(true);

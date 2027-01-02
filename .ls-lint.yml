@@ -190,6 +190,12 @@ ls:
   backend/remote-chat-agent/service-core/src/*/*:
     .dir: snake_case
     .rs: snake_case
+  backend/remote-chat-agent/service-log/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  backend/remote-chat-agent/service-log/src/*:
+    .dir: snake_case
+    .rs: snake_case
   backend/remote-chat-agent/speech/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -224,6 +230,12 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   clis/cdp/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  clis/ci-host/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/ci-host/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/http/src:
@@ -271,6 +283,12 @@ ls:
   clis/orca-serve/core/src/*:
     .dir: snake_case
     .rs: snake_case
+  clis/push-review/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/push-review/src/*:
+    .dir: snake_case
+    .rs: snake_case
   clis/serve-lifecycle/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -290,6 +308,12 @@ ls:
     .dir: snake_case
     .rs: snake_case
   clis/t3-serve/core/src/*/*:
+    .dir: snake_case
+    .rs: snake_case
+  clis/toolchain/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  clis/toolchain/src/*:
     .dir: snake_case
     .rs: snake_case
   clis/wf-kit/src:
@@ -484,6 +508,12 @@ ls:
   libraries/agent-api/exec-testkit/src/bin:
     .dir: kebab-case
     .rs: kebab-case
+  libraries/logging/model-rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/logging/model-rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/logging/rust/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -499,6 +529,12 @@ ls:
   libraries/model-call/rust/src/*:
     .dir: snake_case
     .rs: snake_case
+  libraries/model-sources/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/model-sources/rust/src/*:
+    .dir: snake_case
+    .rs: snake_case
   libraries/rca-core/src:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
@@ -509,6 +545,12 @@ ls:
     .dir: regex:(src|domain|application|infrastructure|testing|bin)
     .rs: regex:(lib|testing)
   libraries/rca-core/plugins/ladder/src/*:
+    .dir: snake_case
+    .rs: snake_case
+  libraries/use-case/rust/src:
+    .dir: regex:(src|domain|application|infrastructure|testing|bin)
+    .rs: regex:(lib|testing)
+  libraries/use-case/rust/src/*:
     .dir: snake_case
     .rs: snake_case
   libraries/waits/rust/src:

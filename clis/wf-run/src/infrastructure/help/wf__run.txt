@@ -1,0 +1,19 @@
+Usage: wf run <package> [test|build|check] [options]
+       wf run <package>:<target>... [options]
+       wf run --changed [test|build|check] [options]
+
+Build, check or test a package. A target whose inputs have not changed since it last passed is not run again: its saved output is
+printed. Without a kind, checks and tests are run.
+
+Arguments:
+  <package>           a package by name (@feature/coding-agent), short name (pipeline) or folder (clis/pipeline)
+  <package>:<target>  single targets as the answers of this command name them (crate-pipeline:flow)
+
+Options:
+  --changed           every target that reads a file changed since origin/dev, uncommitted changes included
+  --plan              say what would run and why, and run nothing
+  --fresh             run the targets even if they passed before; what they build on is still replayed
+  --parallel <count>  how many targets run at once (default 4)
+  -h, --help          display help for command
+
+The last line of stdout is one JSON object: {"ok", "ran", "replayed", "failed"}, or {"ok", "run", "saved"} with --plan.

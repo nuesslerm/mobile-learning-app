@@ -15,7 +15,7 @@ doctest = false
 testing = []
 
 [dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -23,6 +23,7 @@ tokio.workspace = true
 tracing.workspace = true
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-agent = { version = "0.1", registry = "mla" }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 # A turn runs a CLI through the driver, and its tools are the executor of the thread's workspace
 rca-cli-driver = { path = "../cli-driver" }
@@ -34,6 +35,8 @@ uuid.workspace = true
 exec-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
+use-case = { workspace = true, features = ["testing"] }
+rca-group-agent = { path = ".", features = ["testing"] }
 rca-cli-driver = { path = "../cli-driver", features = ["testing"] }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 agent-api-agent = { version = "0.1", registry = "mla", features = ["testing"] }
@@ -41,3 +44,4 @@ agent-api-agent = { version = "0.1", registry = "mla", features = ["testing"] }
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

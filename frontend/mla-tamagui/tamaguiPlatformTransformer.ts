@@ -3,7 +3,12 @@
 module.exports = ({ web, native }: { web: string; native: string }) => {
   const of = (platform: string) => require(platform === 'web' ? web : native);
   return {
-    transform: (args: { options: { platform: string } }) => of(args.options.platform).transform(args),
+    transform: (args: { filename: string; options: { platform: string } }) => {
+      if (process.env.MLA_METRO_TRANSFORMS) {
+        require('node:fs').appendFileSync(process.env.MLA_METRO_TRANSFORMS, args.filename + '\n');
+      }
+      return of(args.options.platform).transform(args);
+    },
     getCacheKey: () => [web, native].map((path) => `${path}:${require(path).getCacheKey?.() ?? ''}`).join('|'),
   };
 };

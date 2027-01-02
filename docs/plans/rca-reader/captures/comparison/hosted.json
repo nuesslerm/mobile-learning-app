@@ -1,0 +1,5603 @@
+{
+  "app": "landscape web Reader, iPhone 15 Pro",
+  "byCategory": {
+    "flight": {
+      "modes": {
+        "ax": {
+          "latestPass": 2,
+          "medianCompletionMs": 11883.993,
+          "medianUsefulMs": 7481.556,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.002961405,
+          "unmetered": 2,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "hybrid": {
+          "latestPass": 2,
+          "medianCompletionMs": 33315.558,
+          "medianUsefulMs": 9206.009,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.011476605,
+          "unmetered": 4,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "screenshot": {
+          "latestPass": 0,
+          "medianCompletionMs": 60545.088,
+          "medianUsefulMs": 16159.954,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.006514485,
+          "unmetered": 15,
+          "unsolved": 0,
+          "useful": 2
+        }
+      },
+      "name": "Competitive programming"
+    },
+    "oranges": {
+      "modes": {
+        "ax": {
+          "latestPass": 2,
+          "medianCompletionMs": 12907.689,
+          "medianUsefulMs": 6464.263,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.00366174,
+          "unmetered": 2,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "hybrid": {
+          "latestPass": 2,
+          "medianCompletionMs": 48069.878,
+          "medianUsefulMs": 19513.694,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 2,
+          "passOnTwo": 0,
+          "passed": 2,
+          "presses": 4,
+          "reportedCost": 0.009719775,
+          "unmetered": 7,
+          "unsolved": 0,
+          "useful": 2
+        },
+        "screenshot": {
+          "latestPass": 0,
+          "medianCompletionMs": 60629.945,
+          "medianUsefulMs": 19463.202,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 1,
+          "passOnTwo": 0,
+          "passed": 1,
+          "presses": 4,
+          "reportedCost": 0.009186075,
+          "unmetered": 16,
+          "unsolved": 1,
+          "useful": 2
+        }
+      },
+      "name": "Grid traversal"
+    },
+    "workers": {
+      "modes": {
+        "ax": {
+          "latestPass": 0,
+          "medianCompletionMs": 21556.128,
+          "medianUsefulMs": null,
+          "n": 2,
+          "onePressUseful": 0,
+          "passOnOne": 0,
+          "passOnTwo": 0,
+          "passed": 0,
+          "presses": 4,
+          "reportedCost": 0.0044922,
+          "unmetered": 4,
+          "unsolved": 2,
+          "useful": 0
+        },
+        "hybrid": {
+          "latestPass": 0,
+          "medianCompletionMs": 55476.204,
+          "medianUsefulMs": null,
+          "n": 2,
+          "onePressUseful": 0,
+          "passOnOne": 0,
+          "passOnTwo": 0,
+          "passed": 0,
+          "presses": 4,
+          "reportedCost": 0.00935172,
+          "unmetered": 12,
+          "unsolved": 2,
+          "useful": 0
+        },
+        "screenshot": {
+          "latestPass": 0,
+          "medianCompletionMs": 47484.26,
+          "medianUsefulMs": 16764.559,
+          "n": 2,
+          "onePressUseful": 2,
+          "passOnOne": 0,
+          "passOnTwo": 0,
+          "passed": 0,
+          "presses": 4,
+          "reportedCost": 0.00982641,
+          "unmetered": 8,
+          "unsolved": 2,
+          "useful": 2
+        }
+      },
+      "name": "Design notes"
+    }
+  },
+  "revision": "2470d79a101bb0e3a7062a714158a6515e81afa0",
+  "samples": [
+    {
+      "acquisitionId": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "answerSha256": "a118dc1800472d6f3192feb218be4758c82675c6269f2e215e6f0dd1e7e26695",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+          "at": 1798723412040,
+          "end_ms": 8697,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+          "at": 1798723416659,
+          "end_ms": 13316,
+          "first_ms": 7604,
+          "generation": 1,
+          "input_tokens": 3647,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1371,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00177837,
+          "role": "solution",
+          "start_ms": 9
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "5791d4f2cfad581d5fd88c42322457a30b9a3a5cc8c22b5c7ab0acf22b23dc4c",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-d46d1a1283db9ea0",
+        "videoSha256": "4470f6b3b58a3361775c4b996e89cd9255240235407b96812705e24e7b642b1f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00177837,
+        "inputTokens": 3647,
+        "outputTokens": 1371,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 9066.921,
+        "baseSettled": 13409.921,
+        "code": 9603.921,
+        "completion": 13418.921,
+        "firstContent": 7824.921,
+        "firstCorrectUseful": 9066.921,
+        "firstDelta": 7686.921,
+        "firstUseful": 9066.921,
+        "ready": 46.921,
+        "receipt": 90.921
+      },
+      "observed": {
+        "acquiredAt": 1798723389972,
+        "deltas": 27,
+        "receiptAt": 1798723403353,
+        "samples": 24,
+        "settledAt": 1798723416681,
+        "submittedAt": 1798723403309
+      },
+      "question": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "receipt": {
+        "id": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+        "problem": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+        "thread": "4da8b45b-67dd-4b66-a057-dd305127d4a6",
+        "turn": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "route": "root",
+      "selected": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "sources": [
+        "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-flight-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+      "answerSha256": "a118dc1800472d6f3192feb218be4758c82675c6269f2e215e6f0dd1e7e26695",
+      "browser": "chrome",
+      "calls": [],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "5791d4f2cfad581d5fd88c42322457a30b9a3a5cc8c22b5c7ab0acf22b23dc4c",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-be590901ba561efc",
+        "videoSha256": "ea64a60ca1f836a6aea2c395dd02c7f2dc57a12c22481a3acb553b1150dfbe28"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 0,
+        "cost": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 103.265,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 44.265,
+        "receipt": 81.265
+      },
+      "observed": {
+        "acquiredAt": 1798723391001,
+        "deltas": 0,
+        "receiptAt": 1798723418659,
+        "samples": 1,
+        "settledAt": 1798723418681,
+        "submittedAt": 1798723418622
+      },
+      "question": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "receipt": {
+        "id": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+        "problem": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+        "thread": "4da8b45b-67dd-4b66-a057-dd305127d4a6",
+        "turn": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "route": "repeat",
+      "selected": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+      "sources": [
+        "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-chrome-flight-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "answerSha256": "cb9fa476a91485744c9e55dff58344304404916e156e8b632f706a198d3f3003",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "at": 1798723494209,
+          "end_ms": 9336,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "at": 1798723499968,
+          "end_ms": 15095,
+          "first_ms": 8222,
+          "generation": 1,
+          "input_tokens": 4476,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1650,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0020646,
+          "role": "solution",
+          "start_ms": 11
+        },
+        {
+          "answer": "10ceb3ae-2a32-431e-b72b-aeda22056c80",
+          "at": 1798723512019,
+          "end_ms": 27146,
+          "first_ms": 21838,
+          "generation": 1,
+          "input_tokens": 1500,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1203,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00166557,
+          "role": "solution",
+          "start_ms": 9336
+        },
+        {
+          "answer": "dbfd6826-7604-45dc-94df-0453708a20d1",
+          "at": 1798723514889,
+          "end_ms": 30016,
+          "first_ms": 24170,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 9336
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c57fcce2129eaea20c95a7324f1d92713e236b74efcb2d2d7a6ae6dd4aa9caa4",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-4c3652a765ae316e",
+        "videoSha256": "dab23230f113347f37d778037e053722f31161a43bb97382c66c524883c99d9f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "10ceb3ae-2a32-431e-b72b-aeda22056c80",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "dbfd6826-7604-45dc-94df-0453708a20d1",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00373017,
+        "inputTokens": 5976,
+        "outputTokens": 2853,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 9691.909,
+        "baseSettled": 15329.909,
+        "code": 10442.909,
+        "completion": 30249.909,
+        "firstContent": 8582.909,
+        "firstCorrectUseful": 9691.909,
+        "firstDelta": 8443.909,
+        "firstUseful": 9691.909,
+        "ready": 171.909,
+        "receipt": 232.909
+      },
+      "observed": {
+        "acquiredAt": 1798723390222,
+        "deltas": 31,
+        "receiptAt": 1798723484885,
+        "samples": 28,
+        "settledAt": 1798723514902,
+        "submittedAt": 1798723484824
+      },
+      "question": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "receipt": {
+        "id": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+        "problem": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+        "thread": "8f6a2436-6d41-483d-944a-74d7a80da46a",
+        "turn": "4cd02d15-90be-41c0-ab21-7f4c99081537-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "route": "root",
+      "selected": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "sources": [
+        "4cd02d15-90be-41c0-ab21-7f4c99081537"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-flight-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+      "answerSha256": "cb9fa476a91485744c9e55dff58344304404916e156e8b632f706a198d3f3003",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "at": 1798723521829,
+          "end_ms": 4817,
+          "first_ms": 4718,
+          "generation": 1,
+          "input_tokens": 9334,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00143694,
+          "role": "route",
+          "start_ms": 1
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c57fcce2129eaea20c95a7324f1d92713e236b74efcb2d2d7a6ae6dd4aa9caa4",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-6c192398f75fdfa7",
+        "videoSha256": "7ce9d88be152f7f78176ff336b0d21edc9cb50ae1b30d2c87b0911364695cd38"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "10ceb3ae-2a32-431e-b72b-aeda22056c80",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "dbfd6826-7604-45dc-94df-0453708a20d1",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 1,
+        "cost": 0.00143694,
+        "inputTokens": 9334,
+        "outputTokens": 7,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 4993.132,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 113.132,
+        "receipt": 4983.132
+      },
+      "observed": {
+        "acquiredAt": 1798723391167,
+        "deltas": 0,
+        "receiptAt": 1798723521836,
+        "samples": 1,
+        "settledAt": 1798723521846,
+        "submittedAt": 1798723516966
+      },
+      "question": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "receipt": {
+        "id": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+        "problem": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+        "thread": "8f6a2436-6d41-483d-944a-74d7a80da46a",
+        "turn": "4cd02d15-90be-41c0-ab21-7f4c99081537-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "route": "repeat",
+      "selected": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+      "sources": [
+        "4cd02d15-90be-41c0-ab21-7f4c99081537"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-chrome-flight-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "answerSha256": "a64cea46b677134cfdfcde36b7ef4b01fd3278d2d2e07fb883724313d5942435",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "at": 1798723436089,
+          "end_ms": 15399,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "at": 1798723440486,
+          "end_ms": 19796,
+          "first_ms": 14369,
+          "generation": 1,
+          "input_tokens": 3333,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1117,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001787535,
+          "role": "solution",
+          "start_ms": 11
+        },
+        {
+          "answer": "c1ea2db2-4765-41c7-b492-8d8680983b19",
+          "at": 1798723450699,
+          "end_ms": 30010,
+          "first_ms": 25399,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15399
+        },
+        {
+          "answer": "6b5d9ad9-1119-49cc-aa99-2b9751f1e39a",
+          "at": 1798723450707,
+          "end_ms": 30017,
+          "first_ms": 27270,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 15399
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "afa04d8b76beb6596d0a44567a5824bc6f8e997a35e94ac570caa7cf2300f924",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-83cfffd8a0f1620f",
+        "videoSha256": "317b7c21379c7be24e6b92a0f57a0c1a9b0fd58bb21d96f9610c09b99ff3e486"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "6b5d9ad9-1119-49cc-aa99-2b9751f1e39a",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "c1ea2db2-4765-41c7-b492-8d8680983b19",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.001787535,
+        "inputTokens": 3333,
+        "outputTokens": 1117,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 15961.965,
+        "baseSettled": 20052.965,
+        "code": 16380.965,
+        "completion": 30265.965,
+        "firstContent": 14935.965,
+        "firstCorrectUseful": 15961.965,
+        "firstDelta": 14609.965,
+        "firstUseful": 15961.965,
+        "ready": 195.965,
+        "receipt": 250.965
+      },
+      "observed": {
+        "acquiredAt": 1798723390021,
+        "deltas": 27,
+        "receiptAt": 1798723420701,
+        "samples": 24,
+        "settledAt": 1798723450716,
+        "submittedAt": 1798723420646
+      },
+      "question": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "receipt": {
+        "id": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+        "problem": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+        "thread": "4fbedd35-52cb-4ccc-9c9f-b7e381472c57",
+        "turn": "2babab8c-5c63-445d-86ff-b4e531a64ab8-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "route": "root",
+      "selected": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "sources": [
+        "2babab8c-5c63-445d-86ff-b4e531a64ab8"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-flight-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+      "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "at": 1798723460357,
+          "end_ms": 7525,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5005
+        },
+        {
+          "answer": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+          "at": 1798723460407,
+          "end_ms": 7575,
+          "first_ms": 7523,
+          "generation": 1,
+          "input_tokens": 6893,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001120755,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "bc52faac-0e98-444e-a1b0-facf8e7f16a7",
+          "at": 1798723482836,
+          "end_ms": 30004,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7580
+        },
+        {
+          "answer": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+          "at": 1798723482847,
+          "end_ms": 30015,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7579
+        },
+        {
+          "answer": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+          "at": 1798723482847,
+          "end_ms": 30015,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7582
+        },
+        {
+          "answer": "a3539932-4970-4a7e-9a74-ca83e42dd0c5",
+          "at": 1798723482850,
+          "end_ms": 30018,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 7580
+        }
+      ],
+      "case": "flight",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-cccaf8309a1edcdc",
+        "videoSha256": "c60e285f6958e28751faed6bcabaa84f351486c47095c0803cb09bc0d629d4a9"
+      },
+      "levels": [
+        {
+          "id": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "a3539932-4970-4a7e-9a74-ca83e42dd0c5",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "bc52faac-0e98-444e-a1b0-facf8e7f16a7",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.001120755,
+        "inputTokens": 6893,
+        "outputTokens": 6,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30228.544,
+        "code": null,
+        "completion": 30242.544,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 174.544,
+        "receipt": 7794.544
+      },
+      "observed": {
+        "acquiredAt": 1798723390821,
+        "deltas": 0,
+        "receiptAt": 1798723460414,
+        "samples": 3,
+        "settledAt": 1798723482862,
+        "submittedAt": 1798723452794
+      },
+      "question": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "receipt": {
+        "id": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+        "problem": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+        "thread": "4fbedd35-52cb-4ccc-9c9f-b7e381472c57",
+        "turn": "fa375dba-3583-45d4-8f67-ad9f160bfddb-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+      "route": "revision",
+      "selected": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+      "sources": [
+        "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+        "fa375dba-3583-45d4-8f67-ad9f160bfddb"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-chrome-flight-image-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "answerSha256": "f652f7e467ff006058b3db6b7e3a35252d995e488dafe5d58eb70ee521d0d372",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "at": 1798723815415,
+          "end_ms": 6915,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "at": 1798723820909,
+          "end_ms": 12409,
+          "first_ms": 5795,
+          "generation": 1,
+          "input_tokens": 2434,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1330,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001498485,
+          "role": "solution",
+          "start_ms": 18
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c6b60af9617cffc3a5cdcd3aea6c49475a3e87eed3674a4b8ddeb25ab948c10b",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-16d5ec40a21d6758",
+        "videoSha256": "da294031172680c991d2e1ca5637f63274dd0898c61597ac0434b71b090c21a7"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.001498485,
+        "inputTokens": 2434,
+        "outputTokens": 1330,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 7206.466,
+        "baseSettled": 12529.466,
+        "code": 7691.466,
+        "completion": 12555.466,
+        "firstContent": 6308.466,
+        "firstCorrectUseful": 7206.466,
+        "firstDelta": 5897.466,
+        "firstUseful": 7206.466,
+        "ready": 73.466,
+        "receipt": 119.466
+      },
+      "observed": {
+        "acquiredAt": 1798723403615,
+        "deltas": 28,
+        "receiptAt": 1798723808518,
+        "samples": 19,
+        "settledAt": 1798723820954,
+        "submittedAt": 1798723808472
+      },
+      "question": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "receipt": {
+        "id": "b561061f-d5c6-4690-97e6-a58f102e7338",
+        "problem": "b561061f-d5c6-4690-97e6-a58f102e7338",
+        "thread": "b61ffe48-c627-4620-b243-df30f4000b70",
+        "turn": "b561061f-d5c6-4690-97e6-a58f102e7338-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "route": "root",
+      "selected": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "sources": [
+        "b561061f-d5c6-4690-97e6-a58f102e7338"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-oranges-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "44b063f0-3dd9-4776-81ec-d60a12d97bc5",
+      "answerSha256": "f652f7e467ff006058b3db6b7e3a35252d995e488dafe5d58eb70ee521d0d372",
+      "browser": "chrome",
+      "calls": [],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c6b60af9617cffc3a5cdcd3aea6c49475a3e87eed3674a4b8ddeb25ab948c10b",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-a38fa0fbc0594596",
+        "videoSha256": "10357b5d5f4a58ec1b1b2c4390e6a54fa748ecd53bd59646abd05201057abad2"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "b561061f-d5c6-4690-97e6-a58f102e7338",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 0,
+        "cost": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 151.383,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 74.383,
+        "receipt": 130.383
+      },
+      "observed": {
+        "acquiredAt": 1798723404705,
+        "deltas": 0,
+        "receiptAt": 1798723822900,
+        "samples": 1,
+        "settledAt": 1798723822921,
+        "submittedAt": 1798723822844
+      },
+      "question": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "receipt": {
+        "id": "b561061f-d5c6-4690-97e6-a58f102e7338",
+        "problem": "b561061f-d5c6-4690-97e6-a58f102e7338",
+        "thread": "b61ffe48-c627-4620-b243-df30f4000b70",
+        "turn": "b561061f-d5c6-4690-97e6-a58f102e7338-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "route": "repeat",
+      "selected": "b561061f-d5c6-4690-97e6-a58f102e7338",
+      "sources": [
+        "b561061f-d5c6-4690-97e6-a58f102e7338"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-chrome-oranges-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "answerSha256": "5ffb276fdda2d9587a77c244f8eea6e8fcc0b6027164e65fdd598a5d54897935",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "at": 1798723903989,
+          "end_ms": 14579,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "at": 1798723908841,
+          "end_ms": 19431,
+          "first_ms": 13484,
+          "generation": 1,
+          "input_tokens": 5734,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1368,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0019611,
+          "role": "solution",
+          "start_ms": 14
+        },
+        {
+          "answer": "25bf257d-fb40-491b-a9e1-70369d95b4de",
+          "at": 1798723914172,
+          "end_ms": 24762,
+          "first_ms": 19917,
+          "generation": 1,
+          "input_tokens": 2758,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1153,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00143847,
+          "role": "solution",
+          "start_ms": 14579
+        },
+        {
+          "answer": "8af55500-3432-4709-9f20-cba4189ae373",
+          "at": 1798723919429,
+          "end_ms": 30019,
+          "first_ms": 25890,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 14579
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "21f81528c50f6c472a623007017e1e1245fc71e3dc41f0987aeab5da3d4ccb36",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-dfd7d92a5d846877",
+        "videoSha256": "8a8fd9c2c5de46423b018009924ea0b99adbd87871b8616a109f2a377a45348f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "25bf257d-fb40-491b-a9e1-70369d95b4de",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "8af55500-3432-4709-9f20-cba4189ae373",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00339957,
+        "inputTokens": 8492,
+        "outputTokens": 2521,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 15055.421,
+        "baseSettled": 19654.421,
+        "code": 15290.421,
+        "completion": 30261.421,
+        "firstContent": 13912.421,
+        "firstCorrectUseful": 15055.421,
+        "firstDelta": 13690.421,
+        "firstUseful": 15055.421,
+        "ready": 144.421,
+        "receipt": 221.421
+      },
+      "observed": {
+        "acquiredAt": 1798723403877,
+        "deltas": 28,
+        "receiptAt": 1798723889426,
+        "samples": 21,
+        "settledAt": 1798723919466,
+        "submittedAt": 1798723889349
+      },
+      "question": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "receipt": {
+        "id": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+        "problem": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+        "thread": "108f9132-6c43-43b0-87ed-717988e5a902",
+        "turn": "12e76d0d-a383-4880-bd54-5dca911cabf2-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "route": "root",
+      "selected": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "sources": [
+        "12e76d0d-a383-4880-bd54-5dca911cabf2"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-oranges-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+      "answerSha256": "5ffb276fdda2d9587a77c244f8eea6e8fcc0b6027164e65fdd598a5d54897935",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "at": 1798723934382,
+          "end_ms": 12661,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5002
+        },
+        {
+          "answer": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "at": 1798723934398,
+          "end_ms": 12677,
+          "first_ms": 12661,
+          "generation": 1,
+          "input_tokens": 11705,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 5,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00188415,
+          "role": "route",
+          "start_ms": 1
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "21f81528c50f6c472a623007017e1e1245fc71e3dc41f0987aeab5da3d4ccb36",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-37943ddd9d9fa9d0",
+        "videoSha256": "95d72b1d0ddea92cfc9f45489ea70c557224e794f44dbcb169b9d2c90aa2453a"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "25bf257d-fb40-491b-a9e1-70369d95b4de",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "8af55500-3432-4709-9f20-cba4189ae373",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00188415,
+        "inputTokens": 11705,
+        "outputTokens": 5,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 12872.872,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 112.872,
+        "receipt": 12845.872
+      },
+      "observed": {
+        "acquiredAt": 1798723404905,
+        "deltas": 0,
+        "receiptAt": 1798723934407,
+        "samples": 1,
+        "settledAt": 1798723934434,
+        "submittedAt": 1798723921674
+      },
+      "question": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "receipt": {
+        "id": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+        "problem": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+        "thread": "108f9132-6c43-43b0-87ed-717988e5a902",
+        "turn": "12e76d0d-a383-4880-bd54-5dca911cabf2-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "route": "repeat",
+      "selected": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+      "sources": [
+        "12e76d0d-a383-4880-bd54-5dca911cabf2"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-chrome-oranges-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "answerSha256": "4afc199f65e873c3271cbfb1b3a07375345da2de5ad6b7017ea50b142189dc2a",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+          "at": 1798723846613,
+          "end_ms": 21821,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+          "at": 1798723851264,
+          "end_ms": 26472,
+          "first_ms": 21139,
+          "generation": 1,
+          "input_tokens": 3335,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1305,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00214425,
+          "role": "solution",
+          "start_ms": 12
+        },
+        {
+          "answer": "34d92357-953e-4e64-9fc1-a02cd58d1605",
+          "at": 1798723854801,
+          "end_ms": 30009,
+          "first_ms": 27479,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 21821
+        },
+        {
+          "answer": "5f08db36-8d4b-4891-a1c4-262548b75c4b",
+          "at": 1798723854806,
+          "end_ms": 30015,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 21821
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "wrong output",
+        "pass",
+        "pass",
+        "pass",
+        "wrong output"
+      ],
+      "codeSha256": "0cb45c57a47063387fad1cbe0c83bd99c7433f60bc9d2c4f700664f187f08524",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-cd98197b17e34307",
+        "videoSha256": "45c4d23d208b7c2c6b446bd641e60e7834796d93fd742881354915ad5799d73e"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "5f08db36-8d4b-4891-a1c4-262548b75c4b",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "34d92357-953e-4e64-9fc1-a02cd58d1605",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00214425,
+        "inputTokens": 3335,
+        "outputTokens": 1305,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 22083.763,
+        "baseSettled": 26714.763,
+        "code": 22551.763,
+        "completion": 30258.763,
+        "firstContent": 21578.763,
+        "firstCorrectUseful": 22083.763,
+        "firstDelta": 21362.763,
+        "firstUseful": 22083.763,
+        "ready": 174.763,
+        "receipt": 234.763
+      },
+      "observed": {
+        "acquiredAt": 1798723403691,
+        "deltas": 24,
+        "receiptAt": 1798723824804,
+        "samples": 20,
+        "settledAt": 1798723854828,
+        "submittedAt": 1798723824744
+      },
+      "question": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "receipt": {
+        "id": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+        "problem": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+        "thread": "6c19057d-847f-4ad3-8d07-d8c44e20adc3",
+        "turn": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689-1"
+      },
+      "result": {
+        "finding": "One or more executable vectors failed.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "route": "root",
+      "selected": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "sources": [
+        "82d4b3cb-9e69-41a1-a7f3-6d88a7386689"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-oranges-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+      "answerSha256": "2770deb1763800fd81feedf845bf0b09c9229c6c4b5a6489f67fb0de4d1ebab6",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+          "at": 1798723868230,
+          "end_ms": 11225,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+          "at": 1798723868335,
+          "end_ms": 11330,
+          "first_ms": 11225,
+          "generation": 1,
+          "input_tokens": 8950,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": 9,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00317628,
+          "role": "route",
+          "start_ms": 5003
+        },
+        {
+          "answer": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+          "at": 1798723887001,
+          "end_ms": 29996,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 11347
+        },
+        {
+          "answer": "c4f0ee71-7dad-4762-87f6-120e5a84fc18",
+          "at": 1798723887011,
+          "end_ms": 30006,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 11346
+        },
+        {
+          "answer": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+          "at": 1798723887028,
+          "end_ms": 30023,
+          "first_ms": 29017,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 11345
+        },
+        {
+          "answer": "65978b4b-18af-4258-b9e5-ae3cfb575575",
+          "at": 1798723887035,
+          "end_ms": 30030,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 11345
+        }
+      ],
+      "case": "oranges",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-e836728c8cd310ca",
+        "videoSha256": "e2f8709d83afcedc313b5bdf00f437d372e85564c46a92ca336ec265822cb2fc"
+      },
+      "levels": [
+        {
+          "id": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "65978b4b-18af-4258-b9e5-ae3cfb575575",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "c4f0ee71-7dad-4762-87f6-120e5a84fc18",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00317628,
+        "inputTokens": 8950,
+        "outputTokens": 9,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30267.111,
+        "code": null,
+        "completion": 30288.111,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 29253.111,
+        "firstUseful": null,
+        "ready": 191.111,
+        "receipt": 11581.111
+      },
+      "observed": {
+        "acquiredAt": 1798723404510,
+        "deltas": 5,
+        "receiptAt": 1798723868351,
+        "samples": 3,
+        "settledAt": 1798723887058,
+        "submittedAt": 1798723856961
+      },
+      "question": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "receipt": {
+        "id": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+        "problem": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+        "thread": "6c19057d-847f-4ad3-8d07-d8c44e20adc3",
+        "turn": "e0a6edad-7967-4854-b1d9-6f83dfe5899f-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+      "route": "revision",
+      "selected": "e0a6edad-7967-4854-b1d9-6f83dfe5899f",
+      "sources": [
+        "82d4b3cb-9e69-41a1-a7f3-6d88a7386689",
+        "e0a6edad-7967-4854-b1d9-6f83dfe5899f"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-chrome-oranges-image-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "answerSha256": "68f610ec59966c44813a324b59d9df2b5525cb0f95272078a9ba1bd561957b9e",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+          "at": 1798723943999,
+          "end_ms": 7623,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5000
+        },
+        {
+          "answer": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+          "at": 1798723945991,
+          "end_ms": 9616,
+          "first_ms": 7079,
+          "generation": 1,
+          "input_tokens": 491,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 494,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000722835,
+          "role": "solution",
+          "start_ms": 26
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "92bb4347af56facfdaa8f19e4420ae6552e2d91ac75006f58fbda0392ea80ce5",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-5c81a90ad737e267",
+        "videoSha256": "d261e6052d9f3fb8d8265d73b34c7160d3b08e85dc008d6d0f872986214fcaf8"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.000722835,
+        "inputTokens": 491,
+        "outputTokens": 494,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 7940.948,
+        "baseSettled": 9716.948,
+        "code": 7940.948,
+        "completion": 9741.948,
+        "firstContent": 7398.948,
+        "firstCorrectUseful": null,
+        "firstDelta": 7161.948,
+        "firstUseful": null,
+        "ready": 47.948,
+        "receipt": 108.948
+      },
+      "observed": {
+        "acquiredAt": 1798723423705,
+        "deltas": 12,
+        "receiptAt": 1798723936402,
+        "samples": 11,
+        "settledAt": 1798723946035,
+        "submittedAt": 1798723936341
+      },
+      "question": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "receipt": {
+        "id": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+        "problem": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+        "thread": "ba6069cc-dad3-41d9-a1e8-e87a757f7867",
+        "turn": "458bcf68-cb57-4b51-bb86-7d339e121f97-1"
+      },
+      "result": {
+        "finding": "Document body missing. Only title, outline and comments exposed.",
+        "passed": false,
+        "stage": "capture"
+      },
+      "root": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "route": "root",
+      "selected": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "sources": [
+        "458bcf68-cb57-4b51-bb86-7d339e121f97"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-workers-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+      "answerSha256": "97086d29c142fd0442b4e8bd09467b3dfb233b34747167b85e2f2ee3a812e071",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+          "at": 1798723950808,
+          "end_ms": 2636,
+          "first_ms": 2606,
+          "generation": 1,
+          "input_tokens": 3350,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00052722,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+          "at": 1798723957972,
+          "end_ms": 9800,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+          "at": 1798723959971,
+          "end_ms": 11799,
+          "first_ms": 9297,
+          "generation": 1,
+          "input_tokens": 1975,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 644,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00102489,
+          "role": "solution",
+          "start_ms": 2643
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "3158f3ec133cdf4671224ec18eda6dad5029d649d4cf0c7813d245643e06f829",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-096f26f9937fd77a",
+        "videoSha256": "2bb99f27c42a416d14658126274a5f947ad42cfa74cc8816faaf73523e882d9d"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.00155211,
+        "inputTokens": 5325,
+        "outputTokens": 650,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 12298.182,
+        "baseSettled": 11898.182,
+        "code": null,
+        "completion": 11918.182,
+        "firstContent": 12298.182,
+        "firstCorrectUseful": null,
+        "firstDelta": 9383.182,
+        "firstUseful": null,
+        "ready": 48.182,
+        "receipt": 2729.182
+      },
+      "observed": {
+        "acquiredAt": 1798723424670,
+        "deltas": 11,
+        "receiptAt": 1798723950816,
+        "samples": 3,
+        "settledAt": 1798723960005,
+        "submittedAt": 1798723948135
+      },
+      "question": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "receipt": {
+        "id": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+        "problem": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+        "thread": "ba6069cc-dad3-41d9-a1e8-e87a757f7867",
+        "turn": "bbff331e-d7b6-49b6-bff3-77544da2b496-1"
+      },
+      "result": {
+        "finding": "Document body missing. Only title, outline and comments exposed.",
+        "passed": false,
+        "stage": "capture"
+      },
+      "root": "458bcf68-cb57-4b51-bb86-7d339e121f97",
+      "route": "revision",
+      "selected": "bbff331e-d7b6-49b6-bff3-77544da2b496",
+      "sources": [
+        "458bcf68-cb57-4b51-bb86-7d339e121f97",
+        "bbff331e-d7b6-49b6-bff3-77544da2b496"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-chrome-workers-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "59778ee7-7131-4c51-89a7-595050b548de",
+      "answerSha256": "4450beae44d539d38baf0de6326fda276906bfbbd9c42ac812f2217d4496843d",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "59778ee7-7131-4c51-89a7-595050b548de",
+          "at": 1798724033211,
+          "end_ms": 8538,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "59778ee7-7131-4c51-89a7-595050b548de",
+          "at": 1798724034629,
+          "end_ms": 9956,
+          "first_ms": 8081,
+          "generation": 1,
+          "input_tokens": 3788,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 375,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0011388,
+          "role": "solution",
+          "start_ms": 16
+        },
+        {
+          "answer": "7a23e088-6c7d-4ac5-90d3-1e483789f636",
+          "at": 1798724040363,
+          "end_ms": 15690,
+          "first_ms": 14223,
+          "generation": 1,
+          "input_tokens": 550,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 322,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00054747,
+          "role": "solution",
+          "start_ms": 8538
+        },
+        {
+          "answer": "70246411-804b-444b-a6c4-52940881d5e6",
+          "at": 1798724047894,
+          "end_ms": 23221,
+          "first_ms": 20996,
+          "generation": 1,
+          "input_tokens": 3059,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 553,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00196557,
+          "role": "solution",
+          "start_ms": 8538
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "2bf241f104ca8a751d598a143054d64d84c3ff97a309672af248206fdfadd372",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-ce1a62e5b1fd5f91",
+        "videoSha256": "9b65eba3720615741d4d35034f9fb93f1c2afea19ca3d2ab1f98e0e52a9fadaf"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "59778ee7-7131-4c51-89a7-595050b548de",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "70246411-804b-444b-a6c4-52940881d5e6",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "7a23e088-6c7d-4ac5-90d3-1e483789f636",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.00365184,
+        "inputTokens": 7397,
+        "outputTokens": 1250,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 8831.755,
+        "baseSettled": 10143.755,
+        "code": 9119.755,
+        "completion": 23443.755,
+        "firstContent": 8531.755,
+        "firstCorrectUseful": null,
+        "firstDelta": 8252.755,
+        "firstUseful": null,
+        "ready": 125.755,
+        "receipt": 186.755
+      },
+      "observed": {
+        "acquiredAt": 1798723423929,
+        "deltas": 10,
+        "receiptAt": 1798724024689,
+        "samples": 8,
+        "settledAt": 1798724047946,
+        "submittedAt": 1798724024628
+      },
+      "question": "59778ee7-7131-4c51-89a7-595050b548de",
+      "receipt": {
+        "id": "59778ee7-7131-4c51-89a7-595050b548de",
+        "problem": "59778ee7-7131-4c51-89a7-595050b548de",
+        "thread": "dc8aff98-b2c6-4938-bd1d-d48e0656b1dd",
+        "turn": "59778ee7-7131-4c51-89a7-595050b548de-1"
+      },
+      "result": {
+        "finding": "Focused on comments or labels instead of module loading.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "59778ee7-7131-4c51-89a7-595050b548de",
+      "route": "root",
+      "selected": "59778ee7-7131-4c51-89a7-595050b548de",
+      "sources": [
+        "59778ee7-7131-4c51-89a7-595050b548de"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-workers-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+      "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "59778ee7-7131-4c51-89a7-595050b548de",
+          "at": 1798724056770,
+          "end_ms": 6715,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5005
+        },
+        {
+          "answer": "59778ee7-7131-4c51-89a7-595050b548de",
+          "at": 1798724056818,
+          "end_ms": 6763,
+          "first_ms": 6715,
+          "generation": 1,
+          "input_tokens": 7641,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001232955,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+          "at": 1798724080069,
+          "end_ms": 30014,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6773
+        },
+        {
+          "answer": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+          "at": 1798724080069,
+          "end_ms": 30014,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6774
+        },
+        {
+          "answer": "82582c33-3dbb-454b-905d-5bda1532853f",
+          "at": 1798724080078,
+          "end_ms": 30022,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6774
+        },
+        {
+          "answer": "d320cfac-a3ee-4de6-92b3-4bdbc7c99708",
+          "at": 1798724080086,
+          "end_ms": 30031,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 6773
+        }
+      ],
+      "case": "workers",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-d5d0331fc5002a12",
+        "videoSha256": "427e381b3e9212053e47cffa7f35d30b30266b80ad23fbf8b51243da1e9c17eb"
+      },
+      "levels": [
+        {
+          "id": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "d320cfac-a3ee-4de6-92b3-4bdbc7c99708",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "82582c33-3dbb-454b-905d-5bda1532853f",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 6,
+        "cost": 0.001232955,
+        "inputTokens": 7641,
+        "outputTokens": 6,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30195.189,
+        "code": null,
+        "completion": 30482.189,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 129.189,
+        "receipt": 6955.189
+      },
+      "observed": {
+        "acquiredAt": 1798723424842,
+        "deltas": 0,
+        "receiptAt": 1798724056830,
+        "samples": 3,
+        "settledAt": 1798724080357,
+        "submittedAt": 1798724050004
+      },
+      "question": "59778ee7-7131-4c51-89a7-595050b548de",
+      "receipt": {
+        "id": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+        "problem": "59778ee7-7131-4c51-89a7-595050b548de",
+        "thread": "dc8aff98-b2c6-4938-bd1d-d48e0656b1dd",
+        "turn": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "59778ee7-7131-4c51-89a7-595050b548de",
+      "route": "revision",
+      "selected": "a44c048a-9ba5-46ea-9a11-0a7a85256ad3",
+      "sources": [
+        "59778ee7-7131-4c51-89a7-595050b548de",
+        "a44c048a-9ba5-46ea-9a11-0a7a85256ad3"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-chrome-workers-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "answerSha256": "a956af9d5ce8daa26f3041e9a48f039ab2b94ce0554408855007e0210044d6d8",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "at": 1798723976654,
+          "end_ms": 14340,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "at": 1798723978048,
+          "end_ms": 15733,
+          "first_ms": 13879,
+          "generation": 1,
+          "input_tokens": 3329,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 329,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00104775,
+          "role": "solution",
+          "start_ms": 17
+        },
+        {
+          "answer": "07a37463-5575-4bb5-b7de-189683cbf8d9",
+          "at": 1798723990449,
+          "end_ms": 28134,
+          "first_ms": 26536,
+          "generation": 1,
+          "input_tokens": 2621,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 626,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00193587,
+          "role": "solution",
+          "start_ms": 14339
+        },
+        {
+          "answer": "eb43241d-74fc-4c2b-a210-145745e99c8d",
+          "at": 1798723990607,
+          "end_ms": 28292,
+          "first_ms": 25447,
+          "generation": 1,
+          "input_tokens": 111,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 473,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001009005,
+          "role": "solution",
+          "start_ms": 14339
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "d8474b1d0ff6541c77c6dcae45c19fbe6b8bde7583fb5af125f975486bc47f76",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-352799d1dbb7f3a1",
+        "videoSha256": "6c2c612b0ca8b7582a2002a2d0c259046fb2d7d7f44356334a49f7bc1fd8dd2d"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "eb43241d-74fc-4c2b-a210-145745e99c8d",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "07a37463-5575-4bb5-b7de-189683cbf8d9",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.003992625,
+        "inputTokens": 6061,
+        "outputTokens": 1428,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 14647.39,
+        "baseSettled": 15972.39,
+        "code": 14910.39,
+        "completion": 28572.39,
+        "firstContent": 14374.39,
+        "firstCorrectUseful": 14910.39,
+        "firstDelta": 14110.39,
+        "firstUseful": 14910.39,
+        "ready": 170.39,
+        "receipt": 248.39
+      },
+      "observed": {
+        "acquiredAt": 1798723423755,
+        "deltas": 9,
+        "receiptAt": 1798723962333,
+        "samples": 9,
+        "settledAt": 1798723990657,
+        "submittedAt": 1798723962255
+      },
+      "question": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "receipt": {
+        "id": "422140f7-8960-474a-bfd2-dbc3088130c6",
+        "problem": "422140f7-8960-474a-bfd2-dbc3088130c6",
+        "thread": "45772fc8-1cd7-4976-9ce0-25b2527ee51b",
+        "turn": "422140f7-8960-474a-bfd2-dbc3088130c6-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "route": "root",
+      "selected": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "sources": [
+        "422140f7-8960-474a-bfd2-dbc3088130c6"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-chrome-workers-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+      "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "browser": "chrome",
+      "calls": [
+        {
+          "answer": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "at": 1798724004988,
+          "end_ms": 12425,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "422140f7-8960-474a-bfd2-dbc3088130c6",
+          "at": 1798724005106,
+          "end_ms": 12544,
+          "first_ms": 12425,
+          "generation": 1,
+          "input_tokens": 6955,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0024033,
+          "role": "route",
+          "start_ms": 5001
+        },
+        {
+          "answer": "abbf6e5b-4022-4601-bd32-12f11b6832ff",
+          "at": 1798724022569,
+          "end_ms": 30007,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 12555
+        },
+        {
+          "answer": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+          "at": 1798724022603,
+          "end_ms": 30041,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 12554
+        },
+        {
+          "answer": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+          "at": 1798724022603,
+          "end_ms": 30041,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 12555
+        },
+        {
+          "answer": "b74f6d94-efe2-48ad-a102-bb005086fc95",
+          "at": 1798724022610,
+          "end_ms": 30047,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 12555
+        }
+      ],
+      "case": "workers",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-c96a76bef5149609",
+        "videoSha256": "02b125167749ca68ae264dfe5c3df9949f2096e64d243e63e8822cd9079656c2"
+      },
+      "levels": [
+        {
+          "id": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "b74f6d94-efe2-48ad-a102-bb005086fc95",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "abbf6e5b-4022-4601-bd32-12f11b6832ff",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.0024033,
+        "inputTokens": 6955,
+        "outputTokens": 7,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30266.064,
+        "code": null,
+        "completion": 30303.064,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 178.064,
+        "receipt": 12780.064
+      },
+      "observed": {
+        "acquiredAt": 1798723424489,
+        "deltas": 0,
+        "receiptAt": 1798724005118,
+        "samples": 3,
+        "settledAt": 1798724022641,
+        "submittedAt": 1798723992516
+      },
+      "question": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "receipt": {
+        "id": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+        "problem": "422140f7-8960-474a-bfd2-dbc3088130c6",
+        "thread": "45772fc8-1cd7-4976-9ce0-25b2527ee51b",
+        "turn": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "422140f7-8960-474a-bfd2-dbc3088130c6",
+      "route": "revision",
+      "selected": "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef",
+      "sources": [
+        "422140f7-8960-474a-bfd2-dbc3088130c6",
+        "ffcb84a5-bd19-4e70-aa4d-59339ef7e5ef"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-chrome-workers-image-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "answerSha256": "519bc695bb82dc8e7239b255c251ab5a8ce59d5b9e197c8e411fd80cdf97b9b2",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "at": 1798724223890,
+          "end_ms": 5120,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "at": 1798724228789,
+          "end_ms": 10019,
+          "first_ms": 4234,
+          "generation": 1,
+          "input_tokens": 1147,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1335,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001183035,
+          "role": "solution",
+          "start_ms": 16
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "b80a54b3c10636c1feae392a6fa0bedb3b8a4b89dce58a7cfde377e694ed923b",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-ee35360f56950727",
+        "videoSha256": "c94368da99a73df42c97b94a706792eb945fe96d076eb963cf8b385bb13bbd8f"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.001183035,
+        "inputTokens": 1147,
+        "outputTokens": 1335,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 5896.19,
+        "baseSettled": 10111.19,
+        "code": 5896.19,
+        "completion": 10136.19,
+        "firstContent": 4384.19,
+        "firstCorrectUseful": 5896.19,
+        "firstDelta": 4309.19,
+        "firstUseful": 5896.19,
+        "ready": 42.19,
+        "receipt": 91.19
+      },
+      "observed": {
+        "acquiredAt": 1798723630357,
+        "deltas": 27,
+        "receiptAt": 1798724218787,
+        "samples": 16,
+        "settledAt": 1798724228832,
+        "submittedAt": 1798724218738
+      },
+      "question": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "receipt": {
+        "id": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "problem": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "thread": "264452c6-0604-45c0-9717-bea3b93393db",
+        "turn": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "route": "root",
+      "selected": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "sources": [
+        "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-flight-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "22369a7a-df56-4557-84bf-55b2f19f9031",
+      "answerSha256": "519bc695bb82dc8e7239b255c251ab5a8ce59d5b9e197c8e411fd80cdf97b9b2",
+      "browser": "firefox",
+      "calls": [],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "b80a54b3c10636c1feae392a6fa0bedb3b8a4b89dce58a7cfde377e694ed923b",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-3da494c8aa6f5ed7",
+        "videoSha256": "a219eb90667a8afb4857f02445bd32302bdb2bf5dcaa2e3a44dcf80e98906270"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 0,
+        "cost": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 109.61,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 42.61,
+        "receipt": 81.61
+      },
+      "observed": {
+        "acquiredAt": 1798723631643,
+        "deltas": 0,
+        "receiptAt": 1798724231142,
+        "samples": 1,
+        "settledAt": 1798724231170,
+        "submittedAt": 1798724231103
+      },
+      "question": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "receipt": {
+        "id": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "problem": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+        "thread": "264452c6-0604-45c0-9717-bea3b93393db",
+        "turn": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "route": "repeat",
+      "selected": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+      "sources": [
+        "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-flight-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "answerSha256": "27cb0acf17b22ed01f71ac95e0353f6970ad9de492c53f48321aff29541ed2be",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "at": 1798724306054,
+          "end_ms": 8282,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5004
+        },
+        {
+          "answer": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "at": 1798724310818,
+          "end_ms": 13046,
+          "first_ms": 7451,
+          "generation": 1,
+          "input_tokens": 4489,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1547,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00190635,
+          "role": "solution",
+          "start_ms": 9
+        },
+        {
+          "answer": "c2738340-6f9c-4bdb-8612-50a989834b5d",
+          "at": 1798724318285,
+          "end_ms": 20513,
+          "first_ms": 14683,
+          "generation": 1,
+          "input_tokens": 1506,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1323,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00137967,
+          "role": "solution",
+          "start_ms": 8294
+        },
+        {
+          "answer": "15c72df5-3e18-4429-af6c-b49b0cdaec96",
+          "at": 1798724321382,
+          "end_ms": 23610,
+          "first_ms": 17243,
+          "generation": 1,
+          "input_tokens": 1506,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1393,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001589085,
+          "role": "solution",
+          "start_ms": 8294
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "2b3d59bbb8a0d2d45f88293e62381ad8cc0766df629b41480910b6a964bbaeb3",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-df1a04c7f1731a91",
+        "videoSha256": "25d0b69f08cbc67a554b8ac94a2d10d0292844deb4ae69ccbc260e0e51b8c1dc"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "c2738340-6f9c-4bdb-8612-50a989834b5d",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "15c72df5-3e18-4429-af6c-b49b0cdaec96",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.004875105,
+        "inputTokens": 7501,
+        "outputTokens": 4263,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 8720.109,
+        "baseSettled": 13237.109,
+        "code": 9436.109,
+        "completion": 23854.109,
+        "firstContent": 7972.109,
+        "firstCorrectUseful": 8720.109,
+        "firstDelta": 7629.109,
+        "firstUseful": 8720.109,
+        "ready": 123.109,
+        "receipt": 184.109
+      },
+      "observed": {
+        "acquiredAt": 1798723630593,
+        "deltas": 49,
+        "receiptAt": 1798724297783,
+        "samples": 13,
+        "settledAt": 1798724321453,
+        "submittedAt": 1798724297722
+      },
+      "question": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "receipt": {
+        "id": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "problem": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "thread": "34a62a40-7957-4e95-965a-5c3d004888b4",
+        "turn": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "route": "root",
+      "selected": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "sources": [
+        "17e3c918-6a91-4e2f-9968-438f1a4e1dd7"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-flight-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "847fb700-d8d9-4b6a-8e09-a8e8e7a5970f",
+      "answerSha256": "27cb0acf17b22ed01f71ac95e0353f6970ad9de492c53f48321aff29541ed2be",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "at": 1798724330939,
+          "end_ms": 7289,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5001
+        },
+        {
+          "answer": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "at": 1798724330971,
+          "end_ms": 7321,
+          "first_ms": 7289,
+          "generation": 1,
+          "input_tokens": 9172,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 5,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00143439,
+          "role": "route",
+          "start_ms": 0
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "2b3d59bbb8a0d2d45f88293e62381ad8cc0766df629b41480910b6a964bbaeb3",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-9caffe66fac54702",
+        "videoSha256": "2a250a557578c773dfdd0466a92cf4c0969c44fe37809658079334d979829c2b"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "c2738340-6f9c-4bdb-8612-50a989834b5d",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "15c72df5-3e18-4429-af6c-b49b0cdaec96",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00143439,
+        "inputTokens": 9172,
+        "outputTokens": 5,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 7533.967,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 129.967,
+        "receipt": 7506.967
+      },
+      "observed": {
+        "acquiredAt": 1798723631813,
+        "deltas": 0,
+        "receiptAt": 1798724330982,
+        "samples": 1,
+        "settledAt": 1798724331009,
+        "submittedAt": 1798724323605
+      },
+      "question": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "receipt": {
+        "id": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "problem": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+        "thread": "34a62a40-7957-4e95-965a-5c3d004888b4",
+        "turn": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "route": "repeat",
+      "selected": "17e3c918-6a91-4e2f-9968-438f1a4e1dd7",
+      "sources": [
+        "17e3c918-6a91-4e2f-9968-438f1a4e1dd7"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-flight-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "answerSha256": "ea8d56a25633deda1d6876991f75268196b7564fd076012a22032de94fd99c7d",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+          "at": 1798724249322,
+          "end_ms": 16076,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+          "at": 1798724253036,
+          "end_ms": 19790,
+          "first_ms": 15150,
+          "generation": 1,
+          "input_tokens": 3333,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1013,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00142995,
+          "role": "solution",
+          "start_ms": 7
+        },
+        {
+          "answer": "94598dc8-ba0e-4d7f-95ca-ed1fd9de478d",
+          "at": 1798724261553,
+          "end_ms": 28307,
+          "first_ms": 22390,
+          "generation": 1,
+          "input_tokens": 349,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1126,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001075905,
+          "role": "solution",
+          "start_ms": 16077
+        },
+        {
+          "answer": "96468983-d901-4312-88f3-654855b158fe",
+          "at": 1798724263259,
+          "end_ms": 30013,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 16076
+        }
+      ],
+      "case": "flight",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "8d950141ae7bbaf466bab843e29ac4a22f63a4bac69b96c8a605ff91b42462a8",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-16f6c11d2020ea81",
+        "videoSha256": "1e10128305fcc35ca863699b61e2d0de27e4a74af2bbd5824d9da52047594e24"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "94598dc8-ba0e-4d7f-95ca-ed1fd9de478d",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "96468983-d901-4312-88f3-654855b158fe",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.002505855,
+        "inputTokens": 3682,
+        "outputTokens": 2139,
+        "unmetered": 2
+      },
+      "ms": {
+        "answer": 16357.944,
+        "baseSettled": 20054.944,
+        "code": 17166.944,
+        "completion": 30293.944,
+        "firstContent": 15695.944,
+        "firstCorrectUseful": 16357.944,
+        "firstDelta": 15391.944,
+        "firstUseful": 16357.944,
+        "ready": 186.944,
+        "receipt": 248.944
+      },
+      "observed": {
+        "acquiredAt": 1798723630402,
+        "deltas": 22,
+        "receiptAt": 1798724233254,
+        "samples": 13,
+        "settledAt": 1798724263299,
+        "submittedAt": 1798724233192
+      },
+      "question": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "receipt": {
+        "id": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "problem": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "thread": "6f75f593-ded1-4444-aacf-d2f242bd0254",
+        "turn": "339dc8e6-45c0-4635-8e7d-7884a530eeae-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "route": "root",
+      "selected": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "sources": [
+        "339dc8e6-45c0-4635-8e7d-7884a530eeae"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-flight-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+      "answerSha256": "4bc3bc8fd550bb378755e0b9312c55612150bc6304a991ff29aac0eb51333f2d",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+          "at": 1798724275908,
+          "end_ms": 10443,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5002
+        },
+        {
+          "answer": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+          "at": 1798724275975,
+          "end_ms": 10510,
+          "first_ms": 10443,
+          "generation": 1,
+          "input_tokens": 6905,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00110034,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+          "at": 1798724295475,
+          "end_ms": 30010,
+          "first_ms": 29383,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10528
+        },
+        {
+          "answer": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+          "at": 1798724295475,
+          "end_ms": 30010,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10529
+        },
+        {
+          "answer": "cb5384d4-2a44-44da-8b99-e31db3d8387a",
+          "at": 1798724295483,
+          "end_ms": 30018,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10530
+        },
+        {
+          "answer": "bb31f3cd-3548-49c2-a7bd-42ae4611825f",
+          "at": 1798724295493,
+          "end_ms": 30027,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 10529
+        }
+      ],
+      "case": "flight",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-1e10ca5efcd238ae",
+        "videoSha256": "756b68a0555e89dbbcfc603f6cddeaca34729a942f18d3f7c19214ed0d8a27e9"
+      },
+      "levels": [
+        {
+          "id": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "bb31f3cd-3548-49c2-a7bd-42ae4611825f",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "cb5384d4-2a44-44da-8b99-e31db3d8387a",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00110034,
+        "inputTokens": 6905,
+        "outputTokens": 6,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30247.723,
+        "code": null,
+        "completion": 30287.723,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": 29623.723,
+        "firstUseful": null,
+        "ready": 191.723,
+        "receipt": 10767.723
+      },
+      "observed": {
+        "acquiredAt": 1798723631447,
+        "deltas": 3,
+        "receiptAt": 1798724275996,
+        "samples": 3,
+        "settledAt": 1798724295516,
+        "submittedAt": 1798724265420
+      },
+      "question": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "receipt": {
+        "id": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+        "problem": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "thread": "6f75f593-ded1-4444-aacf-d2f242bd0254",
+        "turn": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+      "route": "revision",
+      "selected": "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf",
+      "sources": [
+        "339dc8e6-45c0-4635-8e7d-7884a530eeae",
+        "0fcdfb5c-18cd-4877-bf2d-06b632d4fcdf"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-firefox-flight-image-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "answerSha256": "2c7e6f2186390168a759340a9efa1d4b501d86c9f20e3d54d0fceafaac0da045",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "7e4225b5-9723-403e-9628-180631fb7e61",
+          "at": 1798724621877,
+          "end_ms": 5508,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "7e4225b5-9723-403e-9628-180631fb7e61",
+          "at": 1798724627488,
+          "end_ms": 11119,
+          "first_ms": 4795,
+          "generation": 1,
+          "input_tokens": 3080,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1128,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0013488,
+          "role": "solution",
+          "start_ms": 8
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "9780a85e0d64d7c702f36c05d742538a6fc2bbd877449a62533e062de7207ffe",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-e6232fdff7f812b7",
+        "videoSha256": "acbc3c35b07bfa3cc33ca9b2f6d27ccb641d45a6dac3f76b4843c600e0cdf0f5"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "7e4225b5-9723-403e-9628-180631fb7e61",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.0013488,
+        "inputTokens": 3080,
+        "outputTokens": 1128,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 5722.06,
+        "baseSettled": 11247.06,
+        "code": 6581.06,
+        "completion": 11279.06,
+        "firstContent": 5269.06,
+        "firstCorrectUseful": 5722.06,
+        "firstDelta": 4896.06,
+        "firstUseful": 5722.06,
+        "ready": 72.06,
+        "receipt": 110.06
+      },
+      "observed": {
+        "acquiredAt": 1798723664587,
+        "deltas": 186,
+        "receiptAt": 1798724616378,
+        "samples": 14,
+        "settledAt": 1798724627547,
+        "submittedAt": 1798724616340
+      },
+      "question": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "receipt": {
+        "id": "7e4225b5-9723-403e-9628-180631fb7e61",
+        "problem": "7e4225b5-9723-403e-9628-180631fb7e61",
+        "thread": "91b355ce-ec62-4eb6-8b5f-f575cbe66997",
+        "turn": "7e4225b5-9723-403e-9628-180631fb7e61-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "route": "root",
+      "selected": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "sources": [
+        "7e4225b5-9723-403e-9628-180631fb7e61"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-oranges-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+      "answerSha256": "2c7e6f2186390168a759340a9efa1d4b501d86c9f20e3d54d0fceafaac0da045",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "7e4225b5-9723-403e-9628-180631fb7e61",
+          "at": 1798724631772,
+          "end_ms": 1638,
+          "first_ms": 1591,
+          "generation": 1,
+          "input_tokens": 5011,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 5,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000814455,
+          "role": "route",
+          "start_ms": 0
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "9780a85e0d64d7c702f36c05d742538a6fc2bbd877449a62533e062de7207ffe",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-0f76daf474075012",
+        "videoSha256": "4dbb8b8e9057cb2e3af35b00fe3d559e276516faad4b8da6adf4a56634eb5ec3"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "7e4225b5-9723-403e-9628-180631fb7e61",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 1,
+        "cost": 0.000814455,
+        "inputTokens": 5011,
+        "outputTokens": 5,
+        "unmetered": 0
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 1829.469,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 90.469,
+        "receipt": 1782.469
+      },
+      "observed": {
+        "acquiredAt": 1798723665942,
+        "deltas": 0,
+        "receiptAt": 1798724631784,
+        "samples": 1,
+        "settledAt": 1798724631831,
+        "submittedAt": 1798724630092
+      },
+      "question": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "receipt": {
+        "id": "7e4225b5-9723-403e-9628-180631fb7e61",
+        "problem": "7e4225b5-9723-403e-9628-180631fb7e61",
+        "thread": "91b355ce-ec62-4eb6-8b5f-f575cbe66997",
+        "turn": "7e4225b5-9723-403e-9628-180631fb7e61-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "route": "repeat",
+      "selected": "7e4225b5-9723-403e-9628-180631fb7e61",
+      "sources": [
+        "7e4225b5-9723-403e-9628-180631fb7e61"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-oranges-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "answerSha256": "476558a1f3446897ae6b4732f5d02be309824d69bab3e8dc2d559cc411d6dec4",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "at": 1798724724833,
+          "end_ms": 23330,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5011
+        },
+        {
+          "answer": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "at": 1798724728921,
+          "end_ms": 27418,
+          "first_ms": 22034,
+          "generation": 1,
+          "input_tokens": 5702,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1307,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0025725,
+          "role": "solution",
+          "start_ms": 19
+        },
+        {
+          "answer": "1d97f801-8915-47c8-9ad4-7b4d9c4ed335",
+          "at": 1798724731519,
+          "end_ms": 30017,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 23331
+        },
+        {
+          "answer": "e6593ff6-27f1-4f48-88b6-40ada836de1a",
+          "at": 1798724731531,
+          "end_ms": 30029,
+          "first_ms": 29048,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 23330
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "642872cd703b2107908dbb0109059b3cc1206301032298fc1bb64605256467a5",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-9b61cf78c993639d",
+        "videoSha256": "36dc53145090e5a6d37a24b79f373ed3d473aa6f75148e401257fcd23e45c872"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "e6593ff6-27f1-4f48-88b6-40ada836de1a",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "1d97f801-8915-47c8-9ad4-7b4d9c4ed335",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.0025725,
+        "inputTokens": 5702,
+        "outputTokens": 1307,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 23971.966,
+        "baseSettled": 27640.966,
+        "code": 24424.966,
+        "completion": 30263.966,
+        "firstContent": 22642.966,
+        "firstCorrectUseful": 23971.966,
+        "firstDelta": 22229.966,
+        "firstUseful": 23971.966,
+        "ready": 125.966,
+        "receipt": 213.966
+      },
+      "observed": {
+        "acquiredAt": 1798723664843,
+        "deltas": 27,
+        "receiptAt": 1798724701522,
+        "samples": 15,
+        "settledAt": 1798724731572,
+        "submittedAt": 1798724701434
+      },
+      "question": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "receipt": {
+        "id": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+        "problem": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+        "thread": "d0090352-af0d-44c8-a301-2716d03d089a",
+        "turn": "16595f54-97ef-46c5-9a9b-7b24aa50368e-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "route": "root",
+      "selected": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "sources": [
+        "16595f54-97ef-46c5-9a9b-7b24aa50368e"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-oranges-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "cb61f4b6-6e89-434e-ad09-6815c9003da0",
+      "answerSha256": "476558a1f3446897ae6b4732f5d02be309824d69bab3e8dc2d559cc411d6dec4",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "at": 1798724756089,
+          "end_ms": 22391,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5007
+        },
+        {
+          "answer": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "at": 1798724756173,
+          "end_ms": 22475,
+          "first_ms": 22391,
+          "generation": 1,
+          "input_tokens": 11749,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 5,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001863555,
+          "role": "route",
+          "start_ms": 0
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "642872cd703b2107908dbb0109059b3cc1206301032298fc1bb64605256467a5",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-c0efcc71592b2fef",
+        "videoSha256": "42d032d9535df460c2dc80c8726d4e92ed0ce2575c0b0496e0a6bf8060277188"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "e6593ff6-27f1-4f48-88b6-40ada836de1a",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "1d97f801-8915-47c8-9ad4-7b4d9c4ed335",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 2,
+        "cost": 0.001863555,
+        "inputTokens": 11749,
+        "outputTokens": 5,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 22741.498,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 141.498,
+        "receipt": 22676.498
+      },
+      "observed": {
+        "acquiredAt": 1798723666164,
+        "deltas": 0,
+        "receiptAt": 1798724756191,
+        "samples": 1,
+        "settledAt": 1798724756256,
+        "submittedAt": 1798724733656
+      },
+      "question": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "receipt": {
+        "id": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+        "problem": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+        "thread": "d0090352-af0d-44c8-a301-2716d03d089a",
+        "turn": "16595f54-97ef-46c5-9a9b-7b24aa50368e-1"
+      },
+      "result": {
+        "finding": "Original receipt. No new answer.",
+        "passed": false,
+        "stage": "unchanged"
+      },
+      "root": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "route": "repeat",
+      "selected": "16595f54-97ef-46c5-9a9b-7b24aa50368e",
+      "sources": [
+        "16595f54-97ef-46c5-9a9b-7b24aa50368e"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-oranges-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "answerSha256": "7a2f690755611fce4ac177f5564300f7c142d741a2f8b5466c6cb4f8eee1f0fe",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+          "at": 1798724650963,
+          "end_ms": 16191,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5002
+        },
+        {
+          "answer": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+          "at": 1798724654763,
+          "end_ms": 19992,
+          "first_ms": 15463,
+          "generation": 1,
+          "input_tokens": 3332,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 1048,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.001430385,
+          "role": "solution",
+          "start_ms": 13
+        },
+        {
+          "answer": "d96619cc-7cc1-477b-ba33-20d2d0be7572",
+          "at": 1798724664787,
+          "end_ms": 30016,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 16192
+        },
+        {
+          "answer": "a456647f-e79d-4a5a-96bc-4537be18ef10",
+          "at": 1798724664801,
+          "end_ms": 30030,
+          "first_ms": 26048,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 16191
+        }
+      ],
+      "case": "oranges",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "codeSha256": "c7e49810166aca0e737456d058527ef89758ca7cc38e9427e7631e11bd1e8dd3",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-d8c4c38e403f58a1",
+        "videoSha256": "e6367acbb9a2ee2061112cf42f75e8ad642683b0e2b226d19b5c0d2664134391"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "a456647f-e79d-4a5a-96bc-4537be18ef10",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "d96619cc-7cc1-477b-ba33-20d2d0be7572",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.001430385,
+        "inputTokens": 3332,
+        "outputTokens": 1048,
+        "unmetered": 3
+      },
+      "ms": {
+        "answer": 16842.641,
+        "baseSettled": 20251.641,
+        "code": 17275.641,
+        "completion": 30307.641,
+        "firstContent": 15890.641,
+        "firstCorrectUseful": 16842.641,
+        "firstDelta": 15699.641,
+        "firstUseful": 16842.641,
+        "ready": 176.641,
+        "receipt": 249.641
+      },
+      "observed": {
+        "acquiredAt": 1798723664661,
+        "deltas": 22,
+        "receiptAt": 1798724634786,
+        "samples": 12,
+        "settledAt": 1798724664844,
+        "submittedAt": 1798724634713
+      },
+      "question": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "receipt": {
+        "id": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+        "problem": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+        "thread": "7e5e0977-d996-4631-885f-3d1734bb47af",
+        "turn": "5599bee3-9cbd-4441-acd0-58c4f87aea00-1"
+      },
+      "result": {
+        "finding": "Executable vectors passed.",
+        "passed": true,
+        "stage": "passed"
+      },
+      "root": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "route": "root",
+      "selected": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "sources": [
+        "5599bee3-9cbd-4441-acd0-58c4f87aea00"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-oranges-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "53ffabef-0119-4e4c-83d1-232517177dbc",
+      "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+          "at": 1798724685560,
+          "end_ms": 17748,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 1
+        },
+        {
+          "answer": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+          "at": 1798724685663,
+          "end_ms": 17852,
+          "first_ms": 17748,
+          "generation": 1,
+          "input_tokens": 6798,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": 7,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00243516,
+          "role": "route",
+          "start_ms": 5004
+        },
+        {
+          "answer": "1405cbe2-279f-43cc-b5f6-21911fda5f82",
+          "at": 1798724697813,
+          "end_ms": 30002,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 17868
+        },
+        {
+          "answer": "53ffabef-0119-4e4c-83d1-232517177dbc",
+          "at": 1798724697851,
+          "end_ms": 30040,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 17867
+        },
+        {
+          "answer": "53ffabef-0119-4e4c-83d1-232517177dbc",
+          "at": 1798724697851,
+          "end_ms": 30040,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 17868
+        },
+        {
+          "answer": "b4bb72e8-6a7a-45e2-a262-d1c2c1f054b2",
+          "at": 1798724697873,
+          "end_ms": 30062,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 17868
+        }
+      ],
+      "case": "oranges",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-4cfa96607c9fbb8e",
+        "videoSha256": "41d745170174e6eebc76e4f5e4e02e56ba877f91bd30f29b652a6c4f5f7d6bbd"
+      },
+      "levels": [
+        {
+          "id": "53ffabef-0119-4e4c-83d1-232517177dbc",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "b4bb72e8-6a7a-45e2-a262-d1c2c1f054b2",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "1405cbe2-279f-43cc-b5f6-21911fda5f82",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00243516,
+        "inputTokens": 6798,
+        "outputTokens": 7,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30317.375,
+        "code": null,
+        "completion": 30405.375,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 214.375,
+        "receipt": 18149.375
+      },
+      "observed": {
+        "acquiredAt": 1798723665709,
+        "deltas": 0,
+        "receiptAt": 1798724685685,
+        "samples": 2,
+        "settledAt": 1798724697941,
+        "submittedAt": 1798724667750
+      },
+      "question": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "receipt": {
+        "id": "53ffabef-0119-4e4c-83d1-232517177dbc",
+        "problem": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+        "thread": "7e5e0977-d996-4631-885f-3d1734bb47af",
+        "turn": "53ffabef-0119-4e4c-83d1-232517177dbc-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+      "route": "revision",
+      "selected": "53ffabef-0119-4e4c-83d1-232517177dbc",
+      "sources": [
+        "5599bee3-9cbd-4441-acd0-58c4f87aea00",
+        "53ffabef-0119-4e4c-83d1-232517177dbc"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-firefox-oranges-image-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "answerSha256": "8dc1cd89152bee65ba90b5764b1a55890ee74ef0bd6a894104acacd1b105962b",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+          "at": 1798724770336,
+          "end_ms": 11979,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+          "at": 1798724771543,
+          "end_ms": 13186,
+          "first_ms": 11778,
+          "generation": 1,
+          "input_tokens": 482,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 307,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000963885,
+          "role": "solution",
+          "start_ms": 12
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "b6f90782d627f692b41a0c5addc90cbdf57837f9856cd0459a70e43e904f39f1",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-4f62e27202fd7bcf",
+        "videoSha256": "704728ffc672eec47fab5081049cb161041300ca9fe13fd29f1c90c187ce4566"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 2,
+        "cost": 0.000963885,
+        "inputTokens": 482,
+        "outputTokens": 307,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 12262.935,
+        "baseSettled": 13278.935,
+        "code": 12685.935,
+        "completion": 13322.935,
+        "firstContent": 12262.935,
+        "firstCorrectUseful": null,
+        "firstDelta": 11854.935,
+        "firstUseful": null,
+        "ready": 47.935,
+        "receipt": 88.935
+      },
+      "observed": {
+        "acquiredAt": 1798723688845,
+        "deltas": 8,
+        "receiptAt": 1798724758371,
+        "samples": 6,
+        "settledAt": 1798724771605,
+        "submittedAt": 1798724758330
+      },
+      "question": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "receipt": {
+        "id": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+        "problem": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+        "thread": "f37bd03a-255c-4eeb-bbec-66dbe16760fd",
+        "turn": "8aed5f5d-f40d-4032-8809-aab3a628eb4d-1"
+      },
+      "result": {
+        "finding": "Document body missing. Only title, outline and comments exposed.",
+        "passed": false,
+        "stage": "capture"
+      },
+      "root": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "route": "root",
+      "selected": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "sources": [
+        "8aed5f5d-f40d-4032-8809-aab3a628eb4d"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-workers-ax-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "533506da-53d9-4adb-bca9-183814b4f995",
+      "answerSha256": "7760cbb648829eb2e32728db456215261d641dda762b734d9368f5ba57ec5713",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+          "at": 1798724775825,
+          "end_ms": 1872,
+          "first_ms": 1722,
+          "generation": 1,
+          "input_tokens": 3280,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 6,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00054192,
+          "role": "route",
+          "start_ms": 0
+        },
+        {
+          "answer": "533506da-53d9-4adb-bca9-183814b4f995",
+          "at": 1798724780870,
+          "end_ms": 6916,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5001
+        },
+        {
+          "answer": "533506da-53d9-4adb-bca9-183814b4f995",
+          "at": 1798724781943,
+          "end_ms": 7990,
+          "first_ms": 6713,
+          "generation": 1,
+          "input_tokens": 1383,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 314,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00071145,
+          "role": "solution",
+          "start_ms": 1882
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "b9b3f74411beee24d183bd18f251024c29f303a653e00e50cc25a8a6392ac06a",
+      "delivered": [
+        "ax"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-9513d7d3dba4f466",
+        "videoSha256": "efb46e331b01514c3a305047baf838743b1d7ecafd6ac7487504a7adb129a8d9"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "533506da-53d9-4adb-bca9-183814b4f995",
+          "level": 0,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "ax",
+      "model": {
+        "attempts": 3,
+        "cost": 0.00125337,
+        "inputTokens": 4663,
+        "outputTokens": 320,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 8283.192,
+        "baseSettled": 8097.192,
+        "code": 8283.192,
+        "completion": 8129.192,
+        "firstContent": 8283.192,
+        "firstCorrectUseful": null,
+        "firstDelta": 6791.192,
+        "firstUseful": null,
+        "ready": 42.192,
+        "receipt": 1959.192
+      },
+      "observed": {
+        "acquiredAt": 1798723690055,
+        "deltas": 7,
+        "receiptAt": 1798724775837,
+        "samples": 3,
+        "settledAt": 1798724782007,
+        "submittedAt": 1798724773920
+      },
+      "question": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "receipt": {
+        "id": "533506da-53d9-4adb-bca9-183814b4f995",
+        "problem": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+        "thread": "f37bd03a-255c-4eeb-bbec-66dbe16760fd",
+        "turn": "533506da-53d9-4adb-bca9-183814b4f995-1"
+      },
+      "result": {
+        "finding": "Document body missing. Only title, outline and comments exposed.",
+        "passed": false,
+        "stage": "capture"
+      },
+      "root": "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+      "route": "revision",
+      "selected": "533506da-53d9-4adb-bca9-183814b4f995",
+      "sources": [
+        "8aed5f5d-f40d-4032-8809-aab3a628eb4d",
+        "533506da-53d9-4adb-bca9-183814b4f995"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-workers-ax-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "answerSha256": "9141deaa46dd02d301431360ec224b4c11d228e7298d16a4c6bcddb6d422ea7c",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+          "at": 1798724838891,
+          "end_ms": 14550,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5000
+        },
+        {
+          "answer": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+          "at": 1798724840531,
+          "end_ms": 16190,
+          "first_ms": 14079,
+          "generation": 1,
+          "input_tokens": 3778,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 399,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0014517,
+          "role": "solution",
+          "start_ms": 13
+        },
+        {
+          "answer": "2a86419d-0209-4522-a0d0-0f80d3fd6039",
+          "at": 1798724850631,
+          "end_ms": 26290,
+          "first_ms": 24517,
+          "generation": 1,
+          "input_tokens": 543,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 361,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00088002,
+          "role": "solution",
+          "start_ms": 14562
+        },
+        {
+          "answer": "db76d993-f2c9-423a-b8f1-f00e41444a44",
+          "at": 1798724850882,
+          "end_ms": 26541,
+          "first_ms": 24451,
+          "generation": 1,
+          "input_tokens": 543,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 376,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000851835,
+          "role": "solution",
+          "start_ms": 14562
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "24232f8453624e09314f373801aef674c07bcb89418293be1491ec5483e5dcf5",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-e521ef60926dc607",
+        "videoSha256": "3b8e2f3639e0a8995a5e02e2704c33ac2fd8d62a884013ec09dbb3a132dc54b5"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "2a86419d-0209-4522-a0d0-0f80d3fd6039",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "db76d993-f2c9-423a-b8f1-f00e41444a44",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 4,
+        "cost": 0.003183555,
+        "inputTokens": 4864,
+        "outputTokens": 1136,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 15200.936,
+        "baseSettled": 16375.936,
+        "code": 15200.936,
+        "completion": 26761.936,
+        "firstContent": 14725.936,
+        "firstCorrectUseful": null,
+        "firstDelta": 14246.936,
+        "firstUseful": null,
+        "ready": 120.936,
+        "receipt": 180.936
+      },
+      "observed": {
+        "acquiredAt": 1798723689089,
+        "deltas": 10,
+        "receiptAt": 1798724824356,
+        "samples": 7,
+        "settledAt": 1798724850937,
+        "submittedAt": 1798724824296
+      },
+      "question": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "receipt": {
+        "id": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+        "problem": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+        "thread": "0f7f0621-384c-4326-9a05-41eea441b9de",
+        "turn": "8fcf3684-d98c-4a09-9bd8-579096255d21-1"
+      },
+      "result": {
+        "finding": "Focused on comments or labels instead of module loading.",
+        "passed": false,
+        "stage": "interpretation"
+      },
+      "root": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "route": "root",
+      "selected": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "sources": [
+        "8fcf3684-d98c-4a09-9bd8-579096255d21"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-workers-hybrid-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+      "answerSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+          "at": 1798724861441,
+          "end_ms": 8357,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5002
+        },
+        {
+          "answer": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+          "at": 1798724861609,
+          "end_ms": 8525,
+          "first_ms": 8357,
+          "generation": 1,
+          "input_tokens": 7883,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 9,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00128337,
+          "role": "route",
+          "start_ms": 2
+        },
+        {
+          "answer": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+          "at": 1798724883111,
+          "end_ms": 30028,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8539
+        },
+        {
+          "answer": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+          "at": 1798724883111,
+          "end_ms": 30028,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8540
+        },
+        {
+          "answer": "7319211d-38e1-4c94-96f7-674c10c7888f",
+          "at": 1798724883123,
+          "end_ms": 30039,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8540
+        },
+        {
+          "answer": "1df124a2-164e-4770-88b6-ecd2ae64700c",
+          "at": 1798724883133,
+          "end_ms": 30050,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 8540
+        }
+      ],
+      "case": "workers",
+      "delivered": [
+        "ax",
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-d1f742ed1298cbc4",
+        "videoSha256": "672edef9bdf4a70837520e1ed83069a47085ee67701c19ebae621c57326335b4"
+      },
+      "levels": [
+        {
+          "id": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+          "level": 0,
+          "status": "failed"
+        },
+        {
+          "id": "1df124a2-164e-4770-88b6-ecd2ae64700c",
+          "level": 1,
+          "status": "failed"
+        },
+        {
+          "id": "7319211d-38e1-4c94-96f7-674c10c7888f",
+          "level": 2,
+          "status": "failed"
+        }
+      ],
+      "missing": [
+        "Question",
+        "Answer",
+        "Code",
+        "Example",
+        "Takeaway",
+        "Walkthrough",
+        "Cost"
+      ],
+      "mode": "hybrid",
+      "model": {
+        "attempts": 6,
+        "cost": 0.00128337,
+        "inputTokens": 7883,
+        "outputTokens": 9,
+        "unmetered": 5
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": 30208.527,
+        "code": null,
+        "completion": 30264.527,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 125.527,
+        "receipt": 8720.527
+      },
+      "observed": {
+        "acquiredAt": 1798723690235,
+        "deltas": 0,
+        "receiptAt": 1798724861624,
+        "samples": 3,
+        "settledAt": 1798724883168,
+        "submittedAt": 1798724853029
+      },
+      "question": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "receipt": {
+        "id": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+        "problem": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+        "thread": "0f7f0621-384c-4326-9a05-41eea441b9de",
+        "turn": "351595aa-c51a-4149-a7bb-2c3918ff5ea4-1"
+      },
+      "result": {
+        "finding": "Base generation did not finish in the deadline.",
+        "passed": false,
+        "stage": "generation"
+      },
+      "root": "8fcf3684-d98c-4a09-9bd8-579096255d21",
+      "route": "revision",
+      "selected": "351595aa-c51a-4149-a7bb-2c3918ff5ea4",
+      "sources": [
+        "8fcf3684-d98c-4a09-9bd8-579096255d21",
+        "351595aa-c51a-4149-a7bb-2c3918ff5ea4"
+      ],
+      "status": "failed",
+      "step": 2,
+      "tag": "m-firefox-workers-hybrid-2",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "answerSha256": "ba43884ceffb56f480c8c9c1e174863047f8c110be280f173c9922e6b1142367",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "at": 1798724802397,
+          "end_ms": 17463,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "solution",
+          "start_ms": 5003
+        },
+        {
+          "answer": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "at": 1798724802830,
+          "end_ms": 17897,
+          "first_ms": 16411,
+          "generation": 1,
+          "input_tokens": 3330,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 299,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.0010239,
+          "role": "solution",
+          "start_ms": 13
+        },
+        {
+          "answer": "d2372cf8-b89d-4cf3-8e0c-9b95c0419452",
+          "at": 1798724809665,
+          "end_ms": 24732,
+          "first_ms": 23105,
+          "generation": 1,
+          "input_tokens": 95,
+          "level": 2,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 350,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00056802,
+          "role": "solution",
+          "start_ms": 17554
+        },
+        {
+          "answer": "a786b2e0-662f-4246-bd58-0c23ad72d53b",
+          "at": 1798724810576,
+          "end_ms": 25643,
+          "first_ms": 24224,
+          "generation": 1,
+          "input_tokens": 95,
+          "level": 1,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 337,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.000636405,
+          "role": "solution",
+          "start_ms": 17554
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "27da34d0e077d17b02ba1cb2edad63c82ded4ebeaa2a8408134fc65a21f478d5",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-dbcda5688fd52e8a",
+        "videoSha256": "37628c002532f68e7168ea16dfba999d989d440b697c236c63c1db48d69ac530"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "a786b2e0-662f-4246-bd58-0c23ad72d53b",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "d2372cf8-b89d-4cf3-8e0c-9b95c0419452",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 4,
+        "cost": 0.002228325,
+        "inputTokens": 3520,
+        "outputTokens": 986,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": 18618.728,
+        "baseSettled": 18149.728,
+        "code": 18618.728,
+        "completion": 25945.728,
+        "firstContent": 17165.728,
+        "firstCorrectUseful": 18618.728,
+        "firstDelta": 16646.728,
+        "firstUseful": 18618.728,
+        "ready": 186.728,
+        "receipt": 248.728
+      },
+      "observed": {
+        "acquiredAt": 1798723688897,
+        "deltas": 7,
+        "receiptAt": 1798724784948,
+        "samples": 4,
+        "settledAt": 1798724810645,
+        "submittedAt": 1798724784886
+      },
+      "question": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "receipt": {
+        "id": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "problem": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "thread": "ab13dc60-72b6-408e-9ddc-bc830790fbb1",
+        "turn": "352e18bf-1638-4a20-bd52-7305a314cb68-1"
+      },
+      "result": {
+        "finding": "Recognized module loading. Later constructor and credential requirements remain unverified.",
+        "passed": false,
+        "stage": "partial"
+      },
+      "root": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "route": "root",
+      "selected": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "sources": [
+        "352e18bf-1638-4a20-bd52-7305a314cb68"
+      ],
+      "status": "complete",
+      "step": 1,
+      "tag": "m-firefox-workers-image-1",
+      "terminal": "settled",
+      "track": "real"
+    },
+    {
+      "acquisitionId": "9c9d4fc6-e47b-4e50-a16a-c05ff5dbdcbe",
+      "answerSha256": "ba43884ceffb56f480c8c9c1e174863047f8c110be280f173c9922e6b1142367",
+      "browser": "firefox",
+      "calls": [
+        {
+          "answer": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "at": 1798724822424,
+          "end_ms": 9725,
+          "first_ms": null,
+          "generation": 1,
+          "input_tokens": null,
+          "level": 0,
+          "model": "minimax/MiniMax-M3",
+          "output_tokens": null,
+          "provider_finished": false,
+          "repair": false,
+          "reported_cost": null,
+          "role": "route",
+          "start_ms": 5005
+        },
+        {
+          "answer": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "at": 1798724822555,
+          "end_ms": 9856,
+          "first_ms": 9725,
+          "generation": 1,
+          "input_tokens": 6656,
+          "level": 0,
+          "model": "minimax/MiniMax-M3.1-Flash",
+          "output_tokens": 8,
+          "provider_finished": true,
+          "repair": false,
+          "reported_cost": 0.00120216,
+          "role": "route",
+          "start_ms": 0
+        }
+      ],
+      "case": "workers",
+      "codeSha256": "27da34d0e077d17b02ba1cb2edad63c82ded4ebeaa2a8408134fc65a21f478d5",
+      "delivered": [
+        "image"
+      ],
+      "harness": {
+        "passObserved": true,
+        "runId": "run-e4035f9cdd141636",
+        "videoSha256": "2abd643d8d43a1f2d28b3697a20b3244e930dba3e221190e49dab8c7c4749123"
+      },
+      "language": "python",
+      "levels": [
+        {
+          "id": "352e18bf-1638-4a20-bd52-7305a314cb68",
+          "level": 0,
+          "status": "complete"
+        },
+        {
+          "id": "a786b2e0-662f-4246-bd58-0c23ad72d53b",
+          "level": 1,
+          "status": "complete"
+        },
+        {
+          "id": "d2372cf8-b89d-4cf3-8e0c-9b95c0419452",
+          "level": 2,
+          "status": "complete"
+        }
+      ],
+      "missing": [],
+      "mode": "screenshot",
+      "model": {
+        "attempts": 2,
+        "cost": 0.00120216,
+        "inputTokens": 6656,
+        "outputTokens": 8,
+        "unmetered": 1
+      },
+      "ms": {
+        "answer": null,
+        "baseSettled": null,
+        "code": null,
+        "completion": 10147.338,
+        "firstContent": null,
+        "firstCorrectUseful": null,
+        "firstDelta": null,
+        "firstUseful": null,
+        "ready": 174.338,
+        "receipt": 10103.338
+      },
+      "observed": {
+        "acquiredAt": 1798723689877,
+        "deltas": 0,
+        "receiptAt": 1798724822569,
+        "samples": 1,
+        "settledAt": 1798724822613,
+        "submittedAt": 1798724812640
+      },
+      "question": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "receipt": {
+        "id": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "problem": "352e18bf-1638-4a20-bd52-7305a314cb68",
+        "thread": "ab13dc60-72b6-408e-9ddc-bc830790fbb1",
+        "turn": "352e18bf-1638-4a20-bd52-7305a314cb68-1"
+      },
+      "result": {
+        "finding": "New options view returned the old receipt.",
+        "passed": false,
+        "stage": "routing"
+      },
+      "root": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "route": "repeat",
+      "selected": "352e18bf-1638-4a20-bd52-7305a314cb68",
+      "sources": [
+        "352e18bf-1638-4a20-bd52-7305a314cb68"
+      ],
+      "status": "complete",
+      "step": 2,
+      "tag": "m-firefox-workers-image-2",
+      "terminal": "settled",
+      "track": "real"
+    }
+  ],
+  "sequences": [
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 13522.186,
+      "correctAtEnd": true,
+      "cost": 0.00177837,
+      "firstCorrectUsefulMs": 9066.921,
+      "followUp": "unchanged",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-flight-ax",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 1
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 35243.041,
+      "correctAtEnd": true,
+      "cost": 0.00516711,
+      "firstCorrectUsefulMs": 9691.909,
+      "followUp": "unchanged",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-flight-hybrid",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 2
+    },
+    {
+      "browser": "chrome",
+      "case": "flight",
+      "completionMs": 60508.509,
+      "correctAtEnd": false,
+      "cost": 0.00290829,
+      "firstCorrectUsefulMs": 15961.965,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-flight-image",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 8
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 12706.849,
+      "correctAtEnd": true,
+      "cost": 0.001498485,
+      "firstCorrectUsefulMs": 7206.466,
+      "followUp": "unchanged",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-oranges-ax",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 1
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 43134.293,
+      "correctAtEnd": true,
+      "cost": 0.00528372,
+      "firstCorrectUsefulMs": 15055.421,
+      "followUp": "unchanged",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-oranges-hybrid",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 3
+    },
+    {
+      "browser": "chrome",
+      "case": "oranges",
+      "completionMs": 60546.874,
+      "correctAtEnd": false,
+      "cost": 0.00532053,
+      "firstCorrectUsefulMs": 22083.763,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-oranges-image",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 8
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 21660.13,
+      "correctAtEnd": false,
+      "cost": 0.002274945,
+      "firstCorrectUsefulMs": null,
+      "followUp": "capture",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": null,
+      "sequence": "m-chrome-workers-ax",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 2
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 53925.944,
+      "correctAtEnd": false,
+      "cost": 0.004884795,
+      "firstCorrectUsefulMs": null,
+      "followUp": "generation",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": null,
+      "sequence": "m-chrome-workers-hybrid",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 6
+    },
+    {
+      "browser": "chrome",
+      "case": "workers",
+      "completionMs": 58875.454,
+      "correctAtEnd": false,
+      "cost": 0.006395925,
+      "firstCorrectUsefulMs": 14910.39,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "m-chrome-workers-image",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 6
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 10245.8,
+      "correctAtEnd": true,
+      "cost": 0.001183035,
+      "firstCorrectUsefulMs": 5896.19,
+      "followUp": "unchanged",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-flight-ax",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 1
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 31388.076,
+      "correctAtEnd": true,
+      "cost": 0.006309495,
+      "firstCorrectUsefulMs": 8720.109,
+      "followUp": "unchanged",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-flight-hybrid",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 2
+    },
+    {
+      "browser": "firefox",
+      "case": "flight",
+      "completionMs": 60581.667,
+      "correctAtEnd": false,
+      "cost": 0.003606195,
+      "firstCorrectUsefulMs": 16357.944,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-flight-image",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 7
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 13108.529,
+      "correctAtEnd": true,
+      "cost": 0.002163255,
+      "firstCorrectUsefulMs": 5722.06,
+      "followUp": "unchanged",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-oranges-ax",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 1
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 53005.464,
+      "correctAtEnd": true,
+      "cost": 0.004436055,
+      "firstCorrectUsefulMs": 23971.966,
+      "followUp": "unchanged",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-oranges-hybrid",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 4
+    },
+    {
+      "browser": "firefox",
+      "case": "oranges",
+      "completionMs": 60713.016,
+      "correctAtEnd": false,
+      "cost": 0.003865545,
+      "firstCorrectUsefulMs": 16842.641,
+      "followUp": "generation",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": 1,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-oranges-image",
+      "solvedWithinTwo": true,
+      "track": "real",
+      "unmetered": 8
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 21452.127,
+      "correctAtEnd": false,
+      "cost": 0.002217255,
+      "firstCorrectUsefulMs": null,
+      "followUp": "capture",
+      "mode": "ax",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": null,
+      "sequence": "m-firefox-workers-ax",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 2
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 57026.463,
+      "correctAtEnd": false,
+      "cost": 0.004466925,
+      "firstCorrectUsefulMs": null,
+      "followUp": "generation",
+      "mode": "hybrid",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": null,
+      "sequence": "m-firefox-workers-hybrid",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 6
+    },
+    {
+      "browser": "firefox",
+      "case": "workers",
+      "completionMs": 36093.066,
+      "correctAtEnd": false,
+      "cost": 0.003430485,
+      "firstCorrectUsefulMs": 18618.728,
+      "followUp": "routing",
+      "mode": "screenshot",
+      "presses": 2,
+      "pressesToPass": null,
+      "pressesToUseful": 1,
+      "sequence": "m-firefox-workers-image",
+      "solvedWithinTwo": false,
+      "track": "real",
+      "unmetered": 2
+    }
+  ],
+  "source": "set",
+  "target": "hosted",
+  "totals": {
+    "ax": {
+      "n": 6,
+      "passed": 4,
+      "passOnOne": 4,
+      "passOnTwo": 0,
+      "unsolved": 2,
+      "latestPass": 4,
+      "onePressUseful": 4,
+      "useful": 4,
+      "presses": 12,
+      "medianUsefulMs": 6551.328,
+      "medianCompletionMs": 13315.358,
+      "reportedCost": 0.011115345,
+      "unmetered": 8
+    },
+    "hybrid": {
+      "n": 6,
+      "passed": 4,
+      "passOnOne": 4,
+      "passOnTwo": 0,
+      "unsolved": 2,
+      "latestPass": 4,
+      "onePressUseful": 4,
+      "useful": 4,
+      "presses": 12,
+      "medianUsefulMs": 12373.665,
+      "medianCompletionMs": 48069.878,
+      "reportedCost": 0.0305481,
+      "unmetered": 23
+    },
+    "screenshot": {
+      "n": 6,
+      "passed": 3,
+      "passOnOne": 3,
+      "passOnTwo": 0,
+      "unsolved": 3,
+      "latestPass": 0,
+      "onePressUseful": 6,
+      "useful": 6,
+      "presses": 12,
+      "medianUsefulMs": 16600.292,
+      "medianCompletionMs": 60527.692,
+      "reportedCost": 0.02552697,
+      "unmetered": 39
+    }
+  }
+}

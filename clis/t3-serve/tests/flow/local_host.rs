@@ -547,3 +547,53 @@ fn mobile_branch_picker_lists_for_readers_and_switches_only_for_operators() {
     assert_eq!(switch(&writer, "main").status,409);
     assert_eq!(switch(&writer, "").status,422);
 }
+
+#[test]
+fn given_fresh_mobile_pairing_when_opening_a_checkout_then_only_its_published_reader_chats_can_resume() {
+    use t3_core::ports::Op;
+    // Given a fresh mapper, ordinary unprojected chats and a reader fork on another executor
+    let h = Harness::start();
+    let mut rpc = connect(&h);
+    let selections = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = selections.clone();
+    *h.agent.responder.lock().unwrap() = Some(Box::new(move |op| match op {
+        Op::SelectProblem { answer } => {
+            recorded.lock().unwrap().push(answer.clone());
+            Some(Ok(json!({})))
+        }
+        Op::StateGet {scope,key} if scope == "orca" && key == "tabs.extra.desk" => Some(Ok(json!({"value":null}))),
+        Op::MobileWorktrees => Some(Ok(json!({"repo":"desk","checkouts":[
+            {"id":"desk::/fixture", "name":"main","path":"/fixture","workspace":"desk","branch":"dev","main":true}
+        ]}))),
+        Op::ThreadList => Some(Ok(json!({"threads":[
+            {"id":"root","title":"Word Ladder II","driver":"opencode","model":"small","workspace":"desk","reader":{"answer":"base"}},
+            {"id":"links","title":"↳ Optimized from Q1","driver":"opencode","model":"small","workspace":"desk","reader":{"answer":"fast","parentThreadId":"root"}},
+            {"id":"plain","workspace":"desk"},
+            {"id":"wrong","workspace":"away","reader":{"answer":"unrelated"}}
+        ]}))),
+        Op::StateGet {scope,key} if scope == "orca" && key == "tabs.active.desk" => Some(Ok(json!({"value":null}))),
+        _ => None,
+    }));
+    let reader = scoped(&h, &["orchestration:read"]);
+    let headers = [("Authorization", reader.as_str()), ("x-t3-orchestration-protocol", "2")];
+    let get = |path| http(h.addr, "GET", path, &headers, "");
+    // When the phone lists the same checkout twice, then the original IDs are usable through the usual chat endpoint
+    // When the reader opens a chat before the checkout list, then the original thread is already reachable.
+    let direct = get("/api/orchestration/threads/links/bounded");
+    assert_eq!(direct.body["projection"]["thread"]["id"], "links", "{}", direct.body);
+    let path = "/api/mobile/workspaces?checkout=desk%3A%3A%2Ffixture";
+    let first = get(path);
+    assert_eq!(first.status, 200, "{}", first.body);
+    assert_eq!(first.body["sessions"], json!([{"id":"root","title":"Word Ladder II"},{"id":"links","title":"↳ Optimized from Q1"}]));
+    let opened = get("/api/orchestration/threads/links/bounded");
+    assert_eq!(opened.body["projection"]["thread"]["id"],"links","{}",opened.body);
+    assert_eq!(get(path).body, first.body);
+    assert_eq!(get("/api/orchestration/threads/wrong/bounded").status,404);
+    assert_eq!(get("/api/orchestration/threads/plain/bounded").status,404);
+    let tabs = get("/api/orchestration/threads/links/session-context?savedTabs=1");
+    assert_eq!(tabs.body["sessions"][1]["reader"],true);
+    assert!(selections.lock().unwrap().is_empty());
+    // When the learner actually opens that approach, then the desktop follows its current answer.
+    success(&rpc.call("mobile.session.openTab",json!({"threadId":"links","tabId":"links"})));
+    assert_eq!(*selections.lock().unwrap(), ["fast"]);
+}

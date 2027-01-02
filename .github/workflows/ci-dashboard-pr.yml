@@ -29,6 +29,6 @@ jobs:
           comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
           existing=$(gh api --paginate "$comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ci-live:ci-observatory run:"))) | .id')
           if [[ -z "$existing" ]]; then
-            printf '<!-- ci-live:ci-observatory run:0 -->\n**CI for %s**\n\n[Open CI Observatory](%s#/commit/%s)\n' "${HEAD_SHA:0:7}" "$DASHBOARD_URL" "$HEAD_SHA" |
+            printf '<!-- ci-live:ci-observatory run:0 -->\n**CI for %s**\n\n[Open the CI dashboard](%sdashboards/ci)\n' "${HEAD_SHA:0:7}" "$DASHBOARD_URL" |
               jq -Rs '{body: .}' | gh api --method POST "$comments" --input - --jq .html_url
           fi

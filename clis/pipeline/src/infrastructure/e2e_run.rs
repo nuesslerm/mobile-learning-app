@@ -140,8 +140,8 @@ fn run_on_harness(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
         ("ios", Some(s)) => Some(s.to_string()),
         ("ios", None) => return ("error", "select an iOS simulator with --device <UDID>".into(), 0),
         ("android", Some(s)) if std::env::var("WF_TEST_NO_ADB").is_ok() => Some(s.to_string()),
-        ("android", Some(s)) => match device_run::connect_serial(s) {
-            Ok(s) => Some(s),
+        ("android", Some(s)) => match wf_harness::android::connect(s) {
+            Ok(()) => Some(s.to_string()),
             Err(e) => return ("error", e, 0),
         },
         _ => None,
@@ -176,7 +176,7 @@ fn spawn_and_wait(unit: &Unit, sha: &str, dir: &Path, serial: Option<&str>, flag
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let timeout = Duration::from_secs(std::env::var("WF_TEST_TIMEOUT_S").ok().and_then(|v| v.parse().ok()).unwrap_or(unit.timeout_s));
     let start = Instant::now();
-    let mut child = match cmd.spawn() {
+    let mut child = match waits::spawn(&mut cmd) {
         Ok(c) => c,
         Err(e) => return ("error", format!("cannot start the runner: {e}"), 0),
     };
@@ -215,7 +215,7 @@ fn needs_warm(unit: &Unit, warm: &Warm, key: &str) -> bool {
     unit.platform == "android" && (warm.at.as_deref() != Some(key) || (!warm.ok && !unit.is_native_learner()))
 }
 
-/// `WF_E2E_STATE`: the file a stage keeps the warm state in, so each test's own `wf test run` (one per Nx task) starts
+/// `WF_E2E_STATE`: the file a stage keeps the warm state in, so each test's own `wf test run` (one per target) starts
 /// from the app the last one left instead of starting it cold again.
 fn load_warm() -> Warm {
     let state = std::env::var("WF_E2E_STATE").ok().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok());
@@ -305,7 +305,6 @@ pub fn run(rest: &[String]) -> i32 {
     let ios_update = platform_update("ios");
     let is_section = units.first().is_some_and(|first| first.is_native_learner()
         && units.iter().all(|u| u.test == first.test && u.platform == first.platform));
-    let sample = std::env::var("WF_NATIVE_SAMPLE").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
     let mut results: Vec<Value> = Vec::new();
     let mut warms: Vec<Value> = Vec::new();
     let mut warm = load_warm();
@@ -385,8 +384,7 @@ pub fn run(rest: &[String]) -> i32 {
     }
     let seconds = section_start.map_or(0.0, |start| start.elapsed().as_secs_f64());
     let passed = results.iter().all(|r| r["verdict"] == "pass") && (!is_section || seconds <= NATIVE_SECTION_BUDGET_S as f64);
-    for unit in &mut results { unit["sample"] = json!(sample); }
-    let measurement = json!({ "sample": sample, "seconds": seconds, "budgetSeconds": is_section.then_some(NATIVE_SECTION_BUDGET_S), "cases": results.len(), "ok": passed });
+    let measurement = json!({ "seconds": seconds, "budgetSeconds": is_section.then_some(NATIVE_SECTION_BUDGET_S), "cases": results.len(), "ok": passed });
     if let Some(Ok((server, _))) = &export { server.stop(); }
     let summary = json!({ "ok": passed, "sha": sha, "out": root.display().to_string(), "units": results, "warms": warms, "measurements": [measurement] });
     let _ = std::fs::create_dir_all(&root);

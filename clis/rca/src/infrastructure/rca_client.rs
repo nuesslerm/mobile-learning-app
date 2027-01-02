@@ -20,7 +20,7 @@ pub struct Answered {
 /// One request to the service; a refusal is an `Answered` with its status, an unreachable service an `Err` with the next step.
 pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -> Result<Answered, String> {
     let route = match path.split('?').next().unwrap_or("") {
-        p @ ("/runs" | "/runs/log" | "/runs/cooldowns/clear" | "/runs/sessions" | "/agent/v1/bearers") => p,
+        p @ ("/runs" | "/runs/log" | "/runs/models" | "/runs/cooldowns/clear" | "/runs/sessions" | "/agent/v1/bearers") => p,
         p if p.starts_with("/agent/v1/bearers/") => "/agent/v1/bearers/:id",
         _ => "other",
     };
@@ -28,11 +28,22 @@ pub fn send(method: &str, path: &str, body: Option<&Value>, timeout: Duration) -
     let secret = secrets::load_values(&[SECRET_KEY]).get(SECRET_KEY).cloned().flatten().ok_or(format!("{SECRET_KEY} could not be resolved (`wf secret get {SECRET_KEY}`)"))?;
     let host = std::env::var("RCA_HOST").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| DEFAULT_HOST.into());
     let port = std::env::var("RCA_PORT").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| DEFAULT_PORT.into());
-    let mut request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_tailnet::tailnet::via()).header("x-bot-secret", &secret).timeout(timeout);
+    let request = Request::new(method, &format!("http://{host}:{port}{path}")).via(wf_tailnet::tailnet::via()).header("x-bot-secret", &secret).timeout(timeout);
+    exchange(request, body, &format!("{host}:{port}"))
+}
+
+pub fn reader_invite(port: u16) -> Result<Answered, String> {
+    let secret = secrets::load_values(&[SECRET_KEY]).get(SECRET_KEY).cloned().flatten().ok_or(format!("{SECRET_KEY} unavailable"))?;
+    let request = Request::new("POST", &format!("http://127.0.0.1:{port}/agent/v1/pair/invites"))
+        .header("x-bot-secret", &secret).timeout(Duration::from_secs(5));
+    exchange(request, Some(&json!({})), "the local Reader port")
+}
+
+fn exchange(mut request: Request, body: Option<&Value>, address: &str) -> Result<Answered, String> {
     if let Some(body) = body {
         request = request.json(body);
     }
-    let response = request.send().map_err(|e| format!("the rca service at {host}:{port} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm logs remote-chat-agent`)"))?;
+    let response = request.send().map_err(|e| format!("the rca service at {address} is unreachable: {e} (the tailnet: `wf vm net up`; the service: `wf vm logs remote-chat-agent`)"))?;
     let body = serde_json::from_str(&response.text()).unwrap_or(Value::Null);
     Ok(Answered { status: response.status, body })
 }
@@ -53,6 +64,15 @@ pub fn run_log() -> Result<String, String> {
         return Err(refused(&answered));
     }
     Ok(answered.body["log"].as_str().unwrap_or_default().to_string())
+}
+
+/// The service's model table as it answers it; with `refresh` its sources are asked now.
+pub fn models(refresh: bool) -> Result<Value, String> {
+    let answered = send("GET", if refresh { "/runs/models?refresh=1" } else { "/runs/models" }, None, Duration::from_secs(150))?;
+    if answered.status != 200 {
+        return Err(refused(&answered));
+    }
+    Ok(answered.body)
 }
 
 /// Warms `pool` again in the shared ledger; whether it was cold.
@@ -173,64 +193,49 @@ pub fn request(prompt: &str, shape: &str, models: &[String], files: &[String], c
     Ok(body)
 }
 
-/// What opencode reads from a project directory that the service, with no checkout, has to be sent: the config (`opencode.json[c]`),
-/// the instruction files (`AGENTS.md`, `CLAUDE.md`, and what the config's `instructions` names) and the `.opencode` directories of
-/// agents, commands, skills, plugins, tools and modes, the skills of `.claude` and `.agents`, and the files those name (`{file:path}` in
-/// a config or an agent, `@path` in a command). A local MCP server stays in the config only when it runs a script of the project with
-/// a runtime the service has (`node`, `bun`, `python3`, `sh`): one that installs a package (`npx`) is dropped, as is a file over
-/// 512 KB, a `node_modules` and `.opencode/bin`.
-pub fn project_files(root: &Path) -> Vec<(String, Vec<u8>)> {
-    const DIRS: [&str; 12] = ["agent", "agents", "command", "commands", "skill", "skills", "plugin", "plugins", "tool", "tools", "mode", "modes"];
-    const MAX_BYTES: u64 = 512 * 1024;
-    const MAX_FILES: usize = 200;
-    fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
-        let mut entries: Vec<_> = entries.flatten().collect();
-        entries.sort_by_key(|e| e.file_name());
-        for entry in entries {
-            let path = entry.path();
-            if entry.file_name() == "node_modules" || entry.file_name() == ".git" {
-                continue;
-            }
-            if path.is_dir() {
-                walk(root, &path, out);
-            } else if path.metadata().is_ok_and(|m| m.is_file() && m.len() <= MAX_BYTES) {
-                if let Ok(relative) = path.strip_prefix(root) {
-                    out.push(relative.to_string_lossy().into_owned());
-                }
+/// The largest file the service is sent.
+const MAX_BYTES: u64 = 512 * 1024;
+
+/// The files below `dir` small enough to send, by their path from `root`, in a fixed order.
+pub(crate) fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let path = entry.path();
+        if entry.file_name() == "node_modules" || entry.file_name() == ".git" {
+            continue;
+        }
+        if path.is_dir() {
+            walk(root, &path, out);
+        } else if path.metadata().is_ok_and(|m| m.is_file() && m.len() <= MAX_BYTES) {
+            if let Ok(relative) = path.strip_prefix(root) {
+                out.push(relative.to_string_lossy().into_owned());
             }
         }
     }
-    // `*` matches within one path segment and `**` any number of them.
-    fn matches(pattern: &[&str], path: &[&str]) -> bool {
-        match (pattern.first(), path.first()) {
-            (None, None) => true,
-            (Some(&"**"), _) => matches(&pattern[1..], path) || (!path.is_empty() && matches(pattern, &path[1..])),
-            (Some(p), Some(name)) => segment(p, name) && matches(&pattern[1..], &path[1..]),
-            _ => false,
-        }
+}
+
+// `*` matches within one path segment and `**` any number of them.
+fn matches(pattern: &[&str], path: &[&str]) -> bool {
+    match (pattern.first(), path.first()) {
+        (None, None) => true,
+        (Some(&"**"), _) => matches(&pattern[1..], path) || (!path.is_empty() && matches(pattern, &path[1..])),
+        (Some(p), Some(name)) => segment(p, name) && matches(&pattern[1..], &path[1..]),
+        _ => false,
     }
-    fn segment(pattern: &str, name: &str) -> bool {
-        match pattern.split_once('*') {
-            None => pattern == name,
-            Some((head, tail)) => name.starts_with(head) && (0..=name.len().saturating_sub(head.len())).any(|i| segment(tail, &name[head.len() + i..])),
-        }
+}
+
+fn segment(pattern: &str, name: &str) -> bool {
+    match pattern.split_once('*') {
+        None => pattern == name,
+        Some((head, tail)) => name.starts_with(head) && (0..=name.len().saturating_sub(head.len())).any(|i| segment(tail, &name[head.len() + i..])),
     }
-    let mut wanted: Vec<String> = Vec::new();
-    // AGENTS.md wins over CLAUDE.md, as in opencode
-    let rules = if root.join("AGENTS.md").is_file() { "AGENTS.md" } else { "CLAUDE.md" };
-    for name in ["opencode.json", "opencode.jsonc", rules, ".opencode/opencode.json", ".opencode/opencode.jsonc"] {
-        if root.join(name).is_file() {
-            wanted.push(name.to_string());
-        }
-    }
-    for dir in DIRS {
-        walk(root, &root.join(".opencode").join(dir), &mut wanted);
-    }
-    for dir in [".claude/skills", ".agents/skills"] {
-        walk(root, &root.join(dir), &mut wanted);
-    }
-    // what the config's `instructions` names: a path or a glob, relative to the project
+}
+
+/// What the config's `instructions` names: a path or a glob, relative to the project.
+fn instructions(root: &Path) -> Vec<String> {
+    let mut wanted = Vec::new();
     let config: Option<Value> = ["opencode.json", ".opencode/opencode.json"].iter().find_map(|f| std::fs::read_to_string(root.join(f)).ok()).and_then(|t| serde_json::from_str(&t).ok());
     for entry in config.as_ref().and_then(|c| c["instructions"].as_array()).into_iter().flatten().filter_map(Value::as_str) {
         if entry.starts_with('/') || entry.contains("..") || entry.contains("://") {
@@ -245,51 +250,95 @@ pub fn project_files(root: &Path) -> Vec<(String, Vec<u8>)> {
             wanted.push(entry.to_string());
         }
     }
-    // the files that configs, agents and commands name: `{file:path}` (relative to the project or to the file) and `@path`
-    let mut named: Vec<String> = Vec::new();
-    for relative in &wanted {
-        let is_config = relative.ends_with("opencode.json") || relative.ends_with("opencode.jsonc");
-        let is_agent_or_command = relative.starts_with(".opencode/") && relative.ends_with(".md") && (relative.contains("/agent") || relative.contains("/command") || relative.contains("/mode"));
-        if !is_config && !is_agent_or_command {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(root.join(relative)) else { continue };
-        let own_dir = Path::new(relative).parent().unwrap_or(Path::new(""));
-        // the script a kept local MCP server runs
-        if is_config {
-            if let Some(servers) = serde_json::from_str::<Value>(&text).ok().and_then(|c| c["mcp"].as_object().cloned()) {
-                for server in servers.values().filter(|s| s["type"] == "local") {
-                    for arg in server["command"].as_array().into_iter().flatten().skip(1).filter_map(Value::as_str) {
-                        let arg = arg.trim_start_matches("./");
-                        if !arg.starts_with('/') && !arg.contains("..") && root.join(arg).is_file() {
-                            named.push(arg.to_string());
-                        }
-                    }
-                }
-            }
-        }
-        let mut rest = text.as_str();
-        while let Some(at) = rest.find("{file:") {
-            rest = &rest[at + 6..];
-            let Some(end) = rest.find('}') else { break };
-            let target = rest[..end].trim().trim_start_matches("./");
-            for base in [Path::new(""), own_dir] {
-                let candidate = base.join(target);
-                if !target.is_empty() && !target.starts_with('/') && !target.contains("..") && root.join(&candidate).is_file() {
-                    named.push(candidate.to_string_lossy().into_owned());
-                    break;
-                }
-            }
-        }
-        if is_agent_or_command && relative.contains("/command") {
-            for token in text.split(|c: char| c.is_whitespace() || c == '`' || c == '"' || c == '\'' || c == '(' || c == ')').filter(|t| t.starts_with('@') && t.len() > 1) {
-                let target = token[1..].trim_end_matches(['.', ',', ';', ':']);
-                if !target.starts_with('/') && !target.contains("..") && root.join(target).is_file() {
-                    named.push(target.to_string());
-                }
+    wanted
+}
+
+/// Whether `target` is a file of the project, named from its root.
+fn in_project(root: &Path, target: &str) -> bool {
+    !target.starts_with('/') && !target.contains("..") && root.join(target).is_file()
+}
+
+/// The files a config, an agent or a command names.
+fn named_in(root: &Path, relative: &str) -> Vec<String> {
+    let is_config = relative.ends_with("opencode.json") || relative.ends_with("opencode.jsonc");
+    let is_agent_or_command = relative.starts_with(".opencode/") && relative.ends_with(".md") && (relative.contains("/agent") || relative.contains("/command") || relative.contains("/mode"));
+    if !is_config && !is_agent_or_command {
+        return Vec::new();
+    }
+    let Ok(text) = std::fs::read_to_string(root.join(relative)) else { return Vec::new() };
+    let own_dir = Path::new(relative).parent().unwrap_or(Path::new(""));
+    let mut named = file_references(root, own_dir, &text);
+    if is_config {
+        named.extend(server_scripts(root, &text));
+    }
+    if is_agent_or_command && relative.contains("/command") {
+        named.extend(at_paths(root, &text));
+    }
+    named
+}
+
+/// The scripts the local MCP servers of a config run.
+fn server_scripts(root: &Path, config: &str) -> Vec<String> {
+    let servers = serde_json::from_str::<Value>(config).ok().and_then(|c| c["mcp"].as_object().cloned()).unwrap_or_default();
+    let arguments = servers.values().filter(|s| s["type"] == "local").flat_map(|s| s["command"].as_array().into_iter().flatten().skip(1)).filter_map(Value::as_str);
+    arguments.map(|arg| arg.trim_start_matches("./")).filter(|arg| in_project(root, arg)).map(str::to_string).collect()
+}
+
+/// `{file:path}`, relative to the project or else to the file that says it.
+fn file_references(root: &Path, own_dir: &Path, text: &str) -> Vec<String> {
+    let mut named = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("{file:") {
+        rest = &rest[at + 6..];
+        let Some(end) = rest.find('}') else { break };
+        let target = rest[..end].trim().trim_start_matches("./");
+        for base in [Path::new(""), own_dir] {
+            let candidate = base.join(target);
+            if !target.is_empty() && !target.starts_with('/') && !target.contains("..") && root.join(&candidate).is_file() {
+                named.push(candidate.to_string_lossy().into_owned());
+                break;
             }
         }
     }
+    named
+}
+
+/// `@path` in a command.
+fn at_paths(root: &Path, text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | '(' | ')'))
+        .filter_map(|token| token.strip_prefix('@'))
+        .map(|token| token.trim_end_matches(['.', ',', ';', ':']))
+        .filter(|target| in_project(root, target))
+        .map(str::to_string)
+        .collect()
+}
+
+/// What opencode reads from a project directory that the service, with no checkout, has to be sent: the config (`opencode.json[c]`),
+/// the instruction files (`AGENTS.md`, `CLAUDE.md`, and what the config's `instructions` names) and the `.opencode` directories of
+/// agents, commands, skills, plugins, tools and modes, the skills of `.claude` and `.agents`, and the files those name (`{file:path}` in
+/// a config or an agent, `@path` in a command). A local MCP server stays in the config only when it runs a script of the project with
+/// a runtime the service has (`node`, `bun`, `python3`, `sh`): one that installs a package (`npx`) is dropped, as is a file over
+/// 512 KB, a `node_modules` and `.opencode/bin`.
+pub fn project_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+    const DIRS: [&str; 12] = ["agent", "agents", "command", "commands", "skill", "skills", "plugin", "plugins", "tool", "tools", "mode", "modes"];
+    const MAX_FILES: usize = 200;
+    let mut wanted: Vec<String> = Vec::new();
+    // AGENTS.md wins over CLAUDE.md, as in opencode
+    let rules = if root.join("AGENTS.md").is_file() { "AGENTS.md" } else { "CLAUDE.md" };
+    for name in ["opencode.json", "opencode.jsonc", rules, ".opencode/opencode.json", ".opencode/opencode.jsonc"] {
+        if root.join(name).is_file() {
+            wanted.push(name.to_string());
+        }
+    }
+    for dir in DIRS {
+        walk(root, &root.join(".opencode").join(dir), &mut wanted);
+    }
+    for dir in [".claude/skills", ".agents/skills"] {
+        walk(root, &root.join(dir), &mut wanted);
+    }
+    wanted.extend(instructions(root));
+    // the files that configs, agents and commands name: `{file:path}` (relative to the project or to the file) and `@path`
+    let named: Vec<String> = wanted.iter().flat_map(|relative| named_in(root, relative)).collect();
     wanted.extend(named);
     wanted.sort();
     wanted.dedup();

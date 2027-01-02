@@ -1,5 +1,5 @@
 //! `wf browser`: the CLI against a fake daemon, and the tunnel and tailnet forward through a fake SOCKS5 tailnet. Every external
-//! dependency is doubled; the real Chromium and ffmpeg journeys are `tests/e2e/browser.rs`.
+//! dependency is doubled; the real Chromium and ffmpeg journeys live in `tests/e2e_units`.
 use crate::support::{http_get, node_path, run_wf, spawn_wf, wait_until, MockDaemon, MockReply, MockServer, MockTailnet, RunOpts, RunResult, Upstream};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -147,9 +147,9 @@ fn client_cases() -> Vec<ClientCase> {
     vec![
         (vec!["start-device", "--device", "a"], "open", json!({ "name": "a", "devicePreset": "iphone-15-pro", "orientation": "portrait", "colorScheme": "system", "frame": "screen" }), opened.clone(), json!("a"), opened.clone()),
         (
-            vec!["start-device", "--device", "a", "--screen-size", "pixel-8", "--frame", "bezel", "--color-scheme", "dark", "--tailnet", "--plain", "--headless", "--json"],
+            vec!["start-device", "--device", "a", "--screen-size", "pixel-8", "--frame", "bezel", "--color-scheme", "dark", "--tailnet", "--plain", "--headless", "--no-markers", "--keep-drawings", "--json"],
             "open",
-            json!({ "name": "a", "devicePreset": "pixel-8", "orientation": "portrait", "colorScheme": "dark", "frame": "bezel", "tailnetProxy": true, "renderMode": "plain", "headless": true }),
+            json!({ "name": "a", "devicePreset": "pixel-8", "orientation": "portrait", "colorScheme": "dark", "frame": "bezel", "tailnetProxy": true, "renderMode": "plain", "headless": true, "markers": false, "keepDrawings": true }),
             opened.clone(),
             json!("a"),
             opened,
@@ -185,11 +185,11 @@ fn the_browser_cli_posts_each_verb_to_the_registered_daemon_and_answers_with_one
     c.daemon.results(&[("list", json!([{ "name": "a" }, { "name": "b" }]))]);
     let listed = c.browser(&["list-devices"], &[]);
     let several = c.browser(&["hierarchy"], &[]);
-    // Then the list carries the daemon, the sessions and the 11 screen presets, and the verb asks which device
+    // Then the list carries the daemon, the sessions and the 12 screen presets, and the verb asks which device
     let devices = line(&listed)["result"].clone();
     assert_eq!((listed.exit_code, devices["daemon"].clone(), devices["devices"].clone()), (0, json!({ "running": true, "url": c.daemon.url }), json!([{ "name": "a" }, { "name": "b" }])));
     let screens: Vec<&str> = devices["screens"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
-    assert_eq!((screens.len(), screens[0], screens[10]), (11, "iphone-se", "desktop"));
+    assert_eq!((screens.len(), screens[0], screens[11]), (12, "iphone-se", "desktop"));
     assert_eq!((several.exit_code, line(&several)["error"].clone()), (2, json!("several devices: pass --device, one of a, b")));
 
     // When the only open session belongs to a running test, and every session is closed
@@ -287,7 +287,7 @@ fn the_browser_cli_posts_each_verb_to_the_registered_daemon_and_answers_with_one
     assert_eq!((restarted.exit_code, line(&restarted)["result"].clone()), (0, json!({ "name": "a" })), "{}", restarted.stderr);
     let argv: Vec<String> = serde_json::from_str(std::fs::read_to_string(&log).unwrap().trim()).unwrap();
     assert!(argv[0] == "43200" && Path::new(&argv[1]).file_name().is_some_and(|n| n.to_string_lossy().starts_with("wf")) && argv[2] == "browser-daemon", "{argv:?}");
-    assert!(Path::new("/tmp/wf-browser-daemon.log").exists());
+    assert!(std::env::temp_dir().join("wf-browser-daemon.log").exists());
 }
 
 #[test]

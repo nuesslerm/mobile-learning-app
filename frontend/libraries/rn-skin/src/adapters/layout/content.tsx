@@ -1,4 +1,4 @@
-import type { CodeBlockProps, DiffViewProps, MarkdownProps } from '@lib/skin';
+import { parseMarkdownBlocks, type CodeBlockProps, type DiffViewProps, type MarkdownProps } from '@lib/skin';
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -36,77 +36,6 @@ export function CodeBlock(props: CodeBlockProps) {
   );
 }
 
-type Block =
-  | { kind: 'heading'; level: number; text: string }
-  | { kind: 'code'; language: string; code: string }
-  | { kind: 'quote'; text: string }
-  | { kind: 'list'; ordered: boolean; items: string[] }
-  | { kind: 'rule' }
-  | { kind: 'paragraph'; text: string };
-
-export function parseBlocks(source: string): Block[] {
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
-  const blocks: Block[] = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index] ?? '';
-    const fence = /^```\s*(\S*)\s*$/.exec(line);
-    if (fence) {
-      const code: string[] = [];
-      index += 1;
-      while (index < lines.length && !/^```\s*$/.test(lines[index] ?? '')) {
-        code.push(lines[index] ?? '');
-        index += 1;
-      }
-      index += 1;
-      blocks.push({ kind: 'code', language: fence[1] ?? '', code: code.join('\n') });
-      continue;
-    }
-    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
-    if (heading) {
-      blocks.push({ kind: 'heading', level: heading[1]!.length, text: heading[2] ?? '' });
-      index += 1;
-      continue;
-    }
-    if (/^\s*([-*_])\s*(\1\s*){2,}$/.test(line)) {
-      blocks.push({ kind: 'rule' });
-      index += 1;
-      continue;
-    }
-    if (/^>\s?/.test(line)) {
-      const quoted: string[] = [];
-      while (index < lines.length && /^>\s?/.test(lines[index] ?? '')) {
-        quoted.push((lines[index] ?? '').replace(/^>\s?/, ''));
-        index += 1;
-      }
-      blocks.push({ kind: 'quote', text: quoted.join(' ') });
-      continue;
-    }
-    const bullet = /^\s*([-*+]|\d+[.)])\s+/.exec(line);
-    if (bullet) {
-      const ordered = /\d/.test(bullet[1] ?? '');
-      const items: string[] = [];
-      while (index < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[index] ?? '')) {
-        items.push((lines[index] ?? '').replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
-        index += 1;
-      }
-      blocks.push({ kind: 'list', ordered, items });
-      continue;
-    }
-    if (line.trim() === '') {
-      index += 1;
-      continue;
-    }
-    const paragraph: string[] = [];
-    while (index < lines.length && (lines[index] ?? '').trim() !== '' && !/^(```|#{1,6}\s|>\s?|\s*([-*+]|\d+[.)])\s+)/.test(lines[index] ?? '')) {
-      paragraph.push(lines[index] ?? '');
-      index += 1;
-    }
-    blocks.push({ kind: 'paragraph', text: paragraph.join(' ') });
-  }
-  return blocks;
-}
-
 const INLINE = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\))/g;
 
 function inline(text: string, colors: ReturnType<typeof useColors>): ReactNode[] {
@@ -132,7 +61,7 @@ export function Markdown(props: MarkdownProps) {
   const colors = useColors();
   return (
     <View style={styles.markdown}>
-      {parseBlocks(props.content).map((block, index) => {
+      {parseMarkdownBlocks(props.content).map((block, index) => {
         switch (block.kind) {
           case 'heading':
             return (

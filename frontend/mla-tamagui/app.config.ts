@@ -31,6 +31,8 @@ const withCleartextLabTraffic = (config: ExpoConfig) =>
   });
 
 function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
+  const onlyFeature = process.env.MLA_ONLY_FEATURE;
+  const site = onlyFeature === 'dashboards';
   return {
     expo: {
       name: 'mla-tamagui',
@@ -52,12 +54,14 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
       },
       web: {
         bundler: 'metro',
-        output: 'static',
+        output: site ? 'single' : 'static',
         favicon: './assets/images/favicon.png',
       },
       plugins: [
-        'expo-router',
+        onlyFeature ? ['expo-router', { root: `./${onlyFeature}-app` }] : 'expo-router',
         'expo-font',
+        'expo-secure-store',
+        ['expo-image-picker', { photosPermission: 'Select a problem screenshot to share with your paired RCA server.' }],
         ['expo-camera', { cameraPermission: 'Allow Orca to use the camera for QR code scanning.', recordAudioAndroid: false }],
         // Without it a dev or EAS build has no NSMicrophoneUsageDescription: iOS closes the app the first time the
         // voice editor records. Expo Go supplies its own string, which is why nothing failed there.
@@ -76,17 +80,17 @@ function expoConfig(_config: ExpoConfig): { expo: ExpoAppConfig } {
         ],
       ],
       experiments: {
-        typedRoutes: true,
-        baseUrl: '/mla-tamagui',
+        typedRoutes: !onlyFeature,
+        baseUrl: site ? '/mobile-learning-app' : '/mla-tamagui',
       },
       extra: {
         router: {},
-        eas: {
+        eas: onlyFeature ? undefined : {
           projectId: '5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
         },
       },
       owner: 'nuesslerm',
-      updates: {
+      updates: onlyFeature ? { enabled: false } : {
         url: 'https://u.expo.dev/5d273b55-a8fc-4e4a-bae7-14d1a9f7eb57',
       },
       // Matches the SDK of Expo Go (58), and it is what makes an update loadable in Expo Go

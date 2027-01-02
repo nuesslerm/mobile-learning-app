@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 enum Slot {
     /// The id is taken and the process is starting.
     Reserved,
-    Open(Arc<Mutex<ChildStdin>>),
+    Open { input: Arc<Mutex<ChildStdin>>, claude: bool },
     /// An opencode server: a line is an HTTP request for it.
     Http(Arc<Bridge>),
 }
@@ -39,8 +39,8 @@ impl Sessions {
         Ok(())
     }
 
-    pub fn attach(&self, session: &str, input: ChildStdin) {
-        self.locked().insert(session.to_string(), Slot::Open(Arc::new(Mutex::new(input))));
+    pub fn attach(&self, session: &str, input: ChildStdin, claude: bool) {
+        self.locked().insert(session.to_string(), Slot::Open { input: Arc::new(Mutex::new(input)), claude });
     }
 
     pub fn attach_http(&self, session: &str, bridge: Arc<Bridge>) {
@@ -54,15 +54,17 @@ impl Sessions {
     /// Writes `line` and its newline to the session's input; the bytes written.
     pub fn send(&self, session: &str, line: &str) -> ExecResult<usize> {
         let opened = match self.locked().get(session) {
-            Some(Slot::Open(input)) => Ok(Arc::clone(input)),
+            Some(Slot::Open { input, claude }) => Ok((Arc::clone(input), *claude)),
             Some(Slot::Http(bridge)) => Err(Arc::clone(bridge)),
             _ => return Err(ExecError::new(Code::NotFound, format!("no session {session} is open here"))),
         };
-        if line.len() > SESSION_LINE_MAX {
-            return Err(ExecError::invalid_args("the line is too long"));
-        }
         let input = match opened {
-            Ok(input) => input,
+            Ok((input, claude)) => {
+                if line.len() > SESSION_LINE_MAX && !(claude && exec_proc::claude_image_prompt_fits(line)) {
+                    return Err(ExecError::invalid_args("the line is too long"));
+                }
+                input
+            }
             Err(bridge) => return bridge.request(line).map(|()| line.len() + 1),
         };
         let mut pipe = input.lock().unwrap_or_else(|e| e.into_inner());

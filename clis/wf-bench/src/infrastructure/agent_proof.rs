@@ -100,7 +100,7 @@ struct Output {
 fn capture(mut cmd: Command, input: &str, timeout: Duration) -> Result<Output, String> {
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("cannot start {:?}: {e}", cmd.get_program()))?;
+    let mut child = waits::spawn(&mut cmd).map_err(|e| format!("cannot start {:?}: {e}", cmd.get_program()))?;
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(input.as_bytes());
     }

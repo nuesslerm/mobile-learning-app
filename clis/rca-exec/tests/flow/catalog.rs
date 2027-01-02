@@ -1,10 +1,11 @@
 //! `cli_detect` and `skill_scan` on real directories and real processes: which programs the executor runs and how, and which skill files it
 //! reads and which it never does. The recorded exchanges of both actions are replayed in `contracts.rs`.
+use super::executable;
 use exec_proto::{Code, ExecError};
 use rca_exec::infrastructure::local_executor::LocalExecutor;
 use rca_exec::domain::execute;
 use serde_json::{json, Value};
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -20,8 +21,7 @@ fn dir() -> (tempfile::TempDir, PathBuf) {
 
 fn program(bin: &Path, name: &str, body: &str, mode: u32) {
     let path = bin.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+    executable(&path, &format!("#!/bin/sh\n{body}\n"), mode);
 }
 
 fn skill(base: &Path, dir: &str, name: &str, text: &str) {
@@ -42,7 +42,8 @@ fn given_agent_clis_that_answer_fail_hang_or_are_not_runnable_when_detected_then
     program(&bin, "claude", &format!("printf '%s|' \"$#\" \"$1\" >> {}\nprintf '2.1.7 (Claude Code)\\nsecond line\\n'", log.display()), 0o755);
     program(&bin, "codex", "echo 'codex-cli 0.9.1' >&2", 0o755);
     program(&bin, "opencode", "echo broken >&2\nexit 3", 0o755);
-    let ex = LocalExecutor::new(&root).unwrap().with_cli_path(&format!("{}:/bin:/usr/bin", bin.display())).with_version_timeout(Duration::from_millis(400));
+    let executor = || LocalExecutor::new(&root).unwrap().with_cli_path(&format!("{}:/bin:/usr/bin", bin.display()));
+    let ex = executor();
     // When all three are detected
     let all = call(&ex, "cli_detect", json!({"programs": ["claude", "codex", "opencode"]})).unwrap();
     // Then the first answers with its first line, the second with what it wrote to stderr, the third as exited with its code and no version
@@ -52,10 +53,10 @@ fn given_agent_clis_that_answer_fail_hang_or_are_not_runnable_when_detected_then
     assert_eq!((found(&all, "opencode")["installed"].clone(), found(&all, "opencode")["error"].clone(), found(&all, "opencode").get("version").cloned()), (json!(true), json!("exited with 3"), None));
     // And the CLI was started once with exactly the one argument `--version`
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "1|--version|");
-    // When a program hangs
+    // When a program hangs, and the executor waits a short time for a version
     program(&bin, "codex", "sleep 30", 0o755);
     let started = Instant::now();
-    let hung = call(&ex, "cli_detect", json!({"programs": ["codex"]})).unwrap();
+    let hung = call(&executor().with_version_timeout(Duration::from_millis(400)), "cli_detect", json!({"programs": ["codex"]})).unwrap();
     // Then it is reported as timed out, installed and without a version, long before it would have ended
     assert_eq!((found(&hung, "codex")["installed"].clone(), found(&hung, "codex")["error"].clone(), found(&hung, "codex").get("version").cloned()), (json!(true), json!("timed out"), None));
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
@@ -211,7 +212,6 @@ fn given_a_claude_projects_directory_when_a_file_is_read_in_its_scope_then_only_
 }
 
 fn login_cli(bin: &std::path::Path) {
-    use std::os::unix::fs::PermissionsExt;
     let script = r#"#!/bin/sh
 case "$1 $2" in
   "auth login")
@@ -228,8 +228,7 @@ case "$1 $2" in
 esac
 "#;
     let path = bin.join("claude");
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, script, 0o755);
 }
 
 /// The login's status once it has ended, polled for at most five seconds.
@@ -298,8 +297,7 @@ fn given_an_agent_cli_when_the_executors_home_holds_its_credential_file_then_the
     let ((_r, root), (_h, home), (_b, bin)) = (dir(), dir(), dir());
     login_cli(&bin);
     let path = bin.join("git");
-    std::fs::write(&path, "#!/bin/sh\necho git 2.43\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, "#!/bin/sh\necho git 2.43\n", 0o755);
     let ex = LocalExecutor::new(&root).unwrap().with_skill_home(Some(&home)).with_cli_path(bin.to_str().unwrap());
     let detect = || call(&ex, "cli_detect", json!({"programs": ["claude", "codex", "git"]})).unwrap()["clis"].clone();
     // When it is detected before and after the credential file is written

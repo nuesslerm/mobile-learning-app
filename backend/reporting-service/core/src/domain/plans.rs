@@ -114,24 +114,6 @@ impl DispatchRun {
     }
 }
 
-/// The price table: only entries with numeric input and output rates are kept.
-pub fn pricing_from_value(value: &Value) -> Pricing {
-    let Some(models) = value.as_object() else { return Pricing::new() };
-    models
-        .iter()
-        .filter_map(|(model, rates)| {
-            Some((
-                model.clone(),
-                ModelPricing {
-                    input_per_mtok: number(rates, "inputPerMTok")?,
-                    output_per_mtok: number(rates, "outputPerMTok")?,
-                    cache_read_per_mtok: number(rates, "cacheReadPerMTok"),
-                },
-            ))
-        })
-        .collect()
-}
-
 /// List-price cost of a run's token breakdown; `None` when it has no tokens or its model has no price, never 0.
 pub fn notional_cost(tokens: Option<&Tokens>, pricing: Option<&ModelPricing>) -> Option<f64> {
     let (tokens, pricing) = (tokens?, pricing?);

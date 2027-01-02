@@ -1,0 +1,22 @@
+--- a/src/config-utl/extract-depcruise-config/index.mjs
++++ b/src/config-utl/extract-depcruise-config/index.mjs
+@@ -60,7 +60,7 @@
+ 		pBaseDirectory,
+ 		await normalizeResolveOptions(
+ 			{
+-				extensions: [".js", ".json", ".cjs", ".mjs"],
++				extensions: [".js", ".json", ".cjs", ".mjs", ".cts", ".mts"],
+ 			},
+ 			{},
+ 		),
+--- a/src/config-utl/extract-depcruise-config/read-config.mjs
++++ b/src/config-utl/extract-depcruise-config/read-config.mjs
+@@ -9,7 +9,7 @@
+  */
+ export default async function readConfig(pAbsolutePathToConfigFile) {
+ 	if (
+-		[".js", ".cjs", ".mjs", ""].includes(extname(pAbsolutePathToConfigFile))
++		[".js", ".cjs", ".mjs", ".cts", ".mts", ""].includes(extname(pAbsolutePathToConfigFile))
+ 	) {
+ 		const { default: config } = await import(
+ 			`file://${pAbsolutePathToConfigFile}`

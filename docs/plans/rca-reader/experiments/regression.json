@@ -1,0 +1,257 @@
+{
+  "reference": {
+    "cases": [
+      {
+        "checks": [
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "expired event still counts"
+          },
+          {
+            "detected": true,
+            "name": "denials extend the window"
+          },
+          {
+            "detected": true,
+            "name": "keys share capacity"
+          }
+        ],
+        "id": "window-admission",
+        "kind": "implementation",
+        "passed": true,
+        "reference": "6916f3cc530d33cd741b63d805bcd80a77fc18dad53871e2d415ea4d98d10024"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "only consumes one ID"
+          },
+          {
+            "detected": true,
+            "name": "counts duplicates and stale IDs"
+          },
+          {
+            "detected": true,
+            "name": "original bug"
+          }
+        ],
+        "id": "resume-offsets",
+        "kind": "debugging",
+        "passed": true,
+        "reference": "c3c19ba789979ad359e88c3583263709bf266b772bdb8a5d1acb748331aa40c3"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "weak assertions"
+          },
+          {
+            "detected": true,
+            "name": "unconditional failure"
+          }
+        ],
+        "id": "package-fees",
+        "kind": "test-writing",
+        "passed": true,
+        "reference": "3da0133ade7ad034e4207da9e6f961f8c3a081d12974a5e396289125af9119d1"
+      }
+    ],
+    "dataset": "ed35db626b96bb29f503da5f63d7d91e3156754b16cd546ee4505152b1a29a32",
+    "live": 0,
+    "mode": "reference",
+    "ok": true,
+    "passed": true,
+    "version": "reader-python-1.0.0"
+  },
+  "answers": {
+    "cases": [
+      {
+        "checks": [
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "expired event still counts"
+          },
+          {
+            "detected": true,
+            "name": "denials extend the window"
+          },
+          {
+            "detected": true,
+            "name": "keys share capacity"
+          }
+        ],
+        "id": "window-admission",
+        "kind": "implementation",
+        "passed": true,
+        "reference": "6916f3cc530d33cd741b63d805bcd80a77fc18dad53871e2d415ea4d98d10024"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "only consumes one ID"
+          },
+          {
+            "detected": true,
+            "name": "counts duplicates and stale IDs"
+          },
+          {
+            "detected": true,
+            "name": "original bug"
+          }
+        ],
+        "id": "resume-offsets",
+        "kind": "debugging",
+        "passed": true,
+        "reference": "c3c19ba789979ad359e88c3583263709bf266b772bdb8a5d1acb748331aa40c3"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "weak assertions"
+          },
+          {
+            "detected": true,
+            "name": "unconditional failure"
+          }
+        ],
+        "id": "package-fees",
+        "kind": "test-writing",
+        "passed": true,
+        "reference": "3da0133ade7ad034e4207da9e6f961f8c3a081d12974a5e396289125af9119d1"
+      }
+    ],
+    "dataset": "ed35db626b96bb29f503da5f63d7d91e3156754b16cd546ee4505152b1a29a32",
+    "live": 0,
+    "mode": "submission",
+    "ok": true,
+    "passed": true,
+    "version": "reader-python-1.0.0"
+  },
+  "regressions": {
+    "cases": [
+      {
+        "checks": [
+          true,
+          false,
+          false
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "expired event still counts"
+          },
+          {
+            "detected": true,
+            "name": "denials extend the window"
+          },
+          {
+            "detected": true,
+            "name": "keys share capacity"
+          }
+        ],
+        "id": "window-admission",
+        "kind": "implementation",
+        "passed": false,
+        "reference": "6916f3cc530d33cd741b63d805bcd80a77fc18dad53871e2d415ea4d98d10024"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "only consumes one ID"
+          },
+          {
+            "detected": true,
+            "name": "counts duplicates and stale IDs"
+          },
+          {
+            "detected": true,
+            "name": "original bug"
+          }
+        ],
+        "id": "resume-offsets",
+        "kind": "debugging",
+        "passed": false,
+        "reference": "c3c19ba789979ad359e88c3583263709bf266b772bdb8a5d1acb748331aa40c3"
+      },
+      {
+        "checks": [
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "controls": [
+          {
+            "detected": true,
+            "name": "weak assertions"
+          },
+          {
+            "detected": true,
+            "name": "unconditional failure"
+          }
+        ],
+        "id": "package-fees",
+        "kind": "test-writing",
+        "passed": false,
+        "reference": "3da0133ade7ad034e4207da9e6f961f8c3a081d12974a5e396289125af9119d1"
+      }
+    ],
+    "dataset": "ed35db626b96bb29f503da5f63d7d91e3156754b16cd546ee4505152b1a29a32",
+    "live": 0,
+    "mode": "submission",
+    "ok": true,
+    "passed": false,
+    "version": "reader-python-1.0.0"
+  }
+}

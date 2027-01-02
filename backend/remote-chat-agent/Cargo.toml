@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "cli-driver", "exec-channel", "agent-core", "group-agent", "group-workspace", "group-state", "group-accounts", "group-terminal", "group-git", "group-hosted", "group-schedules", "group-gateway", "group-attachments", "group-catalog", "group-preview", "group-browser", "service-core", "render", "opencode", "speech", "host", "service"]
+members = ["core", "cli-driver", "exec-channel", "agent-core", "group-agent", "group-workspace", "group-state", "group-accounts", "group-terminal", "group-git", "group-hosted", "group-schedules", "group-gateway", "group-attachments", "group-catalog", "group-preview", "group-browser", "service-log", "service-core", "render", "opencode", "speech", "host", "service"]
 
 [workspace.dependencies]
 async-trait = "0.1"
@@ -24,6 +24,7 @@ tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic", "cors", "limit", "trace"] }
 tower_governor = "0.7"
 tracing = "0.1"
+use-case = { version = "0.2", registry = "mla" }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 

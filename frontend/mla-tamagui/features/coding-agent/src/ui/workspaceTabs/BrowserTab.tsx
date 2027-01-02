@@ -1,21 +1,20 @@
 import { type WorkspaceTabInputHandle } from '@lib/skin';
-import { Button, Chip } from '@lib/skin/ui';
+import { Chip } from '@lib/skin/ui';
 import { FullscreenControl } from './FullscreenControl';
-import { pickTerminalImage } from './pickTerminalImage';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Platform, View } from 'react-native';
 import { browserAddress } from '../../domain/workspaceTabs/browserAddress';
 import { BrowserViewport } from './BrowserViewport';
-import { pageContext, usePageContextStore } from '../../state/pageContextStore';
+import { usePageContextStore } from '../../state/pageContextStore';
 import { summarizePageElement } from '../../domain/workspaceTabs/pageContext';
-import { createBrowserConnectionStore } from '../../state/workspaceTabs/browserConnectionStore';
+import { createBrowserConnectionStore } from '../../domain/workspaceTabs/browserConnectionStore';
+import { useCodingAgent } from '../../state/useCases';
 import { TabControl, useTabColors } from './TabControls';
 import type { Pairing } from '../../domain/mobile';
-import { TabIcon, TabText as Text, TabInput as TextInput } from './tabParts';
+import { TabFailure, TabIcon, TabInput as TextInput } from './tabParts';
 import type {
   WorkspaceLayout,
   WorkspaceTab,
-  WorkspaceTabsPort,
 } from '../../domain/workspaceTabs/tabs';
 
 const initialViewport = { width: 390, height: 680 };
@@ -30,7 +29,6 @@ function browserSize(viewport: typeof initialViewport, mobile: boolean) {
 }
 
 type Props = {
-  api: WorkspaceTabsPort;
   pair: Pairing;
   layout: WorkspaceLayout;
   tab: WorkspaceTab;
@@ -39,7 +37,6 @@ type Props = {
   toggleFullscreen: () => void;
 };
 export function BrowserTab({
-  api,
   pair,
   layout,
   tab,
@@ -47,6 +44,7 @@ export function BrowserTab({
   fullscreen,
   toggleFullscreen,
 }: Props) {
+  const { run } = useCodingAgent();
   const [draftAddress, setDraftAddress] = useState<string | null>(null);
   const [controlsVisible, setControlsVisible] = useState(false);
   const hideControls = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -68,18 +66,15 @@ export function BrowserTab({
   const keyboard = useRef<WorkspaceTabInputHandle>(null);
   const size = useRef(browserSize(initialViewport, false));
   const scale = mobile ? 1 : 1280 / Math.max(viewport.width, 1);
-  const stream = useMemo(() => createBrowserConnectionStore(
-    api,
-    pair,
-    layout,
-    tab,
-    () => size.current,
-    Platform.OS === 'web' ? undefined : (editable) => {
+  const stream = useMemo(() => createBrowserConnectionStore({
+    open: (events) => run({ kind: 'OpenBrowser', pair, layout, tab, ...events }),
+    onTextFocus: Platform.OS === 'web' ? undefined : (editable) => {
       if (editable) keyboard.current?.focus();
       else keyboard.current?.blur();
     },
-    Platform.OS === 'web' ? undefined : pickTerminalImage,
-  ), [api, pair, layout, tab]);
+    pickImage: Platform.OS === 'web' ? undefined : () => run({ kind: 'PickImage' }),
+    onElement: usePageContextStore.getState().selectElement,
+  }, () => size.current), [run, pair, layout, tab]);
   const { uri, url, back, forward, error } = useSyncExternalStore(stream.subscribe, stream.snapshot, stream.serverSnapshot);
 
   function resize(nextViewport: typeof viewport, nextMobile: boolean) {
@@ -189,7 +184,7 @@ export function BrowserTab({
             label={`${summarizePageElement(picked)}  ✕`}
             icon="hand"
             size="sm"
-            onPress={pageContext.clear}
+            onPress={usePageContextStore.getState().clear}
           />
         </View>
       )}
@@ -248,14 +243,7 @@ export function BrowserTab({
           }}
         />
       </View>
-      {!!error && (
-        <>
-          <Text accessibilityRole="alert" style={{ color }}>
-            {error}
-          </Text>
-          <Button label="Reconnect browser" onPress={() => stream.reconnect()} />
-        </>
-      )}
+      {!!error && <TabFailure message={error} color={color} action="Reconnect browser" onAction={() => stream.reconnect()} />}
     </View>
   );
 }

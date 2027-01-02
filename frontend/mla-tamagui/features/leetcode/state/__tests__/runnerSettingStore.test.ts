@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_RUNNER, useRunnerSettingStore, whenRunnerSettingHydrated } from '../runnerSettingStore';
+import { useRunnerSettingStore } from '../runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 
 // the real package's web shim reaches for `window`, which this node suite does not have: an in-memory storage stands in for it
 vi.mock('@react-native-async-storage/async-storage', () => {
@@ -17,7 +18,7 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 
 describe('useRunnerSettingStore', () => {
   it('Given no stored value, When the store is read, Then Run Local uses this device', async () => {
-    await whenRunnerSettingHydrated();
+    await useRunnerSettingStore.whenHydrated();
     expect(useRunnerSettingStore.getState().runner).toBe('device');
     expect(DEFAULT_RUNNER).toBe('device');
   });
@@ -48,9 +49,9 @@ describe('useRunnerSettingStore', () => {
     }));
     const fresh = await import('../runnerSettingStore');
 
-    await fresh.whenRunnerSettingHydrated();
+    await fresh.useRunnerSettingStore.whenHydrated();
 
-    expect(fresh.useRunnerSettingStore.getState().runner).toBe(fresh.DEFAULT_RUNNER);
+    expect(fresh.useRunnerSettingStore.getState().runner).toBe(DEFAULT_RUNNER);
     vi.doUnmock('@react-native-async-storage/async-storage');
   });
 });

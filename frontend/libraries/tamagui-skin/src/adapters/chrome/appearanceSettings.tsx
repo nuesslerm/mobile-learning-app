@@ -3,8 +3,10 @@ import { Logger } from '@lib/logging';
 import {
   Icon,
   SegmentedControl,
+  Switch,
   Text,
   View,
+  getDefaultTheme,
   getPresetThemeById,
   useNativeHeaderStore,
   usePresetThemeStore,
@@ -145,21 +147,20 @@ export function AppearanceSettings(props: AppearanceSettingsProps) {
         value={themeMode}
         onChange={handleModeChange}
       />
-      <View gap="2" testID="AppearanceSettingsScreen-NativeHeaders">
-        <Text variant="strong" testID="AppearanceSettingsScreen-NativeHeadersLabel">
-          Native headers
-        </Text>
-        <Text variant="muted" testID="AppearanceSettingsScreen-NativeHeadersHint">
-          Use the iOS system header. Turn off for the app's own header.
-        </Text>
-        <SegmentedControl
+      <View flexDirection="row" items="center" gap="3" testID="AppearanceSettingsScreen-NativeHeaders">
+        <View flex={1} gap="1">
+          <Text variant="strong" testID="AppearanceSettingsScreen-NativeHeadersLabel">
+            Native headers
+          </Text>
+          <Text variant="muted" testID="AppearanceSettingsScreen-NativeHeadersHint">
+            Use the iOS system header. Turn off for the app's own header.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Native headers"
           testID="AppearanceSettingsScreen-NativeHeadersControl"
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'on', label: 'On' },
-          ]}
-          value={nativeHeaders ? 'on' : 'off'}
-          onChange={(value) => setNativeHeaders(value === 'on')}
+          value={nativeHeaders}
+          onValueChange={setNativeHeaders}
         />
       </View>
       {props.children}
@@ -170,7 +171,8 @@ export function AppearanceSettings(props: AppearanceSettingsProps) {
             presetId={presetId}
             name={getPresetThemeById(presetId)?.name ?? presetId}
             scheme={scheme}
-            isActive={activeThemeId === presetId}
+            // nothing picked yet is the default theme, which the app is already wearing
+            isActive={(activeThemeId ?? getDefaultTheme().id) === presetId}
             onPress={() => {
               Logger.info('settings.presetThemeSelected', { themeId: presetId, themeName: getPresetThemeById(presetId)?.name ?? presetId });
               setActiveTheme(presetId);

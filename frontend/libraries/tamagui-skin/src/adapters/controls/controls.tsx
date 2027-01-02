@@ -95,6 +95,8 @@ export function TextField(props: TextFieldProps) {
       autoCapitalize="none"
       autoCorrect={false}
       keyboardType={props.keyboard === 'url' ? 'url' : 'default'}
+      // The web input hides its value only by its type; the native one, given a keyboard type, only by this flag.
+      type={props.secure ? 'password' : undefined}
       secureTextEntry={props.secure}
       onSubmitEditing={props.onSubmit}
       testID={props.testID ?? 'skin-text-field'}
@@ -144,7 +146,7 @@ export function Badge(props: BadgeProps) {
 }
 
 export function Separator(props: SeparatorProps) {
-  return <DesignSeparator mb={space(props.marginBottom)} testID={props.testID} />;
+  return <DesignSeparator borderColor="border-color" mb={space(props.marginBottom)} testID={props.testID} />;
 }
 
 export function Textarea(props: TextareaProps) {
@@ -153,6 +155,7 @@ export function Textarea(props: TextareaProps) {
       value={props.value}
       onChangeText={props.onChangeText}
       placeholder={props.placeholder}
+      placeholderTextColor="color10"
       aria-label={props.accessibilityLabel ?? props.placeholder}
       {...(props.rows ? { numberOfLines: props.rows } : {})}
       editable={!props.disabled}

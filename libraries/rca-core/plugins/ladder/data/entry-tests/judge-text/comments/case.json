@@ -1,0 +1,1 @@
+{ "writes": false, "prompt": "Each function in functions.mts has a comment that says what it does. Read each one and judge whether the code does what its comment says, for every input the comment allows. Answer with one JSON object and nothing else: the name of every function as the key, true when the code keeps its comment and false when it does not." }

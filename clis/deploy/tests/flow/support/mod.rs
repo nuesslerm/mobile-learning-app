@@ -2,4 +2,6 @@
 //! fixtures of this crate.
 pub use wf_testkit::*;
 
+mod ship;
+pub(crate) use ship::Ship;
 

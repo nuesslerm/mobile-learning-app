@@ -233,139 +233,165 @@ impl State {
                     applied.shell_changed = true;
                 }
             }
-            "thread.deleted" => {
-                if let Some(id) = &e.thread_id {
-                    let removed = self.threads.remove(id);
-                    if let Some(mut shell) = removed.clone() {
-                        shell.insert("deletedAt".into(), Value::String(iso(e.occurred_at)));
-                        self.deleted.insert(id.clone(), shell);
-                    }
-                    applied.removed_from = removed.map(|s| location(&s));
-                    self.entities.remove(id);
-                    self.projection_extras.entry(id.clone()).or_default().insert("titleRegeneration".into(), e.payload.get("titleRegeneration").cloned().unwrap_or(Value::Null));
-                }
-            }
-            kind if kind.starts_with("thread.") => {
-                if let Some(shell) = e.thread_id.as_ref().and_then(|id| self.threads.get_mut(id)) {
-                    // The recorded shell row has no guest share: it is kept only while one is open, and the event row (which has the key) carries it
-                    if let Some(share) = e.payload.get("guestShare") {
-                        applied.shell_changed |= if share.is_null() { shell.remove("guestShare").is_some() } else { shell.insert("guestShare".into(), share.clone()).as_ref() != Some(share) };
-                    }
-                    for (k, v) in e.payload.as_object().into_iter().flatten() {
-                        if k != "id" && shell.contains_key(k) {
-                            let normalized = shell_field(k, v);
-                            let changed = shell.get(k) != Some(&normalized);
-                            shell.insert(k.clone(), normalized);
-                            applied.shell_changed |= changed;
-                        }
-                    }
-                    if let Some(id) = &e.thread_id {
-                        let extras = self.projection_extras.entry(id.clone()).or_default();
-                        for key in projection_extras(kind) {
-                            extras.insert((*key).into(), e.payload.get(*key).or_else(|| shell.get(*key)).cloned().unwrap_or(Value::Null));
-                        }
-                    }
-                }
-            }
-            "run.created" | "run.updated" => {
-                if let Some(id) = &e.thread_id {
-                    let entities = self.entities.entry(id.clone()).or_default();
-                    upsert(&mut entities.runs, &e.payload);
-                    let provider_thread = entities.runs.first().map(|first| runs::provider_thread_id(first["providerInstanceId"].as_str().unwrap_or(""), first["id"].as_str().unwrap_or("")));
-                    let waiting = matches!(e.payload["status"].as_str(), Some("queued" | "cancelled"));
-                    if let (false, Some(shell)) = (waiting, self.threads.get_mut(id)) {
-                        let run = &e.payload;
-                        let running = run["status"] == "running";
-                        let mut set = vec![
-                            ("status", json!(if running { "running" } else { "idle" })),
-                            ("activeRunId", if running { run["id"].clone() } else { Value::Null }),
-                            ("latestRunId", run["id"].clone()),
-                            ("latestRunRequestedAt", run["requestedAt"].clone()),
-                            ("latestRunStartedAt", run["startedAt"].clone()),
-                            ("latestRunCompletedAt", run["completedAt"].clone()),
-                            ("latestRunStopRequested", json!(run["stopRequested"] == true)),
-                            ("lastError", run.get("error").cloned().unwrap_or(Value::Null)),
-                            ("activeProviderThreadId", provider_thread.map_or(Value::Null, Value::from)),
-                            ("updatedAt", updated_at),
-                        ];
-                        if e.kind == "run.created" {
-                            set.push(("lastVisitedAt", run["requestedAt"].clone()));
-                        }
-                        set.into_iter().for_each(|(k, v)| {
-                            shell.insert(k.into(), v);
-                        });
-                        applied.shell_changed = true;
-                    }
-                }
-            }
-            "message.removed" => {
-                if let Some(entities) = e.thread_id.as_ref().and_then(|id| self.entities.get_mut(id)) {
-                    entities.messages.retain(|m| m["id"] != e.payload["id"]);
-                }
-            }
+            "thread.deleted" => self.thread_deleted(e, &mut applied),
+            kind if kind.starts_with("thread.") => self.thread_changed(e, &mut applied),
+            "run.created" | "run.updated" => self.run_changed(e, &mut applied),
+            "message.removed" => self.message_removed(e, &mut applied),
             "provider-turn.updated" => {
                 if let Some(id) = &e.thread_id {
                     upsert(&mut self.entities.entry(id.clone()).or_default().provider_turns, &e.payload);
                 }
             }
-            "runtime-request.updated" => {
-                if let Some(id) = &e.thread_id {
-                    let entities = self.entities.entry(id.clone()).or_default();
-                    upsert(&mut entities.runtime_requests, &e.payload);
-                    if let Some(shell) = self.threads.get_mut(id) {
-                        let pending = entities.runtime_requests.iter().find(|request| request["status"] == "pending");
-                        shell.insert("pendingRuntimeRequest".into(), pending.map_or(Value::Null, |r| {
-                            json!({"id": r["id"], "kind": r["kind"], "createdAt": r["createdAt"]})
-                        }));
-                        applied.shell_changed = true;
-                    }
-                }
-            }
-            "message.updated" => {
-                if let Some(id) = &e.thread_id {
-                    let entities = self.entities.entry(id.clone()).or_default();
-                    let same_preview = entities.messages.iter().any(|m| m["id"] == e.payload["id"]
-                        && m["role"] == e.payload["role"] && m["text"] == e.payload["text"] && m["updatedAt"] == e.payload["updatedAt"]);
-                    upsert(&mut entities.messages, &e.payload);
-                    if same_preview { return applied }
-                    if let Some(shell) = self.threads.get_mut(id) {
-                        if e.payload["role"] == "user" {
-                            shell.insert("latestUserMessageAt".into(), e.payload["createdAt"].clone());
-                            shell.insert("latestUserAuthoredMessageAt".into(), e.payload["createdAt"].clone());
-                        }
-                        shell.insert("latestVisibleMessage".into(), json!({
-                            "id": e.payload["id"], "role": e.payload["role"], "text": e.payload["text"],
-                            "updatedAt": e.payload.get("updatedAt").unwrap_or(&updated_at),
-                        }));
-                        shell.insert("updatedAt".into(), updated_at);
-                        applied.shell_changed = true;
-                    }
-                }
-            }
-            "turn-item.updated" => {
-                if let Some(id) = &e.thread_id {
-                    let entities = self.entities.entry(id.clone()).or_default();
-                    if e.payload["type"] == "command_execution" {
-                        if let Some(tool_id) = e.payload["id"].as_str() {
-                            entities.tool_text_offsets.entry(tool_id.to_owned()).or_insert_with(|| {
-                                entities.turn_items.iter().rev().find(|i| i["type"] == "assistant_message" && i["runId"] == e.payload["runId"])
-                                    .and_then(|i| i["text"].as_str()).map_or(0, |text| text.encode_utf16().count())
-                            });
-                        }
-                    }
-                    let before = entities.turn_items.len();
-                    upsert(&mut entities.turn_items, &e.payload);
-                    let count = entities.turn_items.len();
-                    if let (true, Some(shell)) = (count != before, self.threads.get_mut(id)) {
-                        shell.insert("itemCount".into(), count.into());
-                        shell.insert("visibleItemCount".into(), count.into());
-                        applied.shell_changed = true;
-                    }
-                }
-            }
+            "runtime-request.updated" => self.request_changed(e, &mut applied),
+            "message.updated" => self.message_changed(e, &mut applied),
+            "turn-item.updated" => self.item_changed(e, &mut applied),
             _ => {}
         }
         applied
+    }
+
+    fn thread_deleted(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        if let Some(id) = &e.thread_id {
+            let removed = self.threads.remove(id);
+            if let Some(mut shell) = removed.clone() {
+                shell.insert("deletedAt".into(), Value::String(iso(e.occurred_at)));
+                self.deleted.insert(id.clone(), shell);
+            }
+            applied.removed_from = removed.map(|s| location(&s));
+            self.entities.remove(id);
+            self.projection_extras.entry(id.clone()).or_default().insert("titleRegeneration".into(), e.payload.get("titleRegeneration").cloned().unwrap_or(Value::Null));
+        }
+    }
+
+    fn thread_changed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        if let Some(shell) = e.thread_id.as_ref().and_then(|id| self.threads.get_mut(id)) {
+            // The recorded shell row has no guest share: it is kept only while one is open, and the event row (which has the key) carries it
+            if let Some(share) = e.payload.get("guestShare") {
+                applied.shell_changed |= if share.is_null() { shell.remove("guestShare").is_some() } else { shell.insert("guestShare".into(), share.clone()).as_ref() != Some(share) };
+            }
+            for (k, v) in e.payload.as_object().into_iter().flatten() {
+                if k != "id" && shell.contains_key(k) {
+                    let normalized = shell_field(k, v);
+                    let changed = shell.get(k) != Some(&normalized);
+                    shell.insert(k.clone(), normalized);
+                    applied.shell_changed |= changed;
+                }
+            }
+            if let Some(id) = &e.thread_id {
+                let extras = self.projection_extras.entry(id.clone()).or_default();
+                for key in projection_extras(&e.kind) {
+                    extras.insert((*key).into(), e.payload.get(*key).or_else(|| shell.get(*key)).cloned().unwrap_or(Value::Null));
+                }
+            }
+        }
+    }
+
+    fn run_changed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        let updated_at = Value::String(iso(e.occurred_at));
+        if let Some(id) = &e.thread_id {
+            let entities = self.entities.entry(id.clone()).or_default();
+            upsert(&mut entities.runs, &e.payload);
+            let provider_thread = entities.runs.first().map(|first| runs::provider_thread_id(first["providerInstanceId"].as_str().unwrap_or(""), first["id"].as_str().unwrap_or("")));
+            let waiting = matches!(e.payload["status"].as_str(), Some("queued" | "cancelled"));
+            if let (false, Some(shell)) = (waiting, self.threads.get_mut(id)) {
+                let run = &e.payload;
+                let running = run["status"] == "running";
+                let mut set = vec![
+                    ("status", json!(if running { "running" } else { "idle" })),
+                    ("activeRunId", if running { run["id"].clone() } else { Value::Null }),
+                    ("latestRunId", run["id"].clone()),
+                    ("latestRunRequestedAt", run["requestedAt"].clone()),
+                    ("latestRunStartedAt", run["startedAt"].clone()),
+                    ("latestRunCompletedAt", run["completedAt"].clone()),
+                    ("latestRunStopRequested", json!(run["stopRequested"] == true)),
+                    ("lastError", run.get("error").cloned().unwrap_or(Value::Null)),
+                    ("activeProviderThreadId", provider_thread.map_or(Value::Null, Value::from)),
+                    ("updatedAt", updated_at),
+                ];
+                if e.kind == "run.created" {
+                    set.push(("lastVisitedAt", run["requestedAt"].clone()));
+                }
+                set.into_iter().for_each(|(k, v)| {
+                    shell.insert(k.into(), v);
+                });
+                applied.shell_changed = true;
+            }
+        }
+    }
+
+    fn message_removed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        if let Some(entities) = e.thread_id.as_ref().and_then(|id| self.entities.get_mut(id)) {
+            entities.messages.retain(|m| m["id"] != e.payload["id"]);
+            let before = entities.turn_items.len();
+            entities.turn_items.retain(|item| item["messageId"] != e.payload["id"]);
+            if before != entities.turn_items.len() {
+                if let Some(shell) = e.thread_id.as_ref().and_then(|id| self.threads.get_mut(id)) {
+                    let count = entities.turn_items.len();
+                    shell.insert("itemCount".into(), count.into());
+                    shell.insert("visibleItemCount".into(), count.into());
+                    applied.shell_changed = true;
+                }
+            }
+        }
+    }
+
+    fn request_changed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        if let Some(id) = &e.thread_id {
+            let entities = self.entities.entry(id.clone()).or_default();
+            upsert(&mut entities.runtime_requests, &e.payload);
+            if let Some(shell) = self.threads.get_mut(id) {
+                let pending = entities.runtime_requests.iter().find(|request| request["status"] == "pending");
+                shell.insert("pendingRuntimeRequest".into(), pending.map_or(Value::Null, |r| {
+                    json!({"id": r["id"], "kind": r["kind"], "createdAt": r["createdAt"]})
+                }));
+                applied.shell_changed = true;
+            }
+        }
+    }
+
+    fn message_changed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        let updated_at = Value::String(iso(e.occurred_at));
+        if let Some(id) = &e.thread_id {
+            let entities = self.entities.entry(id.clone()).or_default();
+            let same_preview = entities.messages.iter().any(|m| m["id"] == e.payload["id"]
+                && m["role"] == e.payload["role"] && m["text"] == e.payload["text"] && m["updatedAt"] == e.payload["updatedAt"]);
+            upsert(&mut entities.messages, &e.payload);
+            if same_preview { return }
+            if let Some(shell) = self.threads.get_mut(id) {
+                if e.payload["role"] == "user" {
+                    shell.insert("latestUserMessageAt".into(), e.payload["createdAt"].clone());
+                    shell.insert("latestUserAuthoredMessageAt".into(), e.payload["createdAt"].clone());
+                }
+                shell.insert("latestVisibleMessage".into(), json!({
+                    "id": e.payload["id"], "role": e.payload["role"], "text": e.payload["text"],
+                    "updatedAt": e.payload.get("updatedAt").unwrap_or(&updated_at),
+                }));
+                shell.insert("updatedAt".into(), updated_at);
+                applied.shell_changed = true;
+            }
+        }
+    }
+
+    fn item_changed(&mut self, e: &StoredEvent, applied: &mut Applied) {
+        if let Some(id) = &e.thread_id {
+            let entities = self.entities.entry(id.clone()).or_default();
+            if e.payload["type"] == "command_execution" {
+                if let Some(tool_id) = e.payload["id"].as_str() {
+                    entities.tool_text_offsets.entry(tool_id.to_owned()).or_insert_with(|| {
+                        entities.turn_items.iter().rev().find(|i| i["type"] == "assistant_message" && i["runId"] == e.payload["runId"])
+                            .and_then(|i| i["text"].as_str()).map_or(0, |text| text.encode_utf16().count())
+                    });
+                }
+            }
+            let before = entities.turn_items.len();
+            upsert(&mut entities.turn_items, &e.payload);
+            let count = entities.turn_items.len();
+            if let (true, Some(shell)) = (count != before, self.threads.get_mut(id)) {
+                shell.insert("itemCount".into(), count.into());
+                shell.insert("visibleItemCount".into(), count.into());
+                applied.shell_changed = true;
+            }
+        }
     }
 
     pub fn active_project(&self, id: &str) -> bool {

@@ -12,7 +12,7 @@ fn job(name: &str, steps: Vec<CiReportStep>) -> CiReportJob {
 }
 
 fn run(id: &str, ts: i64, jobs: Vec<CiReportJob>) -> CiReportRun {
-    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, baseline_run_id: None, suggestion: None };
+    let bare = CiRun { run_id: id.into(), workflow: None, wall_s: None, runner_s: None, peak_jobs: None, avg_jobs: None, queue_s_total: None, queue_s_max: None, jobs: None, critical_path_job: None, critical_path_s: None, parallel_efficiency: None, };
     CiReportRun { run: bare, sha: String::new(), ts, jobs, commands_kept: true }
 }
 
@@ -46,6 +46,21 @@ fn given_parallel_shards_and_units_named_only_by_stage_when_attached_then_a_unit
 
     assert_eq!(children(&runs[0], "integration-tests (1/2)", "Integration tests"), ["only-shard-1"]);
     assert!(children(&runs[0], "integration-tests (2/2)", "Integration tests").is_empty());
+}
+
+#[test]
+fn given_jobs_named_without_parentheses_and_units_named_by_their_group_when_attached_then_each_joins_the_one_shard_that_holds_it() {
+    // Given two jobs of a group named `<group> i/n`, and units written before rows named their job (only the group)
+    let shard = |n: i64, end: i64| job(&format!("rust-flow {n}/2"), vec![step(5, "rust-flow", 1000, end)]);
+    let mut runs = vec![run("1", 100, vec![shard(1, 1600), shard(2, 1300)])];
+    let units = [unit("1", "rust-flow", "rust-flow", "both-fit", 1010, 1200), unit("1", "rust-flow", "rust-flow", "only-shard-1", 1350, 1590)];
+
+    // When they are attached
+    attach_units(&mut runs, &units);
+
+    // Then the group matches both jobs, so the unit only one could hold sits under it and the other is left out
+    assert_eq!(children(&runs[0], "rust-flow 1/2", "rust-flow"), ["only-shard-1"]);
+    assert!(children(&runs[0], "rust-flow 2/2", "rust-flow").is_empty());
 }
 
 #[test]

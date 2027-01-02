@@ -1,7 +1,7 @@
 use crate::infrastructure::http::exchange;
 use crate::infrastructure::socket::Socket;
 use mimic_script_core::{Event, HttpCall, HttpReply, Transport, TransportError};
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use tungstenite::client::IntoClientRequest;
 
 /// A server on `addr`: one HTTP client and at most one WebSocket.
@@ -23,7 +23,7 @@ impl Transport for TcpTransport {
 
     fn ws_open(&mut self, path: &str) -> Result<u16, TransportError> {
         self.socket = None;
-        let stream = TcpStream::connect(self.addr).map_err(|e| TransportError(e.to_string()))?;
+        let stream = waits::connect(self.addr, waits::CONNECT_DEADLINE).map_err(|e| TransportError(e.to_string()))?;
         let request = format!("ws://{}{path}", self.addr).into_client_request().map_err(|e| TransportError(e.to_string()))?;
         match tungstenite::client(request, stream) {
             Ok((ws, response)) => {

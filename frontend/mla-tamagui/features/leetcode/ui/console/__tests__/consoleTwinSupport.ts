@@ -4,7 +4,8 @@ import { vi } from 'vitest';
 import type { LeetCodeGatewayPort, RunResponse } from '../../..';
 import { ProblemCatalog } from '../../../domain/problemCatalog';
 import { useConsoleCasesStore } from '../../../state/console/consoleCasesStore';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../../domain/editor-settings/defaults';
 
 export const BACKEND_RUN: RunResponse = { source: 'backend-run', kind: 'test', state: 'SUCCESS', requestId: 'backend', run_success: true, status_msg: 'Accepted', total_correct: 5, total_testcases: 5 };
 

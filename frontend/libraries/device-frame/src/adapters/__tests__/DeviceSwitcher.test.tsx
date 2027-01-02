@@ -3,6 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { DeviceFrame } from '../DeviceFrame.js';
+import { getDeviceSpecById, resolveOrientedSafeArea } from '../../core/deviceModel.js';
 import { DevicePreview } from '../DevicePreview.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,4 +42,17 @@ describe('a device preview', () => {
 
     expect(host.querySelector('[data-testid="mcp-caption"]')?.textContent).toContain(other!.textContent);
   });
+});
+
+it('Given a landscape iPhone 14 Pro, when the status bar hides, then the island stays over the screen and content clears both ends', () => {
+  const page = document.createElement('div');
+  const app = createRoot(page);
+  act(() => app.render(<DeviceFrame device="iphone-14-pro" orientation="landscape" frame="screen"
+    chrome colorScheme="system" targetUrl="about:blank" onLoad={() => undefined} />));
+  expect(page.querySelector('.mcp-statusbar')).toBeNull();
+  expect(page.querySelectorAll('.mcp-statusbar-island')).toHaveLength(1);
+  expect(page.querySelector('.mcp-home-indicator')).not.toBeNull();
+  expect(resolveOrientedSafeArea(getDeviceSpecById('iphone-14-pro'), 'landscape'))
+    .toEqual({ left: 59, right: 59, top: 0, bottom: 21 });
+  act(() => app.unmount());
 });

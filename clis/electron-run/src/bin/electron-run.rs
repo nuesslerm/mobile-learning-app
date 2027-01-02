@@ -5,10 +5,14 @@ use std::env;
 use std::process::{Command, ExitCode};
 
 fn is_root() -> bool {
-    Command::new("id").arg("-u").output().map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0").unwrap_or(false)
+    waits::output(Command::new("id").arg("-u"), waits::TOOL_DEADLINE).map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0").unwrap_or(false)
 }
 
 fn main() -> ExitCode {
+    wf_kit::cli::traced("electron-run", run_command)
+}
+
+fn run_command() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let dry_run = args.iter().any(|a| a == "--dry-run");
     let verb = args.first().map(String::as_str).unwrap_or("");

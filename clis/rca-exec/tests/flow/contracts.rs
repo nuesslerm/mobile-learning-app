@@ -1,7 +1,7 @@
 //! The recorded exchanges of the executor contract (`libraries/agent-api/exec-*/tests/fixtures`), replayed through the real channel client on a
 //! real directory: what rca sends and what the executor must answer, frame by frame. The service replays the same files against its own side
 //! (`backend/remote-chat-agent/service/tests/flow/contracts.rs`).
-use super::{accept, recv, send, until_result, until_result_events, wait_for, Seen};
+use super::{accept, executable, recv, send, until_result, until_result_events, wait_for, Seen};
 use exec_proto::testing::{Exchange, Fixture, Setup};
 use rca_exec::infrastructure::exec_channel::ExecChannel;
 use rca_exec::infrastructure::local_executor::LocalExecutor;
@@ -59,10 +59,8 @@ fn empty(dir: &Path) {
 
 /// A program that prints `text` for `--version`, as an agent CLI does.
 fn fake_cli(bin: &Path, program: &str, text: &str) {
-    use std::os::unix::fs::PermissionsExt;
     let path = bin.join(program);
-    std::fs::write(&path, format!("#!/bin/sh\nprintf '%s\\n' '{text}'\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    executable(&path, &format!("#!/bin/sh\nprintf '%s\\n' '{text}'\n"), 0o755);
 }
 
 /// Empty directories with what the exchange asks for: the root's files, then (when asked) a git repository that has committed them, then the

@@ -3,7 +3,7 @@ status: open
 area: remote-chat-agent
 paths:
   - "backend/remote-chat-agent/group-agent/src/application/runner.rs"
-  - "backend/remote-chat-agent/cli-driver/src/application/claude_sessions.rs"
+  - "backend/remote-chat-agent/cli-driver/src/infrastructure/claude_sessions.rs"
   - "backend/remote-chat-agent/cli-driver/src/domain/provider_env.rs"
 opened: 2026-11-22
 last_verified: 2026-11-22

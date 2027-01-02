@@ -1,0 +1,53 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+}
+a {
+  color: var(--mint);
+}
+summary {
+  cursor: pointer;
+}
+label,
+small,
+.empty {
+  color: var(--muted);
+}
+.empty {
+  padding: 18px;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  margin: 32px 0 8px;
+}
+label {
+  display: grid;
+  font-size: 13px;
+  gap: 4px;
+  flex: 1;
+  min-width: 132px;
+}
+select,
+input,
+button {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  background: #191f2a;
+  border: 1px solid #3c4656;
+  padding: 10px;
+  border-radius: 8px;
+  color: #eef3f8;
+  min-height: 42px;
+}
+button {
+  width: auto;
+  cursor: pointer;
+}

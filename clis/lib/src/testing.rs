@@ -66,7 +66,7 @@ impl PublicReads {
     /// A `GET` of `path` as a reader would send it: `(status, body)`.
     pub fn fetch(&self, path: &str) -> (u16, Vec<u8>) {
         use std::io::{Read, Write};
-        let mut stream = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let mut stream = waits::connect(("127.0.0.1", self.port), waits::CONNECT_DEADLINE).unwrap();
         write!(stream, "GET {path} HTTP/1.0\r\nHost: proxy\r\n\r\n").unwrap();
         let mut raw = Vec::new();
         stream.read_to_end(&mut raw).unwrap();

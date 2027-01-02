@@ -31,7 +31,7 @@ fn tail(text: &str, max: usize) -> String {
 
 /// The CLI's own update, run to its end with no input; its exit code and the tail of what it printed.
 pub fn update(args: &UpdateProgram, path: &Path, search: &str, home: &Path, limit: Duration) -> ExecResult<(i32, String)> {
-    let mut child = Command::new(path).args(args.args()).env("PATH", search).env("HOME", home).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(io)?;
+    let mut child = waits::spawn(Command::new(path).args(args.args()).env("PATH", search).env("HOME", home).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0)).map_err(io)?;
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)].into_iter().flatten() {
         let tx = tx.clone();
@@ -115,7 +115,7 @@ pub(crate) fn answer_with(rx: &mpsc::Receiver<String>, id: u64, deadline: Instan
 
 /// Starts `codex app-server`, does its handshake, sends the one request and stops the server.
 pub fn codex(args: &CodexRequest, path: &Path, search: &str, home: &Path) -> ExecResult<CodexAnswer> {
-    let mut child = Command::new(path).arg("app-server").env("PATH", search).env("HOME", home).env("NO_COLOR", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0).spawn().map_err(io)?;
+    let mut child = waits::spawn(Command::new(path).arg("app-server").env("PATH", search).env("HOME", home).env("NO_COLOR", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0)).map_err(io)?;
     let rx = lines(&mut child);
     let outcome = (|| {
         let mut input = child.stdin.take().ok_or_else(|| ExecError::new(Code::Io, "the Codex app-server takes no input"))?;
@@ -152,15 +152,14 @@ pub fn claude_usage(url: &str, search: &str, home: &Path) -> ExecResult<ClaudeAn
     let token = claude_token(home)?;
     let curl = std::env::split_paths(search).map(|dir| dir.join("curl")).find(|p| p.is_file()).ok_or_else(|| ExecError::new(Code::NotFound, "curl is not installed here"))?;
     let span = tracing::info_span!("claude.http.usage", api.outcome = "error", http.response.status_code = tracing::field::Empty).entered();
-    let mut child = Command::new(&curl)
+    let mut child = waits::spawn(Command::new(&curl)
         .args(["-sS", "--max-time", "10", "-w", "\n%{http_code}", "-H", "@-", url])
         .env("PATH", search)
         .env("HOME", home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
-        .spawn()
+        .process_group(0))
         .map_err(io)?;
     let headers = format!("Authorization: Bearer {token}\nanthropic-beta: oauth-2025-04-20\nUser-Agent: claude-code/2.1.0\n");
     if let Some(mut input) = child.stdin.take() {

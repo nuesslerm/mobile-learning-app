@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+
+// Given two generations of a download, when the old one completes, then callers still share the newer one.
+const pending: ((number: number) => void)[] = [];
+const d = new Downloads<number>(() => new Promise(resolve => pending.push(resolve)));
+const old = d.get("post");
+assert.equal(d.get("post"), old, "promise identity");
+d.forget("post");
+const current = d.get("post");
+assert.notEqual(old, current);
+assert.notEqual(d.get("other"), current);
+await Promise.resolve();
+assert.equal(pending.length, 3);
+pending[0](1);
+assert.equal(await old, 1);
+assert.equal(d.get("post"), current, "stale cleanup");
+pending[1](2);
+pending[2](3);
+assert.equal(await current, 2);
+assert.notEqual(d.get("post"), current);
+
+// Given both failure modes, when callers retry, then neither failure remains cached.
+let tries = 0;
+const retry = new Downloads<number>(() => {
+  if (++tries === 1) throw new Error("sync");
+  if (tries === 2) return Promise.reject(new Error("async"));
+  return Promise.resolve(0);
+});
+await assert.rejects(retry.get("x"), /sync/);
+await assert.rejects(retry.get("x"), /async/);
+assert.equal(await retry.get("x"), 0);

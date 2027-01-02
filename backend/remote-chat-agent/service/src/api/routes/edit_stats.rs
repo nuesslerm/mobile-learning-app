@@ -2,8 +2,8 @@
 //! answered 202 whether or not the table is configured (the client must never wait on, or fail because of, a stats row).
 
 use super::{respond, Call};
-use rca_service_core::application::edit_stats::client_stat_to_row;
-use rca_service_core::application::log;
+use rca_service_core::domain::edit_row::client_stat_to_row;
+use rca_service_log as log;
 use axum::response::Response;
 use serde_json::{json, Value};
 

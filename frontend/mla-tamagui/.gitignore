@@ -16,3 +16,4 @@ expo-env.d.ts
 
 # Buoy license key (per developer - do not commit)
 .env.development.local
+/dist-dashboards

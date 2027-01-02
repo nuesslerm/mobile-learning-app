@@ -118,18 +118,19 @@ export function Markdown({
   const rules = React.useMemo(
     () => ({
       fence: (
-        node: { content: string; attributes?: { lang?: string }; sourceInfo?: string },
+        node: { key: string; content: string; attributes?: { lang?: string }; sourceInfo?: string },
         _children: React.ReactNode[]
       ) => (
         <CodeBlock
+          key={node.key}
           code={(node.content || '').replace(/\n$/, '')}
           // the parser names a fence's language in sourceInfo; a block with a copy button has a header to show it in
           language={node.attributes?.lang ?? (onCopyCode ? node.sourceInfo?.trim().split(/\s+/, 1)[0] || undefined : undefined)}
           onCopy={onCopyCode}
         />
       ),
-      code_block: (node: { content: string }, _children: React.ReactNode[]) => (
-        <CodeBlock code={(node.content || '').replace(/\n$/, '')} onCopy={onCopyCode} />
+      code_block: (node: { key: string; content: string }, _children: React.ReactNode[]) => (
+        <CodeBlock key={node.key} code={(node.content || '').replace(/\n$/, '')} onCopy={onCopyCode} />
       ),
     }),
     [onCopyCode]

@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.request
 import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 
 SCHEMA = """
@@ -93,6 +93,7 @@ def receiver(database, run):
                 for resource in batch["resourceSpans"]:
                     resource_attrs = {a["key"]: a["value"] for a in resource.get("resource", {}).get("attributes", [])}
                     service = resource_attrs.get("service.name", {}).get("stringValue")
+                    device = {k: v for k, v in resource_attrs.items() if k == "platform"}
                     for scope in resource["scopeSpans"]:
                         for span in scope["spans"]:
                             start = int(span["startTimeUnixNano"])
@@ -113,7 +114,7 @@ def receiver(database, run):
                             if outcome is not None or status is not None:
                                 results.append((run, span["traceId"], span["spanId"], outcome, status))
                             attributes.append((run, span["traceId"], span["spanId"], span.get("kind"),
-                                               json.dumps({k: next(iter(v.values()), None) for k, v in attrs.items()}, sort_keys=True)))
+                                               json.dumps({k: next(iter(v.values()), None) for k, v in (device | attrs).items()}, sort_keys=True)))
                             sources.append((run, span["traceId"], span["spanId"], service,
                                             attrs.get("caller.file", {}).get("stringValue"),
                                             attrs.get("caller.line", {}).get("intValue")))
@@ -254,15 +255,16 @@ def check_screens(database, budgets):
         before = {}
         if previous:
             before = {(n, s): p50 for n, s, p50 in db.execute("SELECT name, screen, p50_ms FROM span_rollup WHERE run_id = ?", (previous[0],))}
+    limits = {**budgets["p95_ms"], **budgets.get("profiles", {}).get(latest[1], {})}
     violations = []
     for name, screen, p50, p95 in rows:
-        budget = budgets.get("screens", {}).get(screen, {}).get(name, budgets["p95_ms"].get(name))
+        budget = budgets.get("screens", {}).get(screen, {}).get(name, limits.get(name))
         if budget is not None and p95 > budget:
             violations.append(dict(screen=screen, name=name, kind="over-budget", p95_ms=round(p95, 1), budget_ms=budget))
         was = before.get((name, screen))
         if was is not None and p50 - was > budgets["regress_min_ms"] and p50 > was * (1 + budgets["regress_pct"] / 100):
             violations.append(dict(screen=screen, name=name, kind="regressed", p50_ms=round(p50, 1), was_ms=round(was, 1)))
-    return dict(ok=not violations, run=latest[0], checked=len(rows), violations=violations)
+    return dict(ok=not violations, run=latest[0], profile=latest[1], checked=len(rows), violations=violations)
 
 
 def serve(database, host, port, profile, root):
@@ -276,7 +278,7 @@ def serve(database, host, port, profile, root):
             "INSERT INTO runs(id,revision,profile,suite,passed) VALUES(?,?,?,?,1)",
             (run, head.stdout.strip() if head.returncode == 0 else "unknown", profile, "app-session"),
         )
-    with HTTPServer((host, port), receiver(database, run)) as server:
+    with ThreadingHTTPServer((host, port), receiver(database, run)) as server:
         print(json.dumps(dict(ok=True, run=run, endpoint=f"http://{host}:{server.server_port}", database=str(database))), flush=True)
         # a stopped session still rolls its spans up, so the dashboard sees it without a prune
         signal.signal(signal.SIGTERM, signal.default_int_handler)

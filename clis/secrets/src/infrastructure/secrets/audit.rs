@@ -1,5 +1,5 @@
 use super::backend::{resolve_backend_config, run_cli, Backend};
-use super::registry::Entry;
+use super::registry::{retired, Entry};
 use super::util::is_placeholder;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -140,6 +140,7 @@ pub struct Mismatch {
 pub struct Report {
     pub mismatch_suspects: Vec<Mismatch>,
     pub unregistered: Vec<String>,
+    pub retired: Vec<(String, String)>,
     pub not_provisioned: Vec<String>,
     pub not_assessed: Vec<String>,
     pub placeholders: Vec<String>,
@@ -154,16 +155,18 @@ pub fn audit_drift(registry: &[Entry], backend: &mut dyn Backend) -> Result<Repo
         .map(|e| e.bitwarden_key.clone().unwrap_or_else(|| e.env_var.clone()))
         .collect();
     let inventory = read_inventory()?;
-    let mut unregistered: Vec<String> = inventory
+    let reasons = retired()?;
+    let (kept, mut unregistered): (Vec<String>, Vec<String>) = inventory
         .keys
         .iter()
         .filter(|k| !wanted.contains(*k))
         .cloned()
-        .collect();
+        .partition(|k| reasons.contains_key(k));
     unregistered.sort();
     let mut report = Report {
         mismatch_suspects: Vec::new(),
         unregistered: unregistered.clone(),
+        retired: reasons.into_iter().filter(|(k, _)| kept.contains(k)).collect(),
         not_provisioned: Vec::new(),
         not_assessed: Vec::new(),
         placeholders: Vec::new(),
@@ -248,7 +251,12 @@ pub fn format_report(r: &Report) -> String {
             "  These cannot appear in `wf secret list` and no sync-env will ever deliver them."
                 .into(),
         );
-        lines.push("  Add a registry entry, or delete the secret if it is genuinely dead.".into());
+        lines.push("  Add a registry entry, or name it in clis/secrets/src/data/retired.json with why nothing reads it.".into());
+    }
+    if !r.retired.is_empty() {
+        lines.push(String::new());
+        lines.push(format!("RETIRED (does not fail) — kept in the vault, read by nothing ({}):", r.retired.len()));
+        lines.extend(r.retired.iter().map(|(k, why)| format!("  {k}: {why}")));
     }
     if !r.not_provisioned.is_empty() {
         lines.push(String::new());

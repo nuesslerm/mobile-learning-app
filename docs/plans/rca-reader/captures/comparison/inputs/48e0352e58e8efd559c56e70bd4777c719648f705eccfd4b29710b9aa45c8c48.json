@@ -1,0 +1,17 @@
+{
+  "blocks": [
+    {
+      "role": "AXHeading",
+      "text": "Cache incident"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Cache incident"
+    },
+    {
+      "role": "AXStaticText",
+      "text": "Find and fix the bug in this TypeScript cache. Entries expire at the deadline.\nKeep valid falsy values. Missing keys return undefined.\nget(key: string): T | undefined {\n  const row = this.entries.get(key);\n  if (!row) return undefined;\n  if (this.now() > row.deadline) return undefined;\n  return row.value;\n}"
+    }
+  ],
+  "scope": "visible"
+}

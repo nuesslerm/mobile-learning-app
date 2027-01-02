@@ -1,5 +1,5 @@
 use crate::{resolve_engine, Engine, Speech};
-use rca_service_core::application::settings::SttSettings;
+use rca_service_core::domain::settings::SttSettings;
 use rca_service_core::testing::MapEnv;
 use remote_chat_agent_core::application::ports::SpeechToText;
 use remote_chat_agent_core::testing::{CommandsPort, FakeCommands, FakeOutbound, OutboundPort};

@@ -74,6 +74,8 @@ mod control;
 mod exec_remote;
 #[path = "flow/documents.rs"]
 mod documents;
+#[path = "flow/models.rs"]
+mod models;
 #[path = "flow/runs.rs"]
 mod runs;
 #[path = "flow/source_control.rs"]

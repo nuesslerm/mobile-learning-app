@@ -1,0 +1,33 @@
+Usage: wf design app --screens <list> --visits <dir> --out <dir> [--skins <id>,...] [--only <text>] [--verdicts <file>]
+
+Draws the app's screens as pages of a design file, from what visits of them captured. Each area of the app has two
+pages, `<Area> · iOS` and `<Area> · Web`, with the same grid: a section a route, the route's states as columns, the
+skins as rows. A section links to the same one on the other page. A cell is named `<route> · <state> · <skin> ·
+<platform>`.
+
+An iPhone's cell shows the screenshot, with a layer without ink over each element the phone listed, named by its test
+id and label. A browser's cell is rebuilt from the layers the page was drawn from, by the generator that draws the
+library; what only a picture can show (an image, a canvas) is the picture the visit kept. A state a visit did not
+capture is an outline that says why; neither platform stands in for the other.
+
+Each area also has `<Area> · Journeys · iOS` and `<Area> · Journeys · Web`: the first skin's cells in the order one is
+reached from another, as the list's `links` say. An arrow an action, named and labelled by it and dashed where a
+scenario or an address brings the screen up; the other ways on and the ways back are noted under their frame. The same
+ways are links of the prototype, on the layer of the control.
+
+  --screens  the screen list, as `wf ui chart --out` wrote it
+  --visits   the `targets` folder of a store `wf ui crawl --targets` wrote, which holds `<platform>-<skin>/` for each
+             visit made with `--build <skin>`; a visit that is not there leaves its row out
+  --skins    the rows, in their order (default: tamagui,orca,rn,shadcn)
+  --only     draw only the cells whose name holds this text; the pages are laid out whole
+  --verdicts the record of `wf design judge`: its counts stand under each judged cell, and the cell carries the whole
+             verdict as shared plugin data (`wf_design`, `verdict`). They come with the pages package alone
+  --out      the directory the scripts and uploads go to
+
+Result: {open, pages: {package, bytes, pictures, run}, packages: [the same each], journeys: {the same}, close, drawn, empty: [{cell, why}],
+skipped}. An agent runs open.js through the Figma connector's use_figma, then takes the pages package and each other one
+in turn: upload package.svg to the page open.js answered (upload_assets), then run run.js. Each package is under the
+connector's 10 MB, and its run draws all it holds in one call. The journeys package comes last, as it copies what the
+cells hold; its answer's `unlinked` names the ways no layer could carry. The pages can be laid out again at any time: what is
+drawn stays, and the answer's `undrawn` lists the cells that hold nothing yet. `skipped` names what a browser showed
+that the canvas cannot draw.

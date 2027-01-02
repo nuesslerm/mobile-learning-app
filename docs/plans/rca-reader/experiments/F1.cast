@@ -1,0 +1,13 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798842520, "title": "Reader experiments F1"}
+[6e-05, "o", "$ sh \"$t/demoF1\"\r\n"]
+[0.0231, "o", "Given three held-out tasks, replay reference answers and controls\r\n"]
+[3.09563, "o", "window-admission\timplementation\tchecks\t3\tnegative controls\t3\tpassed\ttrue\r\n"]
+[3.0957, "o", "resume-offsets\tdebugging\tchecks\t4\tnegative controls\t3\tpassed\ttrue\r\n"]
+[3.09572, "o", "package-fees\ttest-writing\tchecks\t6\tnegative controls\t2\tpassed\ttrue\r\n"]
+[3.10525, "o", "When replaying all references as submissions, then pass\r\n"]
+[5.13005, "o", "true\r\n"]
+[5.13021, "o", "When answers lose boundary, gap and assertion coverage, then fail all three\r\n"]
+[7.07052, "o", "true\r\n"]
+[7.07069, "o", "Reject incomplete submissions\r\n"]
+[7.29279, "o", "true\r\n"]
+[7.29324, "o", "exit 0\r\n"]

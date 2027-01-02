@@ -1,0 +1,984 @@
+[
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e4951092f1733569b70a5eaafdfc916d116ba5e91041065b82681a513f101428",
+    "delta_ms": {
+      "cue": 13233,
+      "answer": 14470,
+      "code": 14730,
+      "sources": null
+    },
+    "settled_ms": 18375,
+    "missing": []
+  },
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e4951092f1733569b70a5eaafdfc916d116ba5e91041065b82681a513f101428",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1203,
+    "missing": []
+  },
+  {
+    "trial": "stated",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "f837981ab7aa70d362555eff07da801b2342e4363a4fab2054cbae98da3b6d67",
+    "delta_ms": {
+      "cue": 24192,
+      "answer": 25776,
+      "code": 26047,
+      "sources": null
+    },
+    "settled_ms": 30511,
+    "missing": []
+  },
+  {
+    "trial": "stated",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "f837981ab7aa70d362555eff07da801b2342e4363a4fab2054cbae98da3b6d67",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 945,
+    "missing": []
+  },
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "8a37953b5e479a569786a6b3da098c148f4b4d6c7e48a42dbde8f78f028cc977",
+    "delta_ms": {
+      "cue": 26014,
+      "answer": 27837,
+      "code": 28007,
+      "sources": null
+    },
+    "settled_ms": 31133,
+    "missing": [
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ]
+  },
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "03152de669a624bdd938c3ed47fd7ee17f87a516e5fc09608f3940662b715880",
+    "delta_ms": {
+      "cue": 10734,
+      "answer": 12049,
+      "code": 12219,
+      "sources": null
+    },
+    "settled_ms": 31006,
+    "missing": []
+  },
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "no code"
+    ],
+    "digest": null,
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 31293,
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ]
+  },
+  {
+    "trial": "stated",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "no code"
+    ],
+    "digest": null,
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 31282,
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ]
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object"
+    ],
+    "digest": "1f5605fd65f8d72a69b171c64a7d78df6db6ca8454ed09b2b11102073ddc1c5a",
+    "delta_ms": {
+      "cue": 13470,
+      "answer": 13470,
+      "code": 13826,
+      "sources": 15453
+    },
+    "settled_ms": 18726,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object",
+      "TypeError: cannot unpack non-iterable int object"
+    ],
+    "digest": "1f5605fd65f8d72a69b171c64a7d78df6db6ca8454ed09b2b11102073ddc1c5a",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1062,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "71e552cfec8bf4e9b9954c553ef3381c36a92a01ea55c16b7b926ab92682ebf7",
+    "delta_ms": {
+      "cue": 8745,
+      "answer": 8745,
+      "code": 8925,
+      "sources": 10680
+    },
+    "settled_ms": 13113,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "71e552cfec8bf4e9b9954c553ef3381c36a92a01ea55c16b7b926ab92682ebf7",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1168,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e81af3626c9778865abe04f0471e1f9876483af411a8430655c1e55b9362396f",
+    "delta_ms": {
+      "cue": 9064,
+      "answer": 9268,
+      "code": 9268,
+      "sources": 10800
+    },
+    "settled_ms": 13021,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e81af3626c9778865abe04f0471e1f9876483af411a8430655c1e55b9362396f",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 3723,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "5726a389860671c85bce52d9450873e726e55510728a94db18548106945c3303",
+    "delta_ms": {
+      "cue": 14641,
+      "answer": 14641,
+      "code": 14641,
+      "sources": 16166
+    },
+    "settled_ms": 31705,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "5726a389860671c85bce52d9450873e726e55510728a94db18548106945c3303",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 7792,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "6cf494a9b48b583614805e1c6090f50b9e26e25f469e1c847bd4ce88d723b3e9",
+    "delta_ms": {
+      "cue": 15386,
+      "answer": 15386,
+      "code": 15386,
+      "sources": 16652
+    },
+    "settled_ms": 31027,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "6cf494a9b48b583614805e1c6090f50b9e26e25f469e1c847bd4ce88d723b3e9",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 8003,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "2d971db329786c12675b69aeb3717583fd89abfbb77e0975709fe5035cf56675",
+    "delta_ms": {
+      "cue": 20865,
+      "answer": 20865,
+      "code": 21126,
+      "sources": 22650
+    },
+    "settled_ms": 30999,
+    "missing": []
+  },
+  {
+    "trial": "directcue",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "8b391ca5877e9b1907ad9ff7f1dfbc231be6a0dff417b12b015f62d30fe49fb1",
+    "delta_ms": {
+      "cue": 11173,
+      "answer": 11173,
+      "code": 11248,
+      "sources": 12548
+    },
+    "settled_ms": 30976,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "ca715bc0-fa90-4ce7-9abd-3bfa604c6df6",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "567e22088a2f830f2df05398003382fbd8085ab96bac74b2abcc53601e8510db",
+    "delta_ms": {
+      "cue": 17857,
+      "answer": 17857,
+      "code": 17857,
+      "sources": 19565
+    },
+    "settled_ms": 22003,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "d58fdde8-c6da-4603-8817-f0111dd2e762",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "567e22088a2f830f2df05398003382fbd8085ab96bac74b2abcc53601e8510db",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1368,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 1,
+    "source": "88f39c6c-e7ae-45b9-ae68-0f341c5ffd69",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e43de13cea282a526d57a3c08b206de0654292a84c7d19496e0a9571cbf39672",
+    "delta_ms": {
+      "cue": 9937,
+      "answer": 9937,
+      "code": 9937,
+      "sources": 11424
+    },
+    "settled_ms": 13314,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "firefox",
+    "task": "flight",
+    "mode": "ax",
+    "press": 2,
+    "source": "22369a7a-df56-4557-84bf-55b2f19f9031",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "e43de13cea282a526d57a3c08b206de0654292a84c7d19496e0a9571cbf39672",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 1134,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "c461446873d3fb55b99a14606f9c6bd83039ad72f92da4dedb3d161ba59efcca",
+    "delta_ms": {
+      "cue": 8562,
+      "answer": 8779,
+      "code": 8779,
+      "sources": 10252
+    },
+    "settled_ms": 11988,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "digest": "c461446873d3fb55b99a14606f9c6bd83039ad72f92da4dedb3d161ba59efcca",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 3257,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "4cd02d15-90be-41c0-ab21-7f4c99081537",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "413499351706b1996b72f0a59a4754dd49e71860f0c37573a2dac22212b60374",
+    "delta_ms": {
+      "cue": 18888,
+      "answer": 18888,
+      "code": 19079,
+      "sources": 20853
+    },
+    "settled_ms": 30982,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "45c2c284-e6c4-445b-96ca-0c41ae1bb7f4",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "413499351706b1996b72f0a59a4754dd49e71860f0c37573a2dac22212b60374",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 7032,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "f2cb5e93ee352df9e5a03ee9735c83aff7f9c24e699b81db1fc29d2ee5d0f5d8",
+    "delta_ms": {
+      "cue": 9309,
+      "answer": 9679,
+      "code": 9679,
+      "sources": 11350
+    },
+    "settled_ms": 30933,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "f2cb5e93ee352df9e5a03ee9735c83aff7f9c24e699b81db1fc29d2ee5d0f5d8",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 7069,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "a923f9625751913b3db97d18bf836f7e57b2e83307420444aeaf5e41f5c513c4",
+    "delta_ms": {
+      "cue": 24642,
+      "answer": 24642,
+      "code": 24830,
+      "sources": 26816
+    },
+    "settled_ms": 31052,
+    "missing": []
+  },
+  {
+    "trial": "weightedview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "57ebb2e773586678510ce20ce0276df7a9372f873440a475fcf0ca60a949fb23",
+    "delta_ms": {
+      "cue": 11525,
+      "answer": 11525,
+      "code": 11951,
+      "sources": 13406
+    },
+    "settled_ms": 31081,
+    "missing": []
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 1,
+    "source": "7e4225b5-9723-403e-9628-180631fb7e61",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "bad4543ef17c109e9b906de73db6574b14540dcacb36ffd3f614b6389442a255",
+    "delta_ms": {
+      "cue": 20709,
+      "answer": 20709,
+      "code": 20709,
+      "sources": 22065
+    },
+    "settled_ms": 23520,
+    "missing": []
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "firefox",
+    "task": "oranges",
+    "mode": "ax",
+    "press": 2,
+    "source": "1eb431ba-66c0-41a3-86fe-aa41952a3bf0",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "bad4543ef17c109e9b906de73db6574b14540dcacb36ffd3f614b6389442a255",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 2971,
+    "missing": []
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 1,
+    "source": "12e76d0d-a383-4880-bd54-5dca911cabf2",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "c0b18c7d1bb7c33fac08f479a90aa5b985fdab8cadc40a07a333640f640875af",
+    "delta_ms": {
+      "cue": 13599,
+      "answer": 13599,
+      "code": 13599,
+      "sources": 15138
+    },
+    "settled_ms": 31067,
+    "missing": []
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "chrome",
+    "task": "oranges",
+    "mode": "hybrid",
+    "press": 2,
+    "source": "86f68f54-48a8-4a7b-9081-c1e37dca5377",
+    "status": "complete",
+    "retained": true,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "c0b18c7d1bb7c33fac08f479a90aa5b985fdab8cadc40a07a333640f640875af",
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 7281,
+    "missing": []
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 1,
+    "source": "2babab8c-5c63-445d-86ff-b4e531a64ab8",
+    "status": "failed",
+    "retained": false,
+    "checks": [
+      "no code"
+    ],
+    "digest": null,
+    "delta_ms": {
+      "cue": null,
+      "answer": null,
+      "code": null,
+      "sources": null
+    },
+    "settled_ms": 31347,
+    "missing": [
+      "Question",
+      "Answer",
+      "Code",
+      "Example",
+      "Takeaway",
+      "Walkthrough",
+      "Cost"
+    ]
+  },
+  {
+    "trial": "arrivalview",
+    "browser": "chrome",
+    "task": "flight",
+    "mode": "screenshot",
+    "press": 2,
+    "source": "fa375dba-3583-45d4-8f67-ad9f160bfddb",
+    "status": "complete",
+    "retained": false,
+    "checks": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "digest": "505ba27eefd79a4630a2d94a97f155374e798b80af862ad8664a377d83e2c660",
+    "delta_ms": {
+      "cue": 17343,
+      "answer": 17343,
+      "code": 17343,
+      "sources": 18934
+    },
+    "settled_ms": 31145,
+    "missing": []
+  }
+]

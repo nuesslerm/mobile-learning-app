@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use nix::sys::statvfs::statvfs;
-use reporting_core::application::{HostReaders, PortError};
+use reporting_core::application::ports::{HostReaders, PortError};
 
 /// `/proc` and the root filesystem of the machine the container runs on (nothing here runs lxcfs, so `/proc` is the host's).
 pub struct ProcHost;

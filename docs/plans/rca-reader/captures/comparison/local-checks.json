@@ -1,0 +1,833 @@
+{
+  "06cfdcd228dee5297eddf13a765f55027bb8cb5f128ebf631a8c6e6ca52d0a33": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows, cols = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize the BFS with initially rotten oranges\n  for r in range(rows):\n    for c in range(cols):\n      if grid[r][c] == 2:\n        queue.append((r, c))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  minutes = 0\n  directions = ((-1, 0), (1, 0), (0, -1), (0, 1))\n\n  # Process one infection wave per minute\n  while queue:\n    minutes += 1\n\n    for _ in range(len(queue)):\n      r, c = queue.popleft()\n\n      for dr, dc in directions:\n        nr, nc = r + dr, c + dc\n\n        # Infect adjacent fresh oranges\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  # Fresh oranges remain when no rotten source can reach them\n  if fresh > 0:\n    return -1\n\n  return minutes",
+    "digest": "06cfdcd228dee5297eddf13a765f55027bb8cb5f128ebf631a8c6e6ca52d0a33",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "098033d16c97195a943ff9ac974b76ef9ff31eadb686f424e30d6c2a2af65216": {
+    "case": "flight",
+    "code": "import heapq\n\ndef cheapest_fare(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  for source, destination, fare in flights:\n    graph[source].append((destination, fare))\n\n  best = [[float(\"inf\")] * 2 for _ in range(n + 1)]\n  best[1][0] = 0\n  queue = [(0, 1, 0)]\n\n  while queue:\n    cost, city, discounted = heapq.heappop(queue)\n\n    # Ignore stale queue entries\n    if cost != best[city][discounted]:\n      continue\n\n    for destination, fare in graph[city]:\n      # Take this flight without a discount\n      next_cost = cost + fare\n      if next_cost < best[destination][discounted]:\n        best[destination][discounted] = next_cost\n        heapq.heappush(queue, (next_cost, destination, discounted))\n\n      # Discount this flight if it has not already been discounted\n      if not discounted:\n        next_cost = cost + fare // 2\n        if next_cost < best[destination][1]:\n          best[destination][1] = next_cost\n          heapq.heappush(queue, (next_cost, destination, 1))\n\n  return min(best[n][0], best[n][1])",
+    "digest": "098033d16c97195a943ff9ac974b76ef9ff31eadb686f424e30d6c2a2af65216",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_fare(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_fare(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_fare(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_fare(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "1c9ac2d2a754522fef8a24ca6fa3c3bc844c80c2634bf1f26fbe41654baaab12": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  if not data:\n    return\n\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n  index = 2\n  for _ in range(m):\n    u, v, fare = data[index], data[index + 1], data[index + 2]\n    graph[u].append((v, fare))\n    index += 3\n\n  distance = [[float(\"inf\"), float(\"inf\")] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != distance[city][used]:\n      continue\n\n    for next_city, fare in graph[city]:\n      next_cost = cost + fare\n      if next_cost < distance[next_city][used]:\n        distance[next_city][used] = next_cost\n        heapq.heappush(heap, (next_cost, next_city, used))\n\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[next_city][1]:\n          distance[next_city][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  print(min(distance[n][0], distance[n][1]))",
+    "digest": "1c9ac2d2a754522fef8a24ca6fa3c3bc844c80c2634bf1f26fbe41654baaab12",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "328414bcf5e5a8c811dfa41c204db4815a80dbe92cb42161d013d69fdf5eb893": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  state = [row[:] for row in grid]\n  queue = deque()\n  fresh = 0\n\n  for r in range(rows):\n    for c in range(cols):\n      if state[r][c] == 2:\n        queue.append((r, c, 0))\n      elif state[r][c] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n  minutes = 0\n\n  while queue:\n    for _ in range(len(queue)):\n      r, c, minutes = queue.popleft()\n\n      for dr, dc in directions:\n        nr = r + dr\n        nc = c + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and state[nr][nc] == 1:\n          state[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc, minutes + 1))\n\n    if fresh == 0:\n      return minutes\n\n  return -1",
+    "digest": "328414bcf5e5a8c811dfa41c204db4815a80dbe92cb42161d013d69fdf5eb893",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "34117c91722b709a7796808d1d661f8b29f605cb531aa6d00339cfceb32dc181": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_time(grid):\n  if not grid or not grid[0]:\n    return 0\n\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Add every initial infection source\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  minutes = 0\n  directions = ((-1, 0), (1, 0), (0, -1), (0, 1))\n\n  # Process one infection round at a time\n  while queue and fresh > 0:\n    minutes += 1\n\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr = row + dr\n        nc = col + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  # Unreachable fresh oranges cannot become rotten\n  if fresh > 0:\n    return -1\n\n  return minutes",
+    "digest": "34117c91722b709a7796808d1d661f8b29f605cb531aa6d00339cfceb32dc181",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_time([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_time([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_time([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_time([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_time([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "3c5c48a4f2ed9e642bda5a057e1465a0cd8932cc1394abaee367d768bc569675": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid: list[list[int]]) -> int:\n  if not grid or not grid[0]:\n    return 0\n\n  rows, cols = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize the queue with all initially rotten cells\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one simultaneous infection round per minute\n  while queue and fresh:\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr, nc = row + dr, col + dc\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n    if fresh:\n      minutes += 1\n\n  # Unreachable fresh fruit cannot be eliminated\n  return minutes if fresh == 0 else -1",
+    "digest": "3c5c48a4f2ed9e642bda5a057e1465a0cd8932cc1394abaee367d768bc569675",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "4f50d0a48f5cc5995bd53309315507f0d3dd161bb0cf366d8d93e10521e5b52a": {
+    "case": "flight",
+    "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  infinity = float(\"inf\")\n  graph = [[] for _ in range(n + 1)]\n\n  for source, target, fare in flights:\n    graph[source].append((target, fare))\n\n  distances = [[infinity, infinity] for _ in range(n + 1)]\n  distances[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distances[city][used]:\n      continue\n\n    if city == n:\n      return cost\n\n    for target, fare in graph[city]:\n      regular_cost = cost + fare\n      if regular_cost < distances[target][used]:\n        distances[target][used] = regular_cost\n        heapq.heappush(heap, (regular_cost, target, used))\n\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distances[target][1]:\n          distances[target][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, target, 1))\n\n  return -1",
+    "digest": "4f50d0a48f5cc5995bd53309315507f0d3dd161bb0cf366d8d93e10521e5b52a",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "56a61d1d4a863f9f4cd9017c34576e4d9939066f43a0cd33c1041bb1f188fcd5": {
+    "case": "flight",
+    "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  infinity = float(\"inf\")\n  graph = [[] for _ in range(n + 1)]\n\n  for source, target, fare in flights:\n    graph[source].append((target, fare))\n\n  distances = [[infinity, infinity] for _ in range(n + 1)]\n  distances[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distances[city][used]:\n      continue\n\n    if city == n:\n      return cost\n\n    for target, fare in graph[city]:\n      # Pay the full fare.\n      full_cost = cost + fare\n      if full_cost < distances[target][used]:\n        distances[target][used] = full_cost\n        heapq.heappush(heap, (full_cost, target, used))\n\n      # Apply the one allowed discount.\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distances[target][1]:\n          distances[target][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, target, 1))\n\n  return -1",
+    "digest": "56a61d1d4a863f9f4cd9017c34576e4d9939066f43a0cd33c1041bb1f188fcd5",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "577e202e06db6f6594aa289cded7cff75611945c7c80cb317c957650ecff4e10": {
+    "case": "flight",
+    "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  reverse_graph = [[] for _ in range(n + 1)]\n\n  for u, v, fare in flights:\n    graph[u].append((v, fare))\n    reverse_graph[v].append((u, fare))\n\n  # Find shortest distances from city 1\n  from_start = [float(\"inf\")] * (n + 1)\n  from_start[1] = 0\n  heap = [(0, 1)]\n\n  while heap:\n    distance, u = heapq.heappop(heap)\n    if distance != from_start[u]:\n      continue\n\n    for v, fare in graph[u]:\n      candidate = distance + fare\n      if candidate < from_start[v]:\n        from_start[v] = candidate\n        heapq.heappush(heap, (candidate, v))\n\n  # Find shortest distances to city n\n  to_end = [float(\"inf\")] * (n + 1)\n  to_end[n] = 0\n  heap = [(0, n)]\n\n  while heap:\n    distance, v = heapq.heappop(heap)\n    if distance != to_end[v]:\n      continue\n\n    for u, fare in reverse_graph[v]:\n      candidate = distance + fare\n      if candidate < to_end[u]:\n        to_end[u] = candidate\n        heapq.heappush(heap, (candidate, u))\n\n  # Compare ordinary and discounted routes\n  answer = from_start[n]\n\n  for u, v, fare in flights:\n    candidate = from_start[u] + fare // 2 + to_end[v]\n    if candidate < answer:\n      answer = candidate\n\n  return answer",
+    "digest": "577e202e06db6f6594aa289cded7cff75611945c7c80cb317c957650ecff4e10",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "585d77b90e903b0625020514ec1bc979550e8709f0d105593c5b01430e3b246c": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Start simultaneously from every initially rotten cell.\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one complete infection layer per minute.\n  while queue and fresh > 0:\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for row_step, col_step in directions:\n        next_row = row + row_step\n        next_col = col + col_step\n\n        # Infect each adjacent fresh cell exactly once.\n        if (0 <= next_row < rows and\n            0 <= next_col < cols and\n            grid[next_row][next_col] == 1):\n          grid[next_row][next_col] = 2\n          fresh -= 1\n          queue.append((next_row, next_col))\n\n    minutes += 1\n\n  return minutes if fresh == 0 else -1",
+    "digest": "585d77b90e903b0625020514ec1bc979550e8709f0d105593c5b01430e3b246c",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "6d10c85c22cb3b395dc9702a89a55033f048cc873ab6a861ca61de6350df568c": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_time(grid):\n  if not grid or not grid[0]:\n    return 0\n\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Collect all initial infection sources\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  if not queue:\n    raise ValueError(\"Fresh fruit exists but no rotten fruit can infect it\")\n\n  minutes = 0\n  directions = ((-1, 0), (1, 0), (0, -1), (0, 1))\n\n  # Process one infection round at a time\n  while queue and fresh > 0:\n    minutes += 1\n\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr = row + dr\n        nc = col + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  return minutes",
+    "digest": "6d10c85c22cb3b395dc9702a89a55033f048cc873ab6a861ca61de6350df568c",
+    "results": [
+      "pass",
+      "wrong output",
+      "pass",
+      "ValueError: Fresh fruit exists but no rotten fruit can infect it",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_time([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_time([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_time([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_time([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_time([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "893bda51420d299f172adaf2897bcb6e05d8c3a882c637bd802e3770c17d6ce7": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid: list[list[int]]) -> int:\n  rows = len(grid)\n  cols = len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize all simultaneous infection sources\n  for row in range(rows):\n    for col in range(cols):\n      if grid[row][col] == 2:\n        queue.append((row, col))\n      elif grid[row][col] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  minutes = 0\n  directions = ((-1, 0), (1, 0), (0, -1), (0, 1))\n\n  # Process exactly one infection round per minute\n  while queue:\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for dr, dc in directions:\n        nr = row + dr\n        nc = col + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols:\n          if grid[nr][nc] == 1:\n            grid[nr][nc] = 2\n            fresh -= 1\n            queue.append((nr, nc))\n\n    minutes += 1\n\n  return minutes if fresh == 0 else -1",
+    "digest": "893bda51420d299f172adaf2897bcb6e05d8c3a882c637bd802e3770c17d6ce7",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "8ed158493164e7907f8f07a7d3939c5e7258f79e8d47d416c659fe6896ddbd69": {
+    "case": "flight",
+    "code": "def cheapest_route(n, flights):\n  import heapq\n\n  adjacency = [[] for _ in range(n + 1)]\n  for source, destination, fare in flights:\n    adjacency[source].append((destination, fare))\n\n  infinity = 10**30\n  distance = [[infinity, infinity] for _ in range(n + 1)]\n  distance[1][0] = 0\n\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    # Skip stale queue entries.\n    if cost != distance[city][used]:\n      continue\n\n    # The first target state has minimum total fare.\n    if city == n:\n      return cost\n\n    for destination, fare in adjacency[city]:\n      # Traverse without using the discount.\n      normal_cost = cost + fare\n      if normal_cost < distance[destination][used]:\n        distance[destination][used] = normal_cost\n        heapq.heappush(heap, (normal_cost, destination, used))\n\n      # Use the discount on this flight.\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[destination][1]:\n          distance[destination][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, destination, 1))\n\n  return -1",
+    "digest": "8ed158493164e7907f8f07a7d3939c5e7258f79e8d47d416c659fe6896ddbd69",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "91808d656e2b71e3536bdfc12749e351bbaf5ed3c0684b5d7dabe464e9cc88d3": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  cells = [row[:] for row in grid]\n  queue = deque()\n  fresh = 0\n\n  # Collect initially rotten fruit and count fresh fruit.\n  for r in range(rows):\n    for c in range(cols):\n      if cells[r][c] == 2:\n        queue.append((r, c))\n      elif cells[r][c] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one simultaneous infection level per minute.\n  while queue:\n    level_size = len(queue)\n\n    for _ in range(level_size):\n      r, c = queue.popleft()\n\n      for dr, dc in directions:\n        nr = r + dr\n        nc = c + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and cells[nr][nc] == 1:\n          cells[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n    minutes += 1\n\n  return -1 if fresh > 0 else minutes",
+    "digest": "91808d656e2b71e3536bdfc12749e351bbaf5ed3c0684b5d7dabe464e9cc88d3",
+    "results": [
+      "wrong output",
+      "pass",
+      "pass",
+      "pass",
+      "wrong output"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "a12708d12966722de8756681ad908650c255f42ddd63d37117def6541d0a432c": {
+    "case": "flight",
+    "code": "import heapq\nimport sys\n\n\ndef solve():\n  data = list(map(int, sys.stdin.buffer.read().split()))\n  if not data:\n    return\n\n  n, m = data[0], data[1]\n  graph = [[] for _ in range(n + 1)]\n\n  # Build the directed adjacency lists.\n  index = 2\n  for _ in range(m):\n    u, v, fare = data[index], data[index + 1], data[index + 2]\n    graph[u].append((v, fare))\n    index += 3\n\n  # Track minimum costs for unused and used discount states.\n  distance = [[float(\"inf\"), float(\"inf\")] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n    if cost != distance[city][used]:\n      continue\n\n    for next_city, fare in graph[city]:\n      # Traverse without using the discount.\n      next_cost = cost + fare\n      if next_cost < distance[next_city][used]:\n        distance[next_city][used] = next_cost\n        heapq.heappush(heap, (next_cost, next_city, used))\n\n      # Apply the discount if it has not been used.\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[next_city][1]:\n          distance[next_city][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  print(min(distance[n][0], distance[n][1]))\n\n\nif __name__ == \"__main__\":\n  solve()",
+    "digest": "a12708d12966722de8756681ad908650c255f42ddd63d37117def6541d0a432c",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "solve()",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "solve()",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "solve()",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "solve()",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "a90ed114e7ff24286bfa71df4e96f46fcb9f2ca3826de04a466ac3a475e9f29f": {
+    "case": "flight",
+    "code": "def cheapest_route(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  for u, v, fare in flights:\n    graph[u].append((v, fare))\n\n  distances = [[float(\"inf\")] * 2 for _ in range(n + 1)]\n  distances[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, used = heapq.heappop(heap)\n\n    if cost != distances[city][used]:\n      continue\n\n    for next_city, fare in graph[city]:\n      normal_cost = cost + fare\n      if normal_cost < distances[next_city][used]:\n        distances[next_city][used] = normal_cost\n        heapq.heappush(heap, (normal_cost, next_city, used))\n\n      if used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distances[next_city][1]:\n          distances[next_city][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  return min(distances[n][0], distances[n][1])",
+    "digest": "a90ed114e7ff24286bfa71df4e96f46fcb9f2ca3826de04a466ac3a475e9f29f",
+    "results": [
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "bc2d1a80d9db43e2d030589e037df4ff3260c39f9ce42f597fc3a52f93da7251": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows, cols = len(grid), len(grid[0])\n  queue = deque()\n  fresh = 0\n\n  # Initialize the queue and count fresh fruit\n  for r in range(rows):\n    for c in range(cols):\n      if grid[r][c] == 2:\n        queue.append((r, c))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process each minute as one BFS level\n  while queue and fresh:\n    minutes += 1\n    for _ in range(len(queue)):\n      r, c = queue.popleft()\n      for dr, dc in directions:\n        nr, nc = r + dr, c + dc\n        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n          grid[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n  return minutes",
+    "digest": "bc2d1a80d9db43e2d030589e037df4ff3260c39f9ce42f597fc3a52f93da7251",
+    "results": [
+      "pass",
+      "wrong output",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "c630dccf331caab9df45d4c71c2a055a0befb989a3fcf3801ec242e2dd633002": {
+    "case": "flight",
+    "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  for origin, destination, fare in flights:\n    graph[origin].append((destination, fare))\n\n  distances = [[float(\"inf\"), float(\"inf\")] for _ in range(n + 1)]\n  distances[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, discount_used = heapq.heappop(heap)\n\n    if cost != distances[city][discount_used]:\n      continue\n\n    for next_city, fare in graph[city]:\n      full_cost = cost + fare\n      if full_cost < distances[next_city][discount_used]:\n        distances[next_city][discount_used] = full_cost\n        heapq.heappush(heap, (full_cost, next_city, discount_used))\n\n      if discount_used == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distances[next_city][1]:\n          distances[next_city][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, next_city, 1))\n\n  return min(distances[n][0], distances[n][1])",
+    "digest": "c630dccf331caab9df45d4c71c2a055a0befb989a3fcf3801ec242e2dd633002",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "dea680793c7844c0ff9a1fcf0be312894ab1ad120d48a25859977c4898413b30": {
+    "case": "flight",
+    "code": "def cheapest_route(n, flights):\n  adjacency = [[] for _ in range(n + 1)]\n  for source, destination, fare in flights:\n    adjacency[source].append((destination, fare))\n\n  infinity = 10**30\n  distance = [[infinity, infinity] for _ in range(n + 1)]\n  distance[1][0] = 0\n  heap = [(0, 1, 0)]\n\n  while heap:\n    cost, city, discounted = heapq.heappop(heap)\n    if cost != distance[city][discounted]:\n      continue\n\n    if city == n:\n      return cost\n\n    for destination, fare in adjacency[city]:\n      # Continue without using a discount.\n      normal_cost = cost + fare\n      if normal_cost < distance[destination][discounted]:\n        distance[destination][discounted] = normal_cost\n        heapq.heappush(heap, (normal_cost, destination, discounted))\n\n      # Use the one allowed discount on this flight.\n      if discounted == 0:\n        discounted_cost = cost + fare // 2\n        if discounted_cost < distance[destination][1]:\n          distance[destination][1] = discounted_cost\n          heapq.heappush(heap, (discounted_cost, destination, 1))\n\n  return -1",
+    "digest": "dea680793c7844c0ff9a1fcf0be312894ab1ad120d48a25859977c4898413b30",
+    "results": [
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?",
+      "NameError: name 'heapq' is not defined. Did you mean: 'heap'?"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  },
+  "e1058124e1f33cbfb61cf143ab466d32fc31f4608e4b2c400bebe9da7f352dba": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  if not grid or not grid[0]:\n    return 0\n\n  rows = len(grid)\n  cols = len(grid[0])\n  cells = [row[:] for row in grid]\n  queue = deque()\n  fresh = 0\n\n  # Add initially rotten cells and count fresh cells.\n  for r in range(rows):\n    for c in range(cols):\n      if cells[r][c] == 2:\n        queue.append((r, c))\n      elif cells[r][c] == 1:\n        fresh += 1\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process all fruit that rotted during the current minute.\n  while fresh > 0 and queue:\n    level_size = len(queue)\n\n    for _ in range(level_size):\n      r, c = queue.popleft()\n\n      for dr, dc in directions:\n        nr = r + dr\n        nc = c + dc\n\n        if 0 <= nr < rows and 0 <= nc < cols and cells[nr][nc] == 1:\n          cells[nr][nc] = 2\n          fresh -= 1\n          queue.append((nr, nc))\n\n    minutes += 1\n\n  return minutes",
+    "digest": "e1058124e1f33cbfb61cf143ab466d32fc31f4608e4b2c400bebe9da7f352dba",
+    "results": [
+      "pass",
+      "wrong output",
+      "pass",
+      "wrong output",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "e6dceee9142179ad13320407230e9e266ae6fe8540c4ae596c1686584137ae29": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  fresh = 0\n  queue = deque()\n\n  for r in range(rows):\n    for c in range(cols):\n      if grid[r][c] == 2:\n        queue.append((r, c, 0))\n      elif grid[r][c] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n  if not queue:\n    return -1\n\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process equally timed infections together.\n  while queue:\n    r, c, minute = queue.popleft()\n\n    for dr, dc in directions:\n      nr = r + dr\n      nc = c + dc\n\n      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n        grid[nr][nc] = 2\n        fresh -= 1\n        queue.append((nr, nc, minute + 1))\n\n  return -1 if fresh else minute",
+    "digest": "e6dceee9142179ad13320407230e9e266ae6fe8540c4ae596c1686584137ae29",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "e87231e4830dd3a14cb9f87ef123435b60606eaf1e85492819bf10c91e795111": {
+    "case": "oranges",
+    "code": "from collections import deque\n\ndef rotting_oranges(grid):\n  rows = len(grid)\n  cols = len(grid[0])\n  state = [row[:] for row in grid]\n  queue = deque()\n  fresh = 0\n\n  # Start from all initially rotten oranges.\n  for row in range(rows):\n    for col in range(cols):\n      if state[row][col] == 2:\n        queue.append((row, col))\n      elif state[row][col] == 1:\n        fresh += 1\n\n  if fresh == 0:\n    return 0\n\n  minutes = 0\n  directions = ((1, 0), (-1, 0), (0, 1), (0, -1))\n\n  # Process one infection layer per minute.\n  while queue and fresh > 0:\n    for _ in range(len(queue)):\n      row, col = queue.popleft()\n\n      for row_step, col_step in directions:\n        next_row = row + row_step\n        next_col = col + col_step\n\n        # Infect each fresh orange once.\n        if (0 <= next_row < rows and\n            0 <= next_col < cols and\n            state[next_row][next_col] == 1):\n          state[next_row][next_col] = 2\n          fresh -= 1\n          queue.append((next_row, next_col))\n\n    minutes += 1\n\n  return minutes if fresh == 0 else -1",
+    "digest": "e87231e4830dd3a14cb9f87ef123435b60606eaf1e85492819bf10c91e795111",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(rotting_oranges([[2, 1, 1], [1, 1, 0], [0, 1, 1]]))",
+        "",
+        "4"
+      ],
+      [
+        "print(rotting_oranges([[2, 0], [0, 1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[0]]))",
+        "",
+        "0"
+      ],
+      [
+        "print(rotting_oranges([[1]]))",
+        "",
+        "-1"
+      ],
+      [
+        "print(rotting_oranges([[2, 1, 1, 1, 2]]))",
+        "",
+        "2"
+      ]
+    ]
+  },
+  "f26a1b96b07740443a139155fa95c37b8b7f2daea48364d2c85efa2539ea6f5c": {
+    "case": "flight",
+    "code": "import heapq\n\n\ndef cheapest_route(n, flights):\n  graph = [[] for _ in range(n + 1)]\n  reverse_graph = [[] for _ in range(n + 1)]\n\n  for u, v, fare in flights:\n    graph[u].append((v, fare))\n    reverse_graph[v].append((u, fare))\n\n  def dijkstra(start, adjacency):\n    distances = [float(\"inf\")] * (n + 1)\n    distances[start] = 0\n    heap = [(0, start)]\n\n    while heap:\n      distance, vertex = heapq.heappop(heap)\n      if distance != distances[vertex]:\n        continue\n\n      for neighbor, fare in adjacency[vertex]:\n        candidate = distance + fare\n        if candidate < distances[neighbor]:\n          distances[neighbor] = candidate\n          heapq.heappush(heap, (candidate, neighbor))\n\n    return distances\n\n  from_start = dijkstra(1, graph)\n  to_end = dijkstra(n, reverse_graph)\n\n  answer = from_start[n]\n\n  for u, v, fare in flights:\n    candidate = from_start[u] + fare // 2 + to_end[v]\n    if candidate < answer:\n      answer = candidate\n\n  return answer",
+    "digest": "f26a1b96b07740443a139155fa95c37b8b7f2daea48364d2c85efa2539ea6f5c",
+    "results": [
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tests": [
+      [
+        "print(cheapest_route(3,[[1, 2, 3], [2, 3, 1], [1, 3, 7], [2, 1, 5]]))",
+        "3 4\n1 2 3\n2 3 1\n1 3 7\n2 1 5\n",
+        "2"
+      ],
+      [
+        "print(cheapest_route(2,[[1, 2, 1]]))",
+        "2 1\n1 2 1\n",
+        "0"
+      ],
+      [
+        "print(cheapest_route(4,[[1, 2, 1000000000], [2, 3, 1000000000], [3, 4, 1000000000]]))",
+        "4 3\n1 2 1000000000\n2 3 1000000000\n3 4 1000000000\n",
+        "2500000000"
+      ],
+      [
+        "print(cheapest_route(3,[[1, 3, 10], [3, 1, 1], [1, 2, 8], [1, 2, 3], [2, 3, 4]]))",
+        "3 5\n1 3 10\n3 1 1\n1 2 8\n1 2 3\n2 3 4\n",
+        "5"
+      ]
+    ]
+  }
+}

@@ -70,6 +70,15 @@ pub enum Operation<'a> {
     Native,
 }
 
+/// What the desktop is answered: its own request goes on to its server, or the answer replaces it.
+#[derive(Debug, PartialEq)]
+pub enum Mapped {
+    Forward,
+    Reply(Value),
+    SidecarReply(i64, Value),
+    Turn { thread: String, rca_turn: String },
+}
+
 const WORKSPACE_INSERT: &str = "INSERT INTO workspaces (local_id, id, project_id, directory_name, workspace_name, active_session_id, branch, placeholder_branch_name, state, derived_status, initialization_parent_branch, intended_target_branch, hosting_server_url, workspace_path, archive_commit, sandbox_provider, creator_user_id, organization_id, permission_level, restricted, access_level, remote_file_sync_enabled, creator_client_id, workspace_template_id, is_computer_admin, last_activity_at, created_at, updated_at) VALUES (";
 const CHAT_INSERT: &str = "INSERT INTO sessions (id, workspace_id, status, claude_session_id, last_user_message_at, last_message_at, agent_type, model, acp_config, permission_mode, codex_thinking_level, agent_personality, fast_mode, claude_effort_level, feed_offset, created_at, updated_at)";
 const CHAT_SELECT: &str = " SELECT ?, ?, 'idle', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM workspaces WHERE local_id = ?)";

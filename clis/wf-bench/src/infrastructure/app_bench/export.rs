@@ -93,22 +93,20 @@ impl Exporter {
     pub fn run_export(&self, platform: &str) -> Result<ExportRun, String> {
         let dir = self.dir_for(platform);
         let _ = fs::remove_dir_all(&dir);
-        let mut args: Vec<String> = ["--config.verify-deps-before-run=false", "exec", "expo", "export", "--platform", platform, "--output-dir"].map(String::from).to_vec();
+        let mut args: Vec<String> = ["export", "--platform", platform, "--output-dir"].map(String::from).to_vec();
         args.push(dir.to_string_lossy().into_owned());
         if self.params.source_maps {
             args.push("--source-maps".into());
         }
         let started = Instant::now();
-        let mut child = Command::new("pnpm")
+        let mut child = waits::spawn(toolchain::packages::exec_as_installed(&self.app_dir, "expo")
             .args(&args)
-            .current_dir(&self.app_dir)
             .envs(self.params.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()
-            .map_err(|e| format!("cannot run pnpm: {e}"))?;
+            .process_group(0))
+            .map_err(|e| format!("cannot run the export: {e}"))?;
         let group = child.id() as i32;
         let (tx, rx) = mpsc::channel::<String>();
         for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)].into_iter().flatten() {
@@ -178,8 +176,8 @@ impl Exporter {
     }
 
     pub fn environment(&self) -> Vec<(String, String)> {
-        let node = Command::new("node").arg("--version").output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_else(|| "none".into());
-        let os = fs::read_to_string("/proc/sys/kernel/osrelease").or_else(|_| Command::new("uname").arg("-r").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned())).unwrap_or_default();
+        let node = waits::output(Command::new("node").arg("--version"), waits::TOOL_DEADLINE).ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_else(|| "none".into());
+        let os = fs::read_to_string("/proc/sys/kernel/osrelease").or_else(|_| waits::output(Command::new("uname").arg("-r"), waits::TOOL_DEADLINE).map(|o| String::from_utf8_lossy(&o.stdout).into_owned())).unwrap_or_default();
         let name = if std::env::consts::OS == "macos" { "darwin" } else { std::env::consts::OS };
         vec![
             ("node".into(), node),

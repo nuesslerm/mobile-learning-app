@@ -119,7 +119,7 @@ impl Repo {
             cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
         }
         cmd.stdin(if o.stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0);
-        let mut child = cmd.spawn().map_err(|e| io(&format!("git {}", subcommand(args)), e))?;
+        let mut child = waits::spawn(&mut cmd).map_err(|e| io(&format!("git {}", subcommand(args)), e))?;
         let pid = child.id() as i32;
         if let (Some(data), Some(mut stdin)) = (o.stdin, child.stdin.take()) {
             let data = data.to_vec();

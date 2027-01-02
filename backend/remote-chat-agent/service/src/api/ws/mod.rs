@@ -6,9 +6,9 @@ pub mod envelope;
 pub mod methods;
 mod subscriptions;
 
-use rca_service_core::application::opencode_client::Client;
-use remote_chat_agent_core::application::reactor::Orchestrator;
-use rca_service_core::application::log;
+use rca_service_core::application::ports::opencode_client::Client;
+use remote_chat_agent_core::infrastructure::orchestrator::Orchestrator;
+use rca_service_log as log;
 use axum::extract::ws::{Message, WebSocket};
 use envelope::{error_response, ok_response, Envelope};
 use futures_util::{SinkExt, StreamExt};
@@ -29,6 +29,7 @@ const MAX_MISSED_PONGS: u32 = 2;
 /// What every connection needs: the engine behind the thread view, opencode for its models, the version it reports and the secret
 /// the upgrade is checked against (none: anyone may connect).
 pub struct Context {
+    pub reader: Option<Arc<rca_service_core::infrastructure::problems::MobileChat>>,
     pub orch: Arc<Orchestrator>,
     pub opencode: Client,
     pub version: &'static str,

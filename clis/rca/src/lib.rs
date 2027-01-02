@@ -40,11 +40,14 @@ pub fn run_plan(rest: &[String]) -> Option<i32> {
 /// `wf rca ask|stats|plan|worker|ladder ...`: the words after `rca`.
 pub fn rca(rest: &[String]) -> Option<i32> {
     match rest.split_first()? {
+        (verb, tail) if verb == "experiment" => infrastructure::experiment::run(tail),
+        (verb, tail) if verb == "capture" => infrastructure::capture::run(tail),
         (verb, tail) if verb == "ask" => run_ask(tail),
         (verb, tail) if verb == "stats" => run_ask(&std::iter::once("--stats".to_string()).chain(tail.iter().cloned()).collect::<Vec<_>>()),
         (verb, tail) if verb == "plan" => run_plan(tail),
         (verb, tail) if verb == "worker" => run_worker(tail),
         (verb, tail) if verb == "ladder" => ladder(tail),
+        (verb, tail) if verb == "models" => infrastructure::models::run(tail),
         (verb, tail) if verb == "sessions" => sessions(tail),
         (verb, tail) if verb == "bearers" => bearers::run(tail),
         (verb, tail) if verb == "login" => login::run(tail),
@@ -59,12 +62,11 @@ pub fn rca(rest: &[String]) -> Option<i32> {
     }
 }
 
-/// `wf rca ladder clear-cooldown|sync-pricing`: the words after `ladder`.
+/// `wf rca ladder clear-cooldown`: the words after `ladder`.
 pub fn ladder(rest: &[String]) -> Option<i32> {
     let (verb, more) = rest.split_first()?;
     let flag = match verb.as_str() {
         "clear-cooldown" => "--clear-cooldown",
-        "sync-pricing" => "--pricing-sync",
         _ => return None,
     };
     dispatch::run(&std::iter::once(flag.to_string()).chain(more.iter().cloned()).collect::<Vec<_>>())

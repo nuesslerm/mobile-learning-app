@@ -12,6 +12,7 @@ const inertSpan: Span = {
 const inertTracer: Tracer = {
   startSpan: () => inertSpan,
   trace: (_name, _options, fn) => fn(inertSpan),
+  within: (_span, fn) => fn(),
   active: () => undefined,
 };
 
@@ -26,5 +27,6 @@ export function configureTracer(tracer: Tracer): void {
 export const tracer: Tracer = {
   startSpan: (name, options) => current.startSpan(name, options),
   trace: (name, options, fn) => current.trace(name, options, fn),
+  within: (span, fn) => current.within(span, fn),
   active: () => current.active(),
 };

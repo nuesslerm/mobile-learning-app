@@ -25,7 +25,27 @@ pub fn resolve_base_url(socket: Option<&str>) -> Option<String> {
     (!dns.is_empty()).then(|| format!("https://{dns}"))
 }
 
-/// Binds the HTTPS route to `backend`. Loud on failure: a listener whose link leads nowhere must not look healthy.
-pub fn bind_route(socket: Option<&str>, backend: &str) -> Result<(), String> {
-    tailscale(socket, &["serve", "--bg", "--https=443", backend]).map(|_| ()).map_err(|e| format!("tailscale serve bind failed: {e}"))
+/// Binds the HTTPS route of `port` to `backend`. Loud on failure: a listener whose link leads nowhere must not look healthy.
+pub fn bind_route(socket: Option<&str>, port: u16, backend: &str) -> Result<(), String> {
+    tailscale(socket, &["serve", "--bg", &format!("--https={port}"), backend]).map(|_| ()).map_err(|e| format!("tailscale serve bind failed: {e}"))
+}
+
+pub fn unbind_route(socket: Option<&str>, port: u16) -> Result<(), String> {
+    tailscale(socket, &["serve", &format!("--https={port}"), "off"]).map(|_| ())
+}
+
+/// Leaves `note` as the answer to everything on `port`. Tailscale says it itself, so it outlives this process.
+pub fn leave_note(socket: Option<&str>, port: u16, note: &str) -> Result<(), String> {
+    bind_route(socket, port, &format!("text:{note}"))
+}
+
+/// Closes every route an earlier run left with `note`.
+pub fn clear_notes(socket: Option<&str>, note: &str) {
+    let status = tailscale(socket, &["serve", "status", "--json"]).ok().and_then(|out| serde_json::from_str::<serde_json::Value>(&out).ok());
+    let routes = status.as_ref().and_then(|s| s["Web"].as_object()).into_iter().flatten();
+    for (host, _) in routes.filter(|(_, route)| route["Handlers"]["/"]["Text"] == note) {
+        if let Some(port) = host.rsplit(':').next().and_then(|port| port.parse().ok()) {
+            let _ = unbind_route(socket, port);
+        }
+    }
 }

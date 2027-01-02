@@ -9,6 +9,9 @@ description = "`wf secret login`: a tool's own login, the capture verbs that dri
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json"]
 
+[package.metadata.e2e]
+tools = ["browser"]
+
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 test = false
@@ -26,7 +29,7 @@ secrets = { path = "../secrets" }
 wf-tailnet = { path = "../wf-tailnet" }
 cdp = { path = "../cdp" }
 cli-http = { path = "../http" }
-waits = { version = "0.3", registry = "mla" }
+waits = { version = "0.3.3", registry = "mla" }
 telemetry = { version = "0.1", registry = "mla", features = ["oneshot"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"

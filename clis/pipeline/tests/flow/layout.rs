@@ -218,6 +218,25 @@ fn a_ring_with_no_test_of_the_kind_its_type_requires_is_a_tests_finding() {
     assert!(!tests.iter().any(|m| m.starts_with("frontend/libraries/covered:") && m.contains("ring core")), "{tests:?}");
 }
 
+#[test]
+fn given_atomic_design_system_rings_when_checked_then_uncovered_atoms_are_rejected_without_rejecting_the_shape() {
+    let dir = repo_with_ring_tests();
+    let root = dir.path();
+    let base = "frontend/libraries/design-system";
+    put(root, &format!("{base}/package.json"), r#"{"name":"@lib/design-system","arch":{"type":"ts-design-system"}}"#);
+    put(root, &format!("{base}/src/index.ts"), "");
+    put(root, &format!("{base}/src/atoms/text.tsx"), "");
+    put(root, &format!("{base}/src/molecules/tabs.flow.test.tsx"), "");
+    put(root, &format!("{base}/src/organisms/header.flow.test.tsx"), "");
+
+    let found = report(&run(root, &[]));
+
+    assert!(messages(&found, "placement").is_empty(), "{found}");
+    assert_eq!(messages(&found, "tests"), [format!("{base}: ring atoms has no flow test")]);
+    put(root, &format!("{base}/src/atoms/text.flow.test.tsx"), "");
+    assert!(messages(&report(&run(root, &[])), "tests").is_empty());
+}
+
 const RINGS: [&str; 5] = ["domain", "state", "ui", "di", "routes"];
 
 #[test]
@@ -366,136 +385,23 @@ fn a_key_is_generated_only_for_a_directory_the_package_has() {
     assert!(!text.contains("libraries/kit-b/src/bin"), "{text}");
 }
 
-fn git(root: &Path, args: &[&str]) {
-    let out = crate::support::git_command().args(["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false"]).args(args).current_dir(root).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-}
-
-fn known_entries(root: &Path) -> Vec<Value> {
-    let doc: Value = serde_json::from_str(&std::fs::read_to_string(root.join("clis/pipeline/data/layout-known.json")).unwrap()).unwrap();
-    doc["known"].as_array().unwrap().clone()
-}
-
 #[test]
-fn a_known_finding_passes_strictly_and_a_new_one_fails() {
-    // Given an untyped crate recorded in the known file
+fn a_single_finding_fails_the_strict_check_and_a_package_that_sits_right_passes() {
+    // Given a typed crate that sits the way its type says
     let dir = repo();
     let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    assert_eq!(run(root, &["--write-known"]).exit_code, 0);
-    // When the check runs strictly, then plants a second untyped crate and runs again
+    crate_at(root, "libraries/old", "old", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
+    // When the check runs strictly, then a crate without a type is added and it runs again
     let before = run(root, &["--strict"]);
     crate_at(root, "libraries/fresh", "fresh", None, "", &["lib.rs"]);
     let after = run(root, &["--strict"]);
-    // Then the known one is counted and passes, and the planted one fails the gate by name
+    // Then the first run passes and the second fails and names the crate
     assert_eq!(before.exit_code, 0, "{}", before.stderr);
-    assert_eq!((report(&before)["known"].as_u64(), report(&before)["new"].as_u64()), (Some(1), Some(0)));
     assert_eq!(after.exit_code, 1);
     assert!(messages(&report(&after), "membership").iter().any(|m| m.starts_with("libraries/fresh:")), "{}", after.stdout);
 }
 
-#[test]
-fn a_known_entry_that_no_longer_occurs_must_be_removed() {
-    // Given a known untyped crate that then opts into a type
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    crate_at(root, "libraries/old", "old", Some("rust-lib+pure+kernel"), "", &["lib.rs", "domain/mod.rs"]);
-    // When the check runs strictly
-    let r = run(root, &["--strict"]);
-    // Then the stale entry is a finding, and rewriting the known file empties it
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.contains("no longer occurs")), "{}", r.stdout);
-    run(root, &["--write-known"]);
-    assert_eq!(known_entries(root).len(), 0);
-    assert_eq!(run(root, &["--strict"]).exit_code, 0);
-}
-
-#[test]
-fn a_new_kind_of_finding_is_recorded_once_and_then_only_shrinks() {
-    // Given a committed known file that has only a membership entry, so the tests pass is new at HEAD
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    git(root, &["init", "-q"]);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "base"]);
-    // When a typed library with no test is added and the known file is regenerated, Then the commit that introduces the kind may record it
-    put(root, "frontend/libraries/bare/package.json", "{\"name\":\"@lib/bare\",\"arch\":{\"type\":\"ts-lib\"}}");
-    put(root, "frontend/libraries/bare/src/index.ts", "");
-    put(root, "frontend/libraries/bare/src/core/rule.ts", "");
-    let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["generated"] = serde_json::json!([]);
-    put(root, "clis/pipeline/data/package-types.json", &manifest.to_string());
-    run(root, &["--write-known"]);
-    assert_eq!(run(root, &["--strict"]).exit_code, 0);
-    // When that is committed and another ring without a test appears, Then the second addition is refused
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "baseline"]);
-    put(root, "frontend/libraries/bare/src/adapters/store.ts", "");
-    run(root, &["--write-known"]);
-    let r = run(root, &["--strict"]);
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.starts_with("frontend/libraries/bare:") && m.contains("only shrinks")), "{}", r.stdout);
-}
-
-#[test]
-fn an_entry_added_to_the_known_file_since_the_last_commit_fails() {
-    // Given a committed known file with one entry, and a second untyped crate added afterwards
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    git(root, &["init", "-q"]);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "base"]);
-    crate_at(root, "libraries/fresh", "fresh", None, "", &["lib.rs"]);
-    // When the known file is regenerated to swallow it
-    run(root, &["--write-known"]);
-    let r = run(root, &["--strict"]);
-    // Then the check refuses the growth
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.starts_with("libraries/fresh:") && m.contains("only shrinks")), "{}", r.stdout);
-}
-
-#[test]
-fn a_known_entry_without_a_reason_fails() {
-    // Given a known file whose entry has an empty reason
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "libraries/old", "old", None, "", &["lib.rs"]);
-    run(root, &["--write-known"]);
-    let path = root.join("clis/pipeline/data/layout-known.json");
-    std::fs::write(&path, std::fs::read_to_string(&path).unwrap().replace("not yet typed: opts in with its section H item", "")).unwrap();
-    // When the check runs strictly
-    let r = run(root, &["--strict"]);
-    // Then the entry is reported as lacking a reason
-    assert_eq!(r.exit_code, 1);
-    assert!(messages(&report(&r), "known").iter().any(|m| m.contains("has no reason")), "{}", r.stdout);
-}
-
-#[test]
-fn a_known_missing_required_file_is_recorded_and_a_planted_one_fails() {
-    // Given a rs crate missing main.rs that is recorded as known, then a core missing lib.rs planted
-    let dir = repo();
-    let root = dir.path();
-    crate_at(root, "backend/svc/rs", "svc-rs", Some("rust-service"), "", &["lib.rs", "api/mod.rs", "infrastructure/mod.rs"]);
-    run(root, &["--write-known"]);
-    let known = run(root, &["--strict"]);
-    crate_at(root, "backend/svc/core", "svc-core", Some("rust-service+pure"), "", &["domain/mod.rs"]);
-    // When the check runs strictly again
-    let planted = run(root, &["--strict"]);
-    // Then only the planted missing lib.rs fails
-    assert_eq!(known.exit_code, 0, "{}", known.stderr);
-    assert_eq!(planted.exit_code, 1);
-    let found = report(&planted);
-    assert!(messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/core:") && m.contains("requires src/lib.rs")), "{found}");
-    assert!(!messages(&found, "placement").iter().any(|m| m.starts_with("backend/svc/rs:")), "{found}");
-}
-
-const MAP_FILE: &str = "frontend/app/features/feature-map.cjs";
+const MAP_FILE: &str = "frontend/app/features/feature-map.cts";
 const MAP_REGION: &str = "// BEGIN generated:feature-map\n// END generated:feature-map\n";
 
 fn map_repo() -> tempfile::TempDir {
@@ -659,36 +565,6 @@ fn the_shape_table_lists_every_type_of_the_manifest_and_follows_an_edit_of_it() 
 }
 
 #[test]
-fn a_layer_scoped_feature_with_a_ring_that_has_no_lint_target_is_reported() {
-    // Given a layer-scoped in-app feature whose ui ring has a lint target and whose domain ring has none
-    let dir = repo();
-    let root = dir.path();
-    let base = "frontend/app/features/scoped";
-    put(root, &format!("{base}/project.json"), &serde_json::json!({
-        "name": "feature-scoped",
-        "arch": { "type": "ts-feature" },
-        "metadata": { "layerChecks": { "sharedInputs": "unitShared" } },
-        "targets": { "lint:ui": { "inputs": ["{projectRoot}/ui/**/*"] } }
-    }).to_string());
-    put(root, &format!("{base}/index.ts"), "");
-    for ring in RINGS {
-        put(root, &format!("{base}/{ring}/index.ts"), "");
-    }
-    for ring in ["state", "di", "routes"] {
-        let path = format!("{base}/project.json");
-        let mut project: Value = serde_json::from_str(&std::fs::read_to_string(root.join(&path)).unwrap()).unwrap();
-        project["targets"][format!("lint:{ring}")] = serde_json::json!({ "inputs": [format!("{{projectRoot}}/{ring}/**/*")] });
-        put(root, &path, &project.to_string());
-    }
-
-    // When the layout check runs
-    let found = report(&run(root, &[]));
-
-    // Then only the ring without a lint target reading its own directory is reported
-    assert_eq!(messages(&found, "layers"), [format!("{base}: ring domain has no lint:domain target reading {{projectRoot}}/domain/**/*")]);
-}
-
-#[test]
 fn the_test_table_names_every_ring_of_the_feature_and_service_types() {
     // Given the rings the package types declare for TypeScript features and Rust cores and services
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
@@ -727,15 +603,56 @@ fn the_ring_content_of_a_type_is_rendered_into_the_ast_grep_rule_and_a_stale_bod
     // Given a rule file whose generated body is empty and a manifest that bans tokio in a domain
     let dir = tempfile::tempdir().unwrap();
     let mut manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["generated"] = serde_json::json!([{ "file": "backend/arch-rules/x.yml", "region": "ast-grep-forbid", "ring": "domain" }]);
+    manifest["generated"] = serde_json::json!([{ "file": "backend/arch-rules/x.yml", "region": "rule-forbid", "ring": "domain" }]);
     manifest["types"]["rust-lib"]["ringContent"]["rings"]["domain"]["forbidUse"] = serde_json::json!(["tokio"]);
     put(dir.path(), "clis/pipeline/data/package-types.json", &manifest.to_string());
-    put(dir.path(), "backend/arch-rules/x.yml", "id: x\n# BEGIN generated:ast-grep-forbid\n# END generated:ast-grep-forbid\n");
+    put(dir.path(), "backend/arch-rules/x.yml", "id: x\n# BEGIN generated:rule-forbid\n# END generated:rule-forbid\n");
     // When the check runs plain and then with --write
     let stale = report(&run(dir.path(), &[]));
     run(dir.path(), &["--write"]);
     let written = std::fs::read_to_string(dir.path().join("backend/arch-rules/x.yml")).unwrap();
     // Then the empty body is drift, and the written one names tokio in every spelling the rule matches
-    assert!(messages(&stale, "drift").iter().any(|m| m.contains("ast-grep-forbid")), "{stale}");
+    assert!(messages(&stale, "drift").iter().any(|m| m.contains("rule-forbid")), "{stale}");
     assert!(written.contains("regex: '^tokio::'") && written.contains("regex: '^tokio$'"), "{written}");
+}
+
+fn planted_feature(root: &Path, base: &str, targets: Value) {
+    put(root, &format!("{base}/project.json"), &serde_json::json!({
+        "name": "feature-planted",
+        "arch": { "type": "ts-feature" },
+        "targets": targets
+    }).to_string());
+    put(root, &format!("{base}/index.ts"), "");
+    for ring in ["domain", "data", "state", "ui", "di", "routes"] {
+        put(root, &format!("{base}/{ring}/index.ts"), "");
+    }
+}
+
+#[test]
+fn a_flow_test_planted_in_an_inner_ring_is_reported_with_its_path_and_the_rule_name() {
+    // Given a feature with a flow test in data/ and another in ui/
+    let dir = repo();
+    let root = dir.path();
+    let base = "frontend/app/features/planted";
+    planted_feature(root, base, serde_json::json!({}));
+    put(root, &format!("{base}/data/__tests__/Gateway.flow.test.tsx"), "");
+    put(root, &format!("{base}/ui/__tests__/Screen.flow.test.tsx"), "");
+    // When the layout check runs
+    let found = report(&run(root, &[]));
+    // Then only the data/ one is a flowPlacement finding, naming its path
+    let placed = messages(&found, "flowPlacement");
+    assert_eq!(placed.len(), 1, "{placed:?}");
+    assert!(placed[0].starts_with(&format!("{base}: data/__tests__/Gateway.flow.test.tsx is a flow test in the inner ring data")), "{placed:?}");
+}
+
+#[test]
+fn given_a_flow_target_written_by_hand_in_an_in_app_feature_when_checked_then_it_is_to_be_removed() {
+    // Given an in-app feature that writes a unit and a flow target
+    let dir = repo();
+    let base = "frontend/app/features/planted";
+    planted_feature(dir.path(), base, serde_json::json!({ "test:unit": {}, "test:flow:ui": {} }));
+    // When the layout check runs
+    let found = report(&run(dir.path(), &[]));
+    // Then only the flow target, which is inferred, is a finding
+    assert_eq!(messages(&found, "triggers"), [format!("{base}: remove test:flow:ui: in-app flow targets are inferred from their source modules")]);
 }

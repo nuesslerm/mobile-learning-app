@@ -10,8 +10,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./drawerHistory": "./src/state/drawerHistory.ts",
+    "./drawerHistory": "./src/domain/drawerHistory.ts",
     "./BuoyPreviewTools": "./src/ui/BuoyPreviewTools.tsx",
+    "./SkinRoot": "./src/ui/skin/SkinRoot.tsx",
     "./labSkins": "./src/ui/skin/labSkins.ts",
     "./multiUi": "./src/ui/skin/multiUi.tsx",
     "./multiLayout": "./src/ui/skin/multiLayout.tsx",
@@ -23,8 +24,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cjs --ignore-known",
-    "test": "vitest run --passWithNoTests"
+    "lint": "oxlint -c ../../../.oxlintrc.json --deny-warnings && depcruise src --config .dependency-cruiser.cts --ignore-known",
+    "test": "vitest run --passWithNoTests",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@expo/ui": "~58.0.29",

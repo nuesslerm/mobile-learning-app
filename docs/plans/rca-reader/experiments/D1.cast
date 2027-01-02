@@ -1,0 +1,10 @@
+{"version": 2, "width": 115, "height": 30, "timestamp": 1798839276, "title": "Reader experiments D1"}
+[8e-05, "o", "$ sh \"$t/test-D1\"\r\n"]
+[1.34771, "o", "59\r\n"]
+[1.3562, "o", "[\"Flight-codex-low\",{\"algorithm\":true,\"completedIn30\":false,\"completionMs\":31360,\"correctness\":true,\"eligible\":false,\"generated\":true,\"interface\":true,\"step\":1,\"structure\":true,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.35631, "o", "[\"Rotting-mini-low\",{\"algorithm\":true,\"completedIn30\":true,\"completionMs\":16975,\"correctness\":false,\"eligible\":false,\"generated\":true,\"interface\":false,\"step\":1,\"structure\":true,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.35634, "o", "[\"proof-chrome-flight-image-1\",{\"correctness\":false,\"eligible\":false,\"generated\":false,\"step\":1,\"structure\":false,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.35638, "o", "[\"proof-chrome-coins-image-2\",{\"algorithm\":true,\"eligible\":false,\"generated\":true,\"step\":2,\"structure\":true,\"unnecessaryRevision\":true,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.35639, "o", "[\"workers-callcheck-chrome-2\",{\"applied\":false,\"correctness\":false,\"eligible\":false,\"generated\":true,\"requirements\":false,\"step\":2,\"structure\":true,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.3564, "o", "[\"run-1fe3dc9473618640\",{\"beginner\":false,\"eligible\":false,\"step\":1,\"version\":\"reader-1.0.0\"}]\r\n"]
+[1.35708, "o", "exit 0\r\n"]

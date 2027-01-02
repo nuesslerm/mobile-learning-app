@@ -17,15 +17,12 @@ import {
 } from '@app/remote-chat-agent-contracts/orchestration';
 
 import type { OrchestrationGateway } from '../domain/ports';
-import {
-  getDefaultInteractionMode,
-  getDefaultRuntimeMode,
-  useComposerStore,
-} from '../state/composerStore';
+import { useComposerStore } from '../state/composerStore';
 import { useGatewayStore } from '../state/gatewayStore';
 import { useOutboxStore } from '../state/outboxStore';
 import { useThreadDetailStore } from '../state/threadDetailStore';
 import { useThreadShellStore } from '../state/threadShellStore';
+import { useCodingAgent, type CodingAgent } from './useCases';
 
 export type StartTurnOptions = {
   steer?: boolean;
@@ -129,6 +126,7 @@ function warnCommandFailure(
 }
 
 async function dispatchOrQueue(
+  run: CodingAgent['run'],
   gateway: OrchestrationGateway | null,
   command: ClientOrchestrationCommand,
 ): Promise<OrchestrationCommandReceipt | undefined> {
@@ -145,7 +143,7 @@ async function dispatchOrQueue(
   }
 
   try {
-    const receipt = await gateway.dispatch(command);
+    const receipt = await run({ kind: 'SendThreadCommand', gateway, command });
     if (receipt.status === 'rejected') {
       queueCommand(command);
       warnCommandFailure(
@@ -288,16 +286,45 @@ function turnCommandValues(threadId: ThreadId): {
     runtimeMode:
       composer.runtimeMode[threadId] ??
       source?.runtimeMode ??
-      getDefaultRuntimeMode(threadId),
+      'approval-required',
     interactionMode:
       composer.interactionMode[threadId] ??
       source?.interactionMode ??
-      getDefaultInteractionMode(threadId),
+      'default',
+  };
+}
+
+function isTurnRunning(thread: ReturnType<typeof useThreadDetailStore.getState>['threads'][ThreadId] | undefined): boolean {
+  return thread?.latestTurn?.state === 'running' || thread?.session?.status === 'starting' || thread?.session?.status === 'running';
+}
+
+/** A thread that does not exist yet is made with its first turn, and then the model it starts on is always named. */
+function startTurnCommand(
+  threadId: ThreadId,
+  text: string,
+  { modelSelection, runtimeMode, interactionMode }: ReturnType<typeof turnCommandValues>,
+  { commandId, messageId, createdAt, exists, sourceProposedPlan }: { commandId: CommandId; messageId: MessageId; createdAt: string; exists: boolean } & Pick<StartTurnOptions, 'sourceProposedPlan'>
+): ClientOrchestrationCommand {
+  const chosenModel = useComposerStore.getState().modelSelection[threadId];
+  const createThread = { title: text.trim().slice(0, 80) || 'New thread', cwd: '/', modelSelection, runtimeMode, interactionMode };
+  return {
+    type: 'thread.turn.start',
+    commandId,
+    threadId,
+    message: { messageId, role: 'user', text },
+    ...(chosenModel || !exists ? { modelSelection } : {}),
+    runtimeMode,
+    interactionMode,
+    ...(sourceProposedPlan !== undefined ? { sourceProposedPlan } : {}),
+    ...(exists ? {} : { bootstrap: { createThread } }),
+    createdAt,
   };
 }
 
 export function useThreadCommands(threadId: ThreadId) {
+  const { run } = useCodingAgent();
   const gateway = useGatewayStore((state) => state.gateway);
+  const send = useCallback((command: ClientOrchestrationCommand) => dispatchOrQueue(run, gateway, command), [run, gateway]);
 
   const startTurn = useCallback(
     async (
@@ -307,11 +334,7 @@ export function useThreadCommands(threadId: ThreadId) {
       if (text.trim().length === 0) return undefined;
 
       const thread = useThreadDetailStore.getState().threads[threadId];
-      const isRunning =
-        thread?.latestTurn?.state === 'running' ||
-        thread?.session?.status === 'starting' ||
-        thread?.session?.status === 'running';
-      if (isRunning && options.steer !== true) {
+      if (isTurnRunning(thread) && options.steer !== true) {
         useComposerStore.getState().enqueueQueued(threadId, text);
         // dequeueQueued has no caller, so a held prompt is never sent: this line is its only trace.
         Logger.info('coding-agent.turn.queued_locally', {
@@ -324,50 +347,13 @@ export function useThreadCommands(threadId: ThreadId) {
         return undefined;
       }
 
-      const { modelSelection, runtimeMode, interactionMode } =
-        turnCommandValues(threadId);
-      const composerModelSelection =
-        useComposerStore.getState().modelSelection[threadId];
+      const values = turnCommandValues(threadId);
+      const { modelSelection, runtimeMode, interactionMode } = values;
       const commandId = CommandId.parse(nextUuid());
       const messageId = MessageId.parse(nextUuid());
       const createdAt = nowIso();
       const source = findThreadSource(threadId);
-      const needsBootstrap = source === undefined;
-      const command: ClientOrchestrationCommand = {
-        type: 'thread.turn.start',
-        commandId,
-        threadId,
-        message: {
-          messageId,
-          role: 'user',
-          text,
-        },
-        ...(composerModelSelection !== null &&
-        composerModelSelection !== undefined
-          ? { modelSelection }
-          : source === undefined
-            ? { modelSelection }
-            : {}),
-        runtimeMode,
-        interactionMode,
-        ...(options.sourceProposedPlan !== undefined
-          ? { sourceProposedPlan: options.sourceProposedPlan }
-          : {}),
-        ...(needsBootstrap
-          ? {
-              bootstrap: {
-                createThread: {
-                  title: text.trim().slice(0, 80) || 'New thread',
-                  cwd: '/',
-                  modelSelection,
-                  runtimeMode,
-                  interactionMode,
-                },
-              },
-            }
-          : {}),
-        createdAt,
-      };
+      const command = startTurnCommand(threadId, text, values, { commandId, messageId, createdAt, exists: source !== undefined, sourceProposedPlan: options.sourceProposedPlan });
 
       optimisticMessage(
         threadId,
@@ -387,14 +373,14 @@ export function useThreadCommands(threadId: ThreadId) {
         commandId,
         textLength: text.length,
         steer: options.steer === true,
-        bootstrap: needsBootstrap,
+        bootstrap: source === undefined,
         runtimeMode,
         interactionMode,
         cli: modelSelection.cli,
       });
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const interrupt = useCallback(() => {
@@ -408,8 +394,8 @@ export function useThreadCommands(threadId: ThreadId) {
         : {}),
       createdAt: nowIso(),
     };
-    return dispatchOrQueue(gateway, command);
-  }, [gateway, threadId]);
+    return send(command);
+  }, [send, threadId]);
 
   const respondApproval = useCallback(
     (requestId: string, decision: ProviderApprovalDecision) => {
@@ -421,9 +407,9 @@ export function useThreadCommands(threadId: ThreadId) {
         decision,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const respondUserInput = useCallback(
@@ -436,9 +422,9 @@ export function useThreadCommands(threadId: ThreadId) {
         answers,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setModelSelection = useCallback(
@@ -450,9 +436,9 @@ export function useThreadCommands(threadId: ThreadId) {
         threadId,
         modelSelection: selection,
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setRuntimeMode = useCallback(
@@ -465,9 +451,9 @@ export function useThreadCommands(threadId: ThreadId) {
         runtimeMode: mode,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const setInteractionMode = useCallback(
@@ -480,9 +466,9 @@ export function useThreadCommands(threadId: ThreadId) {
         interactionMode: mode,
         createdAt: nowIso(),
       };
-      return dispatchOrQueue(gateway, command);
+      return send(command);
     },
-    [gateway, threadId],
+    [send, threadId],
   );
 
   const implementPlan = useCallback(
@@ -500,8 +486,8 @@ export function useThreadCommands(threadId: ThreadId) {
       threadId,
       createdAt: nowIso(),
     };
-    return dispatchOrQueue(gateway, command);
-  }, [gateway, threadId]);
+    return send(command);
+  }, [send, threadId]);
 
   return {
     startTurn,

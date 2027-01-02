@@ -2,12 +2,12 @@
 //! sidecar at `STT_URL`, Groq's hosted whisper with `STT_ENGINE=groq`, else whisper.cpp behind ffmpeg. whisper.cpp and ffmpeg are the
 //! binaries `WHISPER_CPP_BINARY` and `FFMPEG_PATH` name.
 
-use rca_service_core::application::environment::Environment;
-use rca_service_core::application::settings::SttSettings;
+use rca_service_core::application::ports::environment::Environment;
+use rca_service_core::domain::settings::SttSettings;
 use async_trait::async_trait;
 use remote_chat_agent_core::application::ports::{Commands, FormPart, Outbound, Payload, Post, SpeechToText, SttError, Transcription};
 use std::sync::Arc;
-use rca_service_core::application::log;
+use rca_service_log as log;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

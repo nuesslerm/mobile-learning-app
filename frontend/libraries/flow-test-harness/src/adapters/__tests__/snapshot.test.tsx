@@ -66,4 +66,24 @@ describe('golden snapshot', () => {
     );
     expect(html).toMatch(/width:\s*320px/);
   });
+
+  it('given a stylesheet that every mount adds again, when snapshotPage runs, then each rule is stored once and the one that won still wins', () => {
+    // Given the same rules twice, with another rule for the same element between them
+    const sheets = ['.repeated { color: red; } .once { top: 1px; }', '.repeated { color: blue; }', '.repeated { color: red; }'].map((css) => {
+      const style = document.createElement('style');
+      style.textContent = css;
+      document.head.append(style);
+      return style;
+    });
+    renderScreen(<Text>styled</Text>);
+
+    // When the page is frozen
+    const outDir = mkdtempSync(path.join(tmpdir(), 'flow-goldens-'));
+    const html = readFileSync(snapshotPage('styles', { suite: 'snapshot', outDir, layouts: layoutBoxes() }), 'utf8');
+    sheets.forEach((style) => style.remove());
+
+    // Then red is there once, after blue, and the rule nothing repeats is kept
+    expect(html.match(/color: (red|blue)/g)).toEqual(['color: blue', 'color: red']);
+    expect(html).toContain('.once');
+  });
 });

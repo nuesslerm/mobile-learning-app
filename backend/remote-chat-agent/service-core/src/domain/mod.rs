@@ -3,6 +3,11 @@
 
 pub mod clis;
 pub mod models;
+pub mod problem;
 pub mod schema;
 pub mod util;
 pub mod voice_dsl;
+pub mod edit_row;
+pub mod library;
+pub mod run_rows;
+pub mod settings;

@@ -1,0 +1,19 @@
+Usage: wf ui chart|crawl|fuzz [<verb>] [options]
+       wf ui check-code
+
+The app's screens: what the source says they are, which of them a walk
+reaches, and how they take input. Each verb prints one JSON object.
+
+  chart                  List the app's screens from the source, ranked, with
+                         the way to each; map its controls and plan navigation
+                         checks. No device.
+  crawl                  Walk a resettable fixture through a platform harness
+                         and keep every screen and action it reached. Also the
+                         dataset of those walks and the fixtures to walk.
+  fuzz                   Single actions, recorded paths, goals and a goal queue
+                         on a fixture, with or without the text planner.
+  check-code             Check this command's own code: TypeScript types, Python
+                         annotations and types, and the layer boundaries of
+                         every Python package under clis/.
+
+`wf ui <group> --help` has the details of each.

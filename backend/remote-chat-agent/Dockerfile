@@ -22,8 +22,11 @@ ARG IMAGE_NAMESPACE=nuesslerm
 # Dependencies first: cargo-chef compiles what the manifests and the lockfile name into an image layer, which `mode=max`
 # exports and a recreated VM imports; a source change then rebuilds the workspace crates alone.
 FROM docker.io/library/rust:1-bookworm AS chef
+COPY --chmod=755 clis/deploy/docker/cargo-cached.sh /usr/local/bin/cargo-cached
+RUN cargo-cached --install
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
-    cargo install cargo-chef --locked --version 0.1.78
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached install cargo-chef --locked --version 0.1.78
 WORKDIR /src
 # The shared libraries come from the mla registry (a public bucket, plain HTTPS); the lockfile pins their versions.
 COPY .cargo/config.toml /src/.cargo/config.toml
@@ -50,6 +53,7 @@ COPY backend/remote-chat-agent/group-attachments ./backend/remote-chat-agent/gro
 COPY backend/remote-chat-agent/group-catalog ./backend/remote-chat-agent/group-catalog
 COPY backend/remote-chat-agent/group-preview ./backend/remote-chat-agent/group-preview
 COPY backend/remote-chat-agent/group-browser ./backend/remote-chat-agent/group-browser
+COPY backend/remote-chat-agent/service-log ./backend/remote-chat-agent/service-log
 COPY backend/remote-chat-agent/service-core ./backend/remote-chat-agent/service-core
 COPY backend/remote-chat-agent/render ./backend/remote-chat-agent/render
 COPY backend/remote-chat-agent/opencode ./backend/remote-chat-agent/opencode
@@ -60,19 +64,21 @@ COPY frontend/mla-tamagui/assets/fonts/NotoSansTamil-Regular.ttf ./frontend/mla-
 WORKDIR /src/backend/remote-chat-agent
 # --bin: the recipe keeps this service's crates only, so a sibling's manifest does not move it.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
-    cargo chef prepare --recipe-path /recipe.json --bin rca-service
+    cargo-cached chef prepare --recipe-path /recipe.json --bin rca-service
 
 FROM chef AS rcabuilder
 WORKDIR /src/backend/remote-chat-agent
 COPY --from=planner /recipe.json /recipe.json
 # No --locked: the recipe's lockfile is cut to this service's packages; the build below checks the real one.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
-    cargo chef cook --recipe-path /recipe.json --profile deploy -p rca-service
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
+    cargo-cached chef cook --recipe-path /recipe.json --profile deploy -p rca-service
 COPY --from=planner /src /src
 # Every source must be newer than the stub the cook layer compiled, or cargo keeps the stub.
 RUN --mount=type=cache,id=cargo-registry-remote-chat-agent,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=compiler-cache,target=/var/cache/compiler,sharing=locked \
     find /src/backend -not -path '/src/backend/remote-chat-agent/target*' -name '*.rs' -exec touch {} + \
-    && cargo build --profile deploy --locked -p rca-service \
+    && cargo-cached build --profile deploy --locked -p rca-service \
     && cp target/deploy/rca-service /rca-service
 
 FROM docker.io/${IMAGE_NAMESPACE:-nuesslerm}/agent-base:${AGENT_BASE_TAG} AS base

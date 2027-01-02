@@ -202,6 +202,10 @@ impl Request {
         for (name, value) in &self.headers {
             builder = builder.header(name, value);
         }
+        // a HEAD answer to a client that takes gzip can be labelled gzip, and decoding its absent body fails
+        if self.method == "HEAD" {
+            builder = builder.header("Accept-Encoding", "identity");
+        }
         if let Some((user, password)) = &self.basic {
             use base64::Engine as _;
             builder = builder.header("Authorization", format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"))));

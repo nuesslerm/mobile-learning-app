@@ -32,7 +32,7 @@ wf android start-device      # the SDK emulator (CI runs it), then: wf android o
 
 ```bash
 wf check --staged                              # the pre-commit gate: lint, affected typecheck and tests, dead references
-pnpm --filter mla-tamagui run test:flow        # the app's flow tests
+wf run --changed                              # build, check and test what your change reaches; replays what passed before
 wf browser test e2e/editor-typing.lua          # one browser e2e test, recorded, with its report
 wf ship eas --initial-route /your-route        # publish an EAS Update: open its link in Expo Go on a phone (CI's run summary links the pushed commit's)
 ```

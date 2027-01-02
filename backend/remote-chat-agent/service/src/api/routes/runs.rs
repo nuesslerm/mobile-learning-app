@@ -4,9 +4,9 @@
 use super::{respond, Call};
 use crate::api::auth::{authorised_strict, channel_authorised, unauthorized};
 use rca_service_core::domain::schema::{parse, Cli, NonEmpty};
-use rca_service_core::application::dispatch_runs;
-use rca_service_core::application::runs;
-use rca_service_core::application::log;
+use rca_service_core::application::ports::models::Freshness;
+use rca_service_core::application::ports::runs::{self, RunsPort};
+use rca_service_log as log;
 use axum::response::Response;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -87,22 +87,23 @@ pub async fn post(Call { app, req, body }: Call) -> Response {
         attach: asked.attach.unwrap_or_default().into_iter().map(String::from).collect(),
         command: asked.command.map(String::from),
     };
-    let (client, commands, ledgers, fs, hosts, ids) = (app.opencode.clone(), app.ask_commands.clone(), app.ledgers.clone(), app.ask_files.clone(), app.hosts.clone(), app.orch.engine.ids());
     let cwd = request.cwd.clone().unwrap_or_default();
-    // The run is a blocking walk through `rca-core`'s `run_once`; it gets a thread of its own and drives the async calls it makes.
-    let handle = tokio::runtime::Handle::current();
-    match tokio::task::spawn_blocking(move || runs::run(&handle, &client, commands.as_ref(), ledgers.as_ref(), &fs, hosts.as_ref(), &request, ids.as_ref())).await {
-        Ok(Ok(result)) => respond(200, &result),
-        Ok(Err(runs::Refused::Invalid(why))) => respond(400, &json!({ "error": why, "code": "INVALID_REQUEST" })),
-        Ok(Err(runs::Refused::Ledger(why))) => {
+    match app.runs.ask(request).await {
+        Ok(result) => respond(200, &result),
+        Err(runs::Refused::Invalid(why)) => respond(400, &json!({ "error": why, "code": "INVALID_REQUEST" })),
+        Err(runs::Refused::Ledger(why)) => {
             log::error!("runs.ledger_unavailable", cwd = cwd, why = why);
             respond(503, &json!({ "error": why, "code": "LEDGER_UNAVAILABLE" }))
         }
-        Err(_) => {
-            log::error!("runs.failed", cwd = cwd);
-            respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" }))
+        Err(runs::Refused::Stopped(why)) => {
+            log::error!("runs.failed", cwd = cwd, why = why);
+            internal()
         }
     }
+}
+
+fn internal() -> Response {
+    respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" }))
 }
 
 /// `DELETE /runs/sessions?caller=<name>`: drops every kept session directory that caller made and answers how many.
@@ -113,10 +114,9 @@ pub async fn purge(Call { app, req, .. }: Call) -> Response {
     let Some(caller) = req.query_param("caller").filter(|c| !c.is_empty()) else {
         return respond(400, &json!({ "error": "caller is required", "code": "INVALID_REQUEST" }));
     };
-    let (settings, fs) = (app.env.settings(), app.ask_files.clone());
-    match tokio::task::spawn_blocking(move || runs::purge(fs.as_ref(), &settings, &caller)).await {
+    match app.runs.purge(caller).await {
         Ok(dropped) => respond(200, &json!({ "dropped": dropped })),
-        Err(_) => respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" })),
+        Err(_) => internal(),
     }
 }
 
@@ -126,7 +126,23 @@ pub async fn log(Call { app, req, .. }: Call) -> Response {
         return unauthorized();
     }
     let limit = req.query_param("limit").and_then(|n| n.parse::<usize>().ok());
-    respond(200, &json!({ "log": runs::run_log(app.ask_files.as_ref(), &app.env.settings(), limit) }))
+    respond(200, &json!({ "log": app.runs.log(limit) }))
+}
+
+/// `GET /runs/models[?refresh=1]`: the model table: every model of every subscription, the ladders built from them and the sources that did
+/// not answer. `refresh` asks the sources now; without it the answer is of today.
+pub async fn models(Call { app, req, .. }: Call) -> Response {
+    if !authorised_strict(&app, &req) {
+        return unauthorized();
+    }
+    let freshness = if req.query_param("refresh").is_some_and(|asked| asked == "1") { Freshness::Now } else { Freshness::Today };
+    match app.runs.models(freshness).await {
+        Ok(models) => respond(200, &json!(*models)),
+        Err(why) => {
+            log::error!("models.failed", why = why);
+            internal()
+        }
+    }
 }
 
 /// `GET /runs/list[?agent=a][&q=text]`: the newest one-shot runs for the app's runs list, newest first. The service secret as `X-Bot-Secret` or as `Authorization: Bearer`.
@@ -134,10 +150,8 @@ pub async fn list(Call { app, req, .. }: Call) -> Response {
     if !channel_authorised(&app, &req) {
         return unauthorized();
     }
-    let file = runs::dispatch_runs_file(&app.env.settings());
     let (agent, q) = (req.query_param("agent").filter(|a| !a.is_empty()), req.query_param("q").filter(|q| !q.is_empty()));
-    let found = dispatch_runs::list(app.ask_files.as_ref(), &file, app.opencode.now_ms() as i64, agent.as_deref(), q.as_deref());
-    respond(200, &json!({ "runs": found }))
+    respond(200, &json!({ "runs": app.runs.list(agent, q) }))
 }
 
 /// `GET /runs/detail/<runId>`: one run with the lines of its turn, as the app's run screen parses them.
@@ -148,8 +162,7 @@ pub async fn detail(Call { app, req, .. }: Call) -> Response {
     let Some(id) = req.path.rsplit('/').next().filter(|id| !id.is_empty()) else {
         return respond(400, &json!({ "error": "run id is required", "code": "INVALID_REQUEST" }));
     };
-    let file = runs::dispatch_runs_file(&app.env.settings());
-    match dispatch_runs::get(app.ask_files.as_ref(), &file, app.opencode.now_ms() as i64, id) {
+    match app.runs.detail(id.to_string()) {
         Some(run) => respond(200, &run),
         None => respond(404, &json!({ "error": "unknown run", "code": "NOT_FOUND" })),
     }
@@ -163,12 +176,9 @@ pub async fn clear_cooldown(Call { app, req, body }: Call) -> Response {
     let Some(pool) = body.as_ref().and_then(|b| b["pool"].as_str()).filter(|p| !p.is_empty()).map(str::to_string) else {
         return respond(400, &json!({ "error": "pool is required", "code": "INVALID_REQUEST" }));
     };
-    let handle = tokio::runtime::Handle::current();
-    let (client, ledgers) = (app.opencode.clone(), app.ledgers.clone());
-    let asked = pool.clone();
-    match tokio::task::spawn_blocking(move || runs::clear_cooldown(&handle, &client, ledgers.as_ref(), &asked)).await {
-        Ok(Ok(was_cold)) => respond(200, &json!({ "pool": pool, "wasCold": was_cold })),
-        Ok(Err(why)) => respond(503, &json!({ "error": why, "code": "LEDGER_UNAVAILABLE" })),
-        Err(_) => respond(500, &json!({ "error": "Internal error", "code": "INTERNAL_ERROR" })),
+    match app.runs.clear_cooldown(pool.clone()).await {
+        Ok(was_cold) => respond(200, &json!({ "pool": pool, "wasCold": was_cold })),
+        Err(runs::Refused::Stopped(_)) => internal(),
+        Err(runs::Refused::Invalid(why) | runs::Refused::Ledger(why)) => respond(503, &json!({ "error": why, "code": "LEDGER_UNAVAILABLE" })),
     }
 }

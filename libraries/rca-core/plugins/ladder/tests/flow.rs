@@ -10,7 +10,7 @@ mod script_host;
 use golden::{golden, norm, opt, s, TempDir};
 use run_log_file::FileRunLog;
 use rca_ladder::file_store::FileLedgerStore;
-use rca_ladder::ladder::{classify_failure, model_ladders, next_rung, next_rung_index, resolve_ladder, should_escalate, Attempt, LadderFile};
+use rca_ladder::ladder::{classify_failure, next_rung, next_rung_index, resolve_ladder, should_escalate, Attempt, LadderFile};
 use rca_ladder::pool_ledger::{clear_cooldown, cold_pools, cold_window_for_reset_hint, mark_cold, next_ledger, observe_ok, record_timeout, Ledger};
 use rca_ladder::run::{run_once, RunInput};
 use rca_core::run_log::{parse_run_log, RunLogEntry};
@@ -30,7 +30,7 @@ fn ledger_of(v: &Value) -> Ledger {
 #[test]
 fn given_the_ladder_and_a_cooldown_ledger_on_disk_when_dispatches_run_then_rungs_rotate_and_escalate_and_the_ledger_and_run_log_persist_as_the_typescript_did() {
     let g = golden();
-    let ladders = model_ladders();
+    let ladders: LadderFile = serde_json::from_str(include_str!("flow/golden/ladders.json")).unwrap();
 
     // Given the failure, escalation and ladder policy tables
     // Then each decision matches the recorded one

@@ -164,7 +164,7 @@ fn appium_starts_a_new_session_when_the_saved_one_lost_its_simulator() {
     let temp = std::path::Path::new(&temp).parent().unwrap().display().to_string();
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
-    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("WF_TEMP_DIR", temp.as_str())];
     let press = ["ios", "press-key", "Ctrl+End", "--device", "rebooted-sim", "--driver", "appium"];
     service.routes(&[
         ("POST /session", MockReply::json(200, json!({"value":{"sessionId":"before"}}))),
@@ -246,7 +246,7 @@ fn direct_appium_commands_finish_the_same_screen_recording() {
     let video = sandbox.repo.join("clip.mp4");
     let service = MockServer::start(None);
     let url = format!("http://127.0.0.1:{}", service.port);
-    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("RUNNER_TEMP", temp.as_str())];
+    let env = [("WF_IOS_APPIUM_URL", url.as_str()), ("WF_TEMP_DIR", temp.as_str())];
     service.queue(
         vec![
             MockReply::json(200, json!({"value":{"sessionId":"fixture"}})),
@@ -380,6 +380,59 @@ fn prepare_ios_switches_reduce_motion_on_a_named_simulator() {
     assert_eq!(sandbox.calls("xcrun"), ["simctl spawn local-sim defaults write com.apple.Accessibility ReduceMotionEnabled -bool true"]);
     let reply: Value = serde_json::from_str(run.stdout.trim()).unwrap();
     assert_eq!(reply, json!({"device": "local-sim", "reduceMotion": true}));
+}
+
+#[test]
+fn given_a_simulator_when_its_status_bar_is_fixed_and_released_then_the_clock_stands_still_and_runs_again() {
+    // Given the Python entry of the simulator commands and a recorded simulator tool.
+    let sandbox = SlotSandbox::new("wf-ios-status-bar-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("xcrun", r#"echo "$*" >> "$(dirname "$0")/xcrun.log""#);
+
+    // When the status bar is fixed and then released.
+    let replies = ["fixed", "live"].map(|bar| {
+        let run = sandbox.run(&["test", "prepare-ios", "--device", "local-sim", "--status-bar", bar], &[("WF_USAGE", "off")]);
+        assert_eq!(run.exit_code, 0, "{}{}", run.stdout, run.stderr);
+        serde_json::from_str::<Value>(run.stdout.trim()).unwrap()
+    });
+
+    // Then the clock is set to one moment first and cleared after, and each answer names the state.
+    assert_eq!(
+        sandbox.calls("xcrun"),
+        [
+            "simctl status_bar local-sim override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100",
+            "simctl status_bar local-sim clear",
+        ]
+    );
+    assert_eq!(replies, ["fixed", "live"].map(|bar| json!({"device": "local-sim", "statusBar": bar})));
+}
+
+#[test]
+fn given_an_emulator_where_the_desktops_port_number_is_taken_when_the_phone_is_to_pair_then_the_link_names_a_port_the_emulator_picked() {
+    // Given a desktop on the runner, and an emulator on which that port number is in use.
+    let sandbox = SlotSandbox::new("wf-android-paired-desktop-");
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios_simulator.py");
+    sandbox.file("clis/wf-harness/ios_simulator.py", std::fs::read(entry).unwrap());
+    sandbox.stub("adb", r#"echo "$*" >> "$(dirname "$0")/adb.log"; [ "$4" = tcp:0 ] && echo 41007 && exit; echo "adb: error: cannot bind listener: Address already in use" >&2; exit 1"#);
+    sandbox.stub("mint", r#"echo "{\"url\":\"$2/pair#token=abc\"}""#);
+    let desktop = json!({"name": "agent-desktop", "url": "http://127.0.0.1:39085", "port": 39085, "mint": sandbox.bin_dir.join("mint").display().to_string(), "reply": "Hello"});
+    sandbox.file(".agents/tmp/e2e-backends/backends.json", json!({"backends": [desktop]}).to_string());
+
+    // When the case that pairs with the desktop asks for its link.
+    let ask = "import argparse, json, ios_simulator\nprint(json.dumps(ios_simulator.paired_desktop(argparse.Namespace(command=['case=paired'], platform='android', device='emulator-5554'))))";
+    let run = std::process::Command::new("python3")
+        .args(["-B", "-c", ask])
+        .current_dir(sandbox.repo.join("clis/wf-harness"))
+        .env("PATH", format!("{}:{}", sandbox.bin_dir.display(), std::env::var("PATH").unwrap()))
+        .output()
+        .unwrap();
+
+    // Then the emulator's own port is sent on to the desktop's, and the link names the emulator's.
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(sandbox.calls("adb"), ["-s emulator-5554 reverse tcp:0 tcp:39085"]);
+    let flags: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(flags, json!(["--env", "pair_url=http://127.0.0.1:41007/pair#token=abc", "--env", "reply=Hello"]));
 }
 
 #[test]

@@ -58,6 +58,7 @@ fn lua_literal(v: &serde_json::Value) -> String {
 
 /// `tap_on{id='Go'}` or `extended_wait_until{visible={id='Go'}, timeout=30000}`: the call as the error names it.
 fn show_call(cmd: &Command, args: &Args) -> String {
+    if private_launch(args) { return "open_link{link='[private launch]'}".into(); }
     let shown: Vec<(&str, &serde_json::Value)> = cmd
         .params
         .iter()
@@ -74,6 +75,10 @@ fn show_call(cmd: &Command, args: &Args) -> String {
     }
 }
 
+fn private_launch(args: &Args) -> bool {
+    args.get("link").and_then(|v| v.as_str()).is_some_and(|link| link.contains("wfInput="))
+}
+
 /// `<file>:<line>: <command>{...} '<label>' <error> -- <verdict>; screenshot: <png>; evidence: <json>; next: <step>`.
 fn failure_text(line: Option<String>, cmd: &Command, args: &Args, f: &Failure) -> String {
     let mut s = line.map(|l| format!("{l}: ")).unwrap_or_default();
@@ -81,7 +86,7 @@ fn failure_text(line: Option<String>, cmd: &Command, args: &Args, f: &Failure) -
     if let Some(label) = args.get("label").and_then(serde_json::Value::as_str) {
         s.push_str(&format!(" '{label}'"));
     }
-    s.push_str(&format!(" {}", f.error));
+    if private_launch(args) { s.push_str(" private launch failed"); } else { s.push_str(&format!(" {}", f.error)); }
     if let Some(v) = f.verdict {
         s.push_str(&match f.met_after_ms {
             Some(ms) => format!(" -- {v}: met {ms} ms after the call"),
@@ -237,7 +242,7 @@ fn agent_run(lua: &Lua, serial: Option<&str>, opts: mlua::Table) -> LRes<mlua::T
         c.env("ANDROID_SERIAL", s);
     }
     let started = Instant::now();
-    let mut child = c.spawn().map_err(|e| LErr::runtime(format!("agent.run: cannot start {}: {e}", argv[0])))?;
+    let mut child = waits::spawn(&mut c).map_err(|e| LErr::runtime(format!("agent.run: cannot start {}: {e}", argv[0])))?;
     let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
     let reader = std::thread::spawn(move || {
         use std::io::Read;
@@ -351,6 +356,7 @@ pub fn run(device: Rc<dyn Device>, s: Script) -> Result<(), ScriptError> {
              xpcall = function(f, h, ...) return pass(raw_xpcall(f, h, ...)) end",
         )
         .call::<()>(check)?;
+        wf_fixtures::install(&lua)?;
         bind_device(&lua, LuaDevice { dev: device.clone(), goldens: s.goldens.clone(), trail: s.trail.clone(), out_dir: Some(s.out_dir.clone()), in_condition: Rc::new(Cell::new(false)), read_only: false })?;
         g.set("log", lua.create_function(|_, vals: Variadic<Value>| {
             println!("{}", vals.iter().map(show).collect::<Vec<_>>().join("\t"));

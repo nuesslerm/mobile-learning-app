@@ -8,16 +8,16 @@ import { type EditAlternative, type VoiceEditResponse } from '../domain/voice/co
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import type { EditBasis } from '../domain/editor/voiceEditPlan';
+import { EDITOR_NOT_READY, type EditBasis } from '../domain/editor/voiceEditPlan';
 import type { Timed } from '../domain/ports';
-import { useLeetCodePorts } from './ports';
 import {
   compactVoiceError,
   errorStatus,
   newEditId,
 } from '../domain/voiceEditIdentity';
 
-import { selectAutoApplyAlternative } from './selectAutoApplyAlternative';
+import { useLeetCode } from './useCases';
+import { selectAutoApplyAlternative } from '../domain/voice/autoApply';
 import { useVoiceRecording, type VoiceRecording } from './useVoiceRecording';
 
 type VoiceEditPhase =
@@ -110,8 +110,6 @@ const EMPTY_STATE: VoiceEditState = {
   basis: null,
 };
 
-export const EDITOR_NOT_READY = 'The editor is not ready. Try again.';
-
 /**
  * The transport adapter normalizes network failures into a
  * `VoiceEditTransportError` carrying a `status`; anything else the port
@@ -137,6 +135,49 @@ type TurnStats = Omit<ClientEditStat, 'outcome' | 'error'> & {
   sent: boolean;
 };
 
+type SpeculativePlan = {
+  transcript: string;
+  code: string;
+  basis: EditBasis | null;
+  language: string;
+  promise: Promise<Timed<VoiceEditResponse>>;
+};
+
+function plannedFrom(plan: SpeculativePlan, basis: EditBasis | null, currentCode: string): boolean {
+  if (basis && plan.basis)
+    return plan.basis.revision === basis.revision && plan.basis.instance === basis.instance;
+  return !basis && !plan.basis && plan.code === currentCode;
+}
+
+/**
+ * The backend validates each alternative against the code it was sent,
+ * with whatever version of the DSL rules that deployment carries. The
+ * client holds the actual buffer and the current rules, so its verdict
+ * is the one that decides what can be applied -- otherwise an
+ * alternative this app could apply perfectly well stays greyed out
+ * until the backend ships, which is the difference between a voice
+ * session that can continue and one that is stuck.
+ */
+function revalidate(
+  planned: EditAlternative[],
+  code: string,
+  transcript: string,
+  editId: string | undefined
+): EditAlternative[] {
+  const alternatives = planned.map((alt) => validateAlternative(alt, code, editSizeLimitsFor(transcript)));
+  const rescued = alternatives.filter((alt, i) => alt.valid && planned[i]?.valid === false).length;
+  if (rescued > 0) Logger.info('voice_edit.plan.revalidated', { rescued });
+  if (alternatives.every((alt) => alt.valid === false)) {
+    const reason = alternatives.find((alt) => alt.invalidReason)?.invalidReason;
+    Logger.warn('voice_edit.plan.none_valid', {
+      editId,
+      alternatives: alternatives.length,
+      invalidReason: reason ? compactVoiceError(reason) : undefined,
+    });
+  }
+  return alternatives;
+}
+
 export function useVoiceEdit(
   currentCode: string,
   language: string,
@@ -150,7 +191,7 @@ export function useVoiceEdit(
     readBasis?: () => Promise<EditBasis | null>;
   } = {}
 ): UseVoiceEditResult {
-  const { voice } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const recording = useVoiceRecording();
   const [state, setState] = useState<VoiceEditState>(EMPTY_STATE);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -199,9 +240,9 @@ export function useVoiceEdit(
       if (!turn || turn.sent) return;
       turn.sent = true;
       const { sent: _sent, ...fields } = turn;
-      void voice.sendEditStats({ ...fields, outcome, error });
+      void run({ kind: 'ReportEdit', row: { ...fields, outcome, error } });
     },
-    [voice]
+    [run]
   );
   /**
    * A plan already in flight for a transcript the user has not confirmed yet.
@@ -219,21 +260,22 @@ export function useVoiceEdit(
    * back to a fresh request rather than quietly planning against words the
    * user rejected.
    */
-  const speculativePlanRef = useRef<{
-    transcript: string;
-    code: string;
-    basis: EditBasis | null;
-    language: string;
-    promise: Promise<Timed<VoiceEditResponse>>;
-  } | null>(null);
+  const speculativePlanRef = useRef<SpeculativePlan | null>(null);
 
   const start = useCallback(async () => {
     speculativePlanRef.current = null;
     const editId = beginTurn('voice');
     Logger.info('voice_edit.start', { codeLength: currentCode.length, editId });
     setState({ ...EMPTY_STATE, phase: 'recording', source: 'voice', editId });
-    await recording.startRecording();
-  }, [currentCode.length, recording, beginTurn]);
+    try {
+      await recording.startRecording();
+    } catch (error) {
+      Logger.withError(error).warn('voice_edit.recording_failed');
+      const message = errorMessage(error);
+      endTurn('error', message);
+      showError(message);
+    }
+  }, [currentCode.length, recording, beginTurn, endTurn, showError]);
 
   const startTextEdit = useCallback(
     (initialText = '') => {
@@ -279,11 +321,14 @@ export function useVoiceEdit(
       });
 
       try {
-        const { transcript, wallMs } = await voice.transcribe({
-          audioUri: voiceRecording.uri,
-          mimeType: voiceRecording.mimeType,
-          filename: filenameForMimeType(filename, voiceRecording.mimeType),
-          editId,
+        const { transcript, wallMs } = await run({
+          kind: 'TranscribeClip',
+          clip: {
+            audioUri: voiceRecording.uri,
+            mimeType: voiceRecording.mimeType,
+            filename: filenameForMimeType(filename, voiceRecording.mimeType),
+            editId,
+          },
         });
         if (turnStatsRef.current) {
           turnStatsRef.current.transcribeWallMs = wallMs;
@@ -303,13 +348,7 @@ export function useVoiceEdit(
         const basis = readBasis ? await readBasis() : null;
         if (!readBasis || basis) {
           const code = basis?.text ?? currentCode;
-          const speculative = voice.plan({
-            transcript,
-            currentCode: code,
-            language,
-            source: 'voice',
-            editId,
-          });
+          const speculative = run({ kind: 'PlanEdit', instruction: { transcript, currentCode: code, language, source: 'voice', editId } });
           speculative.catch(() => undefined);
           speculativePlanRef.current = {
             transcript,
@@ -340,15 +379,21 @@ export function useVoiceEdit(
         showError(message);
       }
     },
-    [filename, currentCode, language, endTurn, voice, readBasis]
+    [filename, currentCode, language, endTurn, run, readBasis]
   );
 
   const stop = useCallback(async () => {
     if (!recording.isRecording) return;
     Logger.info('voice_edit.stop', { durationMs: recording.durationMs });
-    const voiceRecording = await recording.stopRecording();
-    await runTranscribe(voiceRecording);
-  }, [recording, runTranscribe]);
+    try {
+      await runTranscribe(await recording.stopRecording());
+    } catch (error) {
+      Logger.withError(error).warn('voice_edit.stop_failed');
+      const message = errorMessage(error);
+      endTurn('error', message);
+      showError(message);
+    }
+  }, [recording, runTranscribe, endTurn, showError]);
 
   const updateTranscript = useCallback((text: string) => {
     setState((prev) =>
@@ -429,21 +474,12 @@ export function useVoiceEdit(
         pending !== null &&
         pending.transcript === transcript &&
         pending.language === language &&
-        (basis && pending.basis
-          ? pending.basis.revision === basis.revision &&
-            pending.basis.instance === basis.instance
-          : !basis && !pending.basis && pending.code === currentCode);
+        plannedFrom(pending, basis, currentCode);
       speculativePlanRef.current = null;
       Logger.info('voice_edit.plan.speculative_hit', { reused: reusable });
       const response = await (reusable
         ? pending.promise
-        : voice.plan({
-            transcript,
-            currentCode: code,
-            language,
-            source,
-            editId,
-          }));
+        : run({ kind: 'PlanEdit', instruction: { transcript, currentCode: code, language, source, editId } }));
       const postConfirmWaitMs = Date.now() - startedAt;
       if (turnStatsRef.current) {
         turnStatsRef.current.planWallMs = response.wallMs;
@@ -459,33 +495,7 @@ export function useVoiceEdit(
         editSource: source,
         editId,
       });
-      // The backend validates each alternative against the code it was sent,
-      // with whatever version of the DSL rules that deployment carries. The
-      // client holds the actual buffer and the current rules, so its verdict
-      // is the one that decides what can be applied -- otherwise an
-      // alternative this app could apply perfectly well stays greyed out
-      // until the backend ships, which is the difference between a voice
-      // session that can continue and one that is stuck.
-      const alternatives = response.alternatives.map((alt) => {
-        const validated = validateAlternative(alt, code, editSizeLimitsFor(transcript));
-        return validated;
-      });
-      const rescued = alternatives.filter(
-        (alt, i) => alt.valid && response.alternatives[i]?.valid === false
-      ).length;
-      if (rescued > 0) {
-        Logger.info('voice_edit.plan.revalidated', { rescued });
-      }
-      if (alternatives.every((alt) => alt.valid === false)) {
-        const reason = alternatives.find((alt) => alt.invalidReason)
-          ?.invalidReason;
-        Logger.warn('voice_edit.plan.none_valid', {
-          editId,
-          alternatives: alternatives.length,
-          invalidReason: reason ? compactVoiceError(reason) : undefined,
-        });
-      }
-
+      const alternatives = revalidate(response.alternatives, code, transcript, editId);
       const autoApply = selectAutoApplyAlternative(alternatives);
 
       if (autoApply) {
@@ -526,7 +536,7 @@ export function useVoiceEdit(
     currentCode,
     language,
     endTurn,
-    voice,
+    run,
     readBasis,
   ]);
 
@@ -540,12 +550,12 @@ export function useVoiceEdit(
   const cancel = useCallback(() => {
     speculativePlanRef.current = null;
     Logger.info('voice_edit.cancel', {});
-    if (recording.isRecording) {
-      void recording.stopRecording();
+    if (state.phase === 'recording') {
+      void recording.cancelRecording().catch((error) => Logger.withError(error).warn('voice_edit.cancel_failed'));
     }
     endTurn('cancelled');
     setState(EMPTY_STATE);
-  }, [recording, endTurn]);
+  }, [recording, endTurn, state.phase]);
 
   const markApplied = useCallback(
     (applied: { pickedIndex?: number; codeAfter: string }) => {

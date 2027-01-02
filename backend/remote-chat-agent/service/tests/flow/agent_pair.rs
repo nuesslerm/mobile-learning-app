@@ -30,3 +30,55 @@ async fn given_an_invite_when_a_device_redeems_it_then_it_gets_a_bearer_once_and
         assert_eq!((again.status, again.json()["code"].clone()), (StatusCode::UNAUTHORIZED, json!("UNAUTHORIZED")));
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_reader_password_when_two_phones_pair_then_each_gets_its_own_token() {
+    let password = "test-only-reader-password";
+    let svc = service(&Env::new(&[("RCA_READER_PASSWORD", password)]), Options::default());
+    let request = || post("/agent/v1/pair/redeem").json(json!({"password": password, "label": "Reader"}));
+    let first = svc.send(request()).await;
+    let second = svc.send(request()).await;
+    assert_eq!(first.status, StatusCode::CREATED);
+    assert_eq!(second.status, StatusCode::CREATED);
+    assert_ne!(first.json()["token"], second.json()["token"]);
+    assert!(!first.text().contains(password));
+    for body in [json!({"password":"wrong"}), json!({"code":password}), json!({"password":password,"code":""})] {
+        assert_eq!(svc.send(post("/agent/v1/pair/redeem").json(body)).await.status, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(svc.send(get("/agent/v1/bearers").header("authorization", &format!("Bearer {password}"))).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_an_unconfigured_or_short_password_when_pairing_then_no_token_is_issued() {
+    for password in ["", "too-short"] {
+        let svc = service(&Env::new(&[("RCA_READER_PASSWORD", password)]), Options::default());
+        let reply = svc.send(post("/agent/v1/pair/redeem").json(json!({"password": password}))).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn given_a_local_serve_proxy_when_reader_connects_then_only_the_configured_identity_can_pair() {
+    let owner = "owner@example.com";
+    let svc = service(&Env::new(&[("RCA_BIND", "127.0.0.1"), ("RCA_READER_TAILSCALE_LOGIN", owner)]), Options::default());
+    let request = || post("/agent/v1/pair/redeem");
+    let trusted = || request().header("tailscale-user-login", owner);
+    let body = json!({"tailscale":true, "label":"Reader"});
+    let paired = svc.send(trusted().json(body.clone())).await;
+    assert_eq!(paired.status, StatusCode::CREATED);
+    assert_eq!(paired.json()["label"], "Reader");
+    for invalid in [
+        request(), request().header("tailscale-user-login", "other@example.com"),
+        trusted().from([192, 0, 2, 1]), trusted().header("origin", "https://example.com"),
+        trusted().header("tailscale-user-login", "other@example.com"),
+    ] {
+        assert_eq!(svc.send(invalid.json(body.clone())).await.status, StatusCode::UNAUTHORIZED);
+    }
+    for invalid in [json!({"tailscale":owner}), json!({"tailscale":true,"code":""}), json!({"tailscale":false})] {
+        assert_eq!(svc.send(trusted().json(invalid)).await.status, StatusCode::UNAUTHORIZED);
+    }
+    for (bind, login) in [("0.0.0.0", owner), ("127.0.0.1", "")] {
+        let disabled = service(&Env::new(&[("RCA_BIND", bind), ("RCA_READER_TAILSCALE_LOGIN", login)]), Options::default());
+        assert_eq!(disabled.send(trusted().json(body.clone())).await.status, StatusCode::UNAUTHORIZED);
+    }
+}

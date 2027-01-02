@@ -48,7 +48,7 @@ impl Role {
     }
 }
 
-/// Declares the test through which a test binary acts as the fakes' host: write `exec_testkit::fake_entry!();` once at the root of every test
+/// Declares the test through which a test binary acts as the fakes' host: write `exec_testkit::fake_entry!();` once in every test
 /// crate that installs a fake (`ScriptedCli`, `HostedClis`, `devserver`, `FakeModel`). In a normal run the test passes at once.
 #[macro_export]
 macro_rules! fake_entry {
@@ -113,11 +113,11 @@ fn restore_stdout() {
 }
 
 /// The arguments a host is started with before the fake's own (after `--`): libtest runs only the entry test, on one thread, uncaptured.
-fn host_args() -> &'static [&'static str] {
+fn host_args(host: &Path) -> Vec<&'static str> {
     if PLAIN_HOST.load(Ordering::SeqCst) {
-        &[]
+        Vec::new()
     } else {
-        &["--exact", ENTRY, "--nocapture", "--test-threads=1", "-q"]
+        vec!["--exact", host_entry(host), "--nocapture", "--test-threads=1", "-q"]
     }
 }
 
@@ -126,8 +126,8 @@ fn shell_quoted(text: &str) -> String {
 }
 
 /// The script that starts `role` in `host`.
-fn script(host: &Path, role: Role) -> String {
-    let args: Vec<String> = host_args().iter().map(|a| shell_quoted(a)).collect();
+fn script(host: &Path, role: Role, args: &[&str]) -> String {
+    let args: Vec<String> = args.iter().map(|a| shell_quoted(a)).collect();
     format!(
         "#!/bin/sh\nexport {ROLE_ENV}={} {ARGV0_ENV}=\"$0\" {STDOUT_ENV}=1\nexec {} {} -- \"$@\" 3>&1 1>/dev/null\n",
         role.name(),
@@ -136,17 +136,17 @@ fn script(host: &Path, role: Role) -> String {
     )
 }
 
-/// A test binary without the entry test would run none of its tests as a fake and print nothing: stop at the first install instead.
-fn check_host(host: &Path) {
-    if PLAIN_HOST.load(Ordering::SeqCst) {
-        return;
-    }
-    static CHECKED: OnceLock<()> = OnceLock::new();
-    CHECKED.get_or_init(|| {
-        let out = std::process::Command::new(host).args(["--list", "--exact", ENTRY]).env_clear().output().unwrap_or_else(|e| panic!("{}: {e}", host.display()));
-        let listed = String::from_utf8_lossy(&out.stdout).lines().any(|l| l == format!("{ENTRY}: test"));
-        assert!(listed, "{} has no `exec_testkit::fake_entry!();` at the root of its test crate (or a program of its own does not call `exec_testkit::fake_host()` first), so it cannot host the fakes", host.display());
-    });
+fn host_entry(host: &Path) -> &'static str {
+    static TEST_NAME: OnceLock<String> = OnceLock::new();
+    TEST_NAME.get_or_init(|| {
+        let out = std::process::Command::new(host).args(["--list", ENTRY]).env_clear().output().unwrap_or_else(|e| panic!("{}: {e}", host.display()));
+        assert!(out.status.success(), "{}: listing the fake entry test failed", host.display());
+        let catalog = String::from_utf8_lossy(&out.stdout);
+        let mut entries = catalog.lines().filter_map(|line| line.strip_suffix(": test")).filter(|name| name.rsplit("::").next() == Some(ENTRY));
+        let name = entries.next().unwrap_or_else(|| panic!("{} needs one `exec_testkit::fake_entry!();` or a call to `exec_testkit::fake_host()`", host.display()));
+        assert!(entries.next().is_none(), "{} declares multiple {ENTRY} tests", host.display());
+        name.to_owned()
+    })
 }
 
 /// The fake `role` as a program file: one script per host and role, shared by every test process of that host and written only when it is missing
@@ -158,8 +158,7 @@ pub(crate) fn program(role: Role) -> &'static Path {
         return path;
     }
     let host = std::env::current_exe().expect("the host has a path");
-    check_host(&host);
-    let text = script(&host, role);
+    let text = script(&host, role, &host_args(&host));
     let dir = std::env::temp_dir().join("exec-testkit-fakes").join(format!("{:016x}", digest(&text)));
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     let path = dir.join(role.name());
@@ -208,7 +207,7 @@ mod tests {
         // Given a host whose path holds a space and a single quote
         let host = Path::new("/tmp/it's a host");
         // When its script is written, Then the path is one quoted word and the fake's arguments follow `--`
-        let text = script(host, Role::Devserver);
+        let text = script(host, Role::Devserver, &["--exact", "cli::exec_testkit_fake"]);
         assert!(text.contains("exec '/tmp/it'\\''s a host' "), "{text}");
         assert!(text.contains(" -- \"$@\" 3>&1 1>/dev/null"), "{text}");
         assert!(text.contains("EXEC_TESTKIT_FAKE=fake-devserver"), "{text}");

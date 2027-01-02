@@ -265,6 +265,53 @@ export function parsePseudoCommand(
   return null;
 }
 
+type Lines = { startLine: number; endLine: number };
+type Resolved = ReturnType<typeof resolveLineCommands>[number];
+
+/** The offsets an edit of these lines may touch, and what to call them. */
+function fenceOf(code: string, { startLine, endLine }: Lines) {
+  const starts = lineStarts(code);
+  const lineFrom = starts[Math.min(startLine, starts.length) - 1] ?? 0;
+  const lineTo = endLine < starts.length ? starts[endLine] : code.length;
+  // Offset planners routinely take the line break that ends the previous line
+  // (or the one after) into the span they replace; that still edits only
+  // these lines, so one newline of slack is allowed at either edge.
+  const from = lineFrom > 0 && code[lineFrom - 1] === '\n' ? lineFrom - 1 : lineFrom;
+  const to = code[lineTo] === '\n' ? lineTo + 1 : lineTo;
+  const where = startLine === endLine ? `line ${startLine}` : `lines ${startLine}-${endLine}`;
+  return { lineFrom, lineTo, from, to, where };
+}
+
+/** Why a command is not an edit of the fenced lines, or null when it is one. */
+function outsideFence(
+  command: Resolved,
+  length: number,
+  { lineFrom, lineTo, from, to, where }: ReturnType<typeof fenceOf>,
+  mode: 'replace' | 'insertAfter'
+): string | null {
+  if (command.type === 'renameSymbol') return `A rename is not an implementation of ${where}.`;
+  // The executor clamps offsets to the buffer before applying, so an
+  // end one past the last character is the same edit; judge the clamped span.
+  const clamp = (offset: number) => Math.max(0, Math.min(offset, length));
+  const start = clamp(command.type === 'insertAt' ? command.position : command.start);
+  const end = clamp(command.type === 'insertAt' ? command.position : command.end);
+  if (mode === 'insertAfter' && start !== end) return `Inserting after ${where} must not rewrite it.`;
+  // Offset planners drift by a character or two at either edge (seen live:
+  // a span starting two characters before the fenced line). A short
+  // overshoot on a span that is otherwise this line is drift, not intent,
+  // and the caller discards the offsets anyway. A span that reaches
+  // further, or one that does not touch the line at all, is an edit to
+  // something else.
+  const overshoot = Math.max(from - start, end - to, 0);
+  const touches = end >= lineFrom && start <= lineTo;
+  return overshoot > OFFSET_DRIFT_CHARS || !touches ? `Edit reaches outside ${where}.` : null;
+}
+
+function writtenText(command: Resolved): string | null {
+  if (command.type === 'replaceRange') return command.newText;
+  return command.type === 'insertAt' ? command.text : null;
+}
+
 /**
  * A realised alternative may only touch the lines it was asked about: every
  * command, resolved to offsets, has to sit inside [start of startLine, end of
@@ -287,82 +334,23 @@ export function parsePseudoCommand(
 export function restrictAlternativeToLines(
   alternative: EditAlternative,
   code: string,
-  lines: { startLine: number; endLine: number },
+  lines: Lines,
   options?: { mode?: 'replace' | 'insertAfter' }
 ): EditAlternative {
   const mode = options?.mode ?? 'replace';
-  const starts = lineStarts(code);
-  const lineFrom = starts[Math.min(lines.startLine, starts.length) - 1] ?? 0;
-  const lineTo =
-    lines.endLine < starts.length ? starts[lines.endLine] : code.length;
-  // Offset planners routinely take the line break that ends the previous line
-  // (or the one after) into the span they replace; that still edits only
-  // these lines, so one newline of slack is allowed at either edge.
-  const from =
-    lineFrom > 0 && code[lineFrom - 1] === '\n' ? lineFrom - 1 : lineFrom;
-  const to = code[lineTo] === '\n' ? lineTo + 1 : lineTo;
+  const fence = fenceOf(code, lines);
+  const refused = (invalidReason: string): EditAlternative => ({ ...alternative, valid: false, invalidReason });
   let resolved;
   try {
     resolved = resolveLineCommands(code, alternative.commands);
   } catch (err) {
-    return {
-      ...alternative,
-      valid: false,
-      invalidReason: err instanceof Error ? err.message : String(err),
-    };
+    return refused(err instanceof Error ? err.message : String(err));
   }
-  const where =
-    lines.startLine === lines.endLine
-      ? `line ${lines.startLine}`
-      : `lines ${lines.startLine}-${lines.endLine}`;
   for (const command of resolved) {
-    if (command.type === 'renameSymbol') {
-      return {
-        ...alternative,
-        valid: false,
-        invalidReason: `A rename is not an implementation of ${where}.`,
-      };
-    }
-    // The executor clamps offsets to the buffer before applying, so an
-    // end one past the last character is the same edit; judge the clamped span.
-    const raw =
-      command.type === 'insertAt'
-        ? { start: command.position, end: command.position }
-        : { start: command.start, end: command.end };
-    const span = {
-      start: Math.max(0, Math.min(raw.start, code.length)),
-      end: Math.max(0, Math.min(raw.end, code.length)),
-    };
-    if (mode === 'insertAfter' && span.start !== span.end) {
-      return {
-        ...alternative,
-        valid: false,
-        invalidReason: `Inserting after ${where} must not rewrite it.`,
-      };
-    }
-    // Offset planners drift by a character or two at either edge (seen live:
-    // a span starting two characters before the fenced line). A short
-    // overshoot on a span that is otherwise this line is drift, not intent,
-    // and the normalisation below discards the offsets anyway. A span that
-    // reaches further, or one that does not touch the line at all, is an edit
-    // to something else.
-    const overshoot = Math.max(from - span.start, span.end - to, 0);
-    const touches = span.end >= lineFrom && span.start <= lineTo;
-    if (overshoot > OFFSET_DRIFT_CHARS || !touches) {
-      return {
-        ...alternative,
-        valid: false,
-        invalidReason: `Edit reaches outside ${where}.`,
-      };
-    }
+    const reason = outsideFence(command, code.length, fence, mode);
+    if (reason) return refused(reason);
   }
-  const single = resolved.length === 1 ? resolved[0] : null;
-  const replacement =
-    single?.type === 'replaceRange'
-      ? single.newText
-      : single?.type === 'insertAt'
-        ? single.text
-        : null;
+  const replacement = resolved.length === 1 ? writtenText(resolved[0]) : null;
   if (replacement === null) return alternative;
   const indent = indentOf(code.split('\n')[lines.startLine - 1] ?? '');
   const newText = replacement

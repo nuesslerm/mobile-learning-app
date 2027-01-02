@@ -15,17 +15,19 @@ async-trait.workspace = true
 libc = "0.2"
 rca-cli-driver = { path = "../cli-driver" }
 rca-core = { version = "0.1", registry = "mla" }
-rca-ladder = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 rca-service-core = { path = "../service-core" }
+rca-service-log = { path = "../service-log" }
 remote-chat-agent-core = { path = "../core" }
 remote-chat-agent-render = { path = "../render" }
 serde_json.workspace = true
+service-kit = { version = "0.1", registry = "mla", default-features = false }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process"] }
 tokio-stream.workspace = true
+waits = { version = "0.3.4", registry = "mla", features = ["tokio-process"] }
 
 [dev-dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }
 tempfile.workspace = true

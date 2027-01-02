@@ -1,12 +1,12 @@
 //! The checkpoint of a workspace's files that each turn starts from, and the restore a rollback asks of it. The executor keeps it (`git_checkpoint`
 //! writes a ref in the workspace's repository), so a service restart loses none; this module only names it and asks.
-use crate::application::refusal::Refusal;
 use agent_api_agent::lifecycle as api;
 use agent_api_proto::Event;
+use crate::application::refusal::Refusal;
 use exec_git::vcs::{Checkpointed, CompareResult, DiffFile};
 use exec_proto::Code;
-use rca_exec_channel::remote::ExecutorChannel;
 use rca_exec_channel::Executors;
+use rca_exec_channel::remote::ExecutorChannel;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ fn aimed(executors: &dyn Executors, workspace: &str, mut args: Value) -> Option<
 
 /// Records the workspace's files before the turn's CLI runs. A workspace that is no repository, or an executor without the action, has no
 /// checkpoint and the turn runs all the same: only a rollback that restores files is the worse for it.
-pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str, alias: Option<&str>) -> Option<Checkpointed> {
+pub(crate) async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, thread: &str, turn: &str, alias: Option<&str>) -> Option<Checkpointed> {
     let Some(mut args) = aimed(executors, workspace, json!({"thread": thread, "turn": turn})) else {
         tracing::info!(event = "agent_threads.checkpoint_skipped", thread = %thread, turn = %turn, reason = "workspace is a directory inside a repository");
         return None;
@@ -46,7 +46,7 @@ pub async fn take(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>,
     }
 }
 
-pub async fn changes(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, start: &Checkpointed, end: &Checkpointed) -> Option<Vec<DiffFile>> {
+pub(crate) async fn changes(executors: &dyn Executors, channel: &Arc<dyn ExecutorChannel>, workspace: &str, start: &Checkpointed, end: &Checkpointed) -> Option<Vec<DiffFile>> {
     let args = aimed(executors, workspace, json!({"base":start.commit,"head":end.commit,"direct":true}))?;
     match channel.call(exec_git::GIT_COMPARE, args).await {
         Ok(answer) => match serde_json::from_value::<CompareResult>(answer.result) {
@@ -64,7 +64,7 @@ pub async fn changes(executors: &dyn Executors, channel: &Arc<dyn ExecutorChanne
 }
 
 /// Puts the workspace's files back to the checkpoint taken as `turn` started: tracked files restored, ones the turn added removed.
-pub async fn restore(executors: &dyn Executors, workspace: &str, thread: &str, turn: &str) -> Result<(), Refusal> {
+pub(crate) async fn restore(executors: &dyn Executors, workspace: &str, thread: &str, turn: &str) -> Result<(), Refusal> {
     let missing = || Refusal::new(api::code::NO_CHECKPOINT, api::message::no_checkpoint(thread, turn));
     let args = json!({"paths": ["."], "scope": "all", "untracked": true, "source": exec_git::checkpoint_ref(thread, turn)});
     let Some(args) = aimed(executors, workspace, args) else { return Err(missing()) };
@@ -73,7 +73,7 @@ pub async fn restore(executors: &dyn Executors, workspace: &str, thread: &str, t
 }
 
 /// The turns of a thread that a rollback has not taken out, oldest first.
-pub fn live_turns(events: &[Event]) -> Vec<String> {
+pub(crate) fn live_turns(events: &[Event]) -> Vec<String> {
     let mut turns: Vec<String> = Vec::new();
     for event in events {
         match (event.kind.as_str(), &event.turn) {

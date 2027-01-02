@@ -15,6 +15,8 @@ export type ChipProps = {
   label: string;
   selected?: boolean;
   size?: ChipSize;
+  /** A semibold label. */
+  strong?: boolean;
   onPress?: (event: GestureResponderEvent) => void;
   /** Suppress the automatic press log. Use on rows that would log themselves. */
   pressLog?: 'off';
@@ -43,6 +45,7 @@ export function Chip({
   label,
   selected = false,
   size = 'md',
+  strong = false,
   onPress,
   pressLog,
   testID,
@@ -75,7 +78,7 @@ export function Chip({
           color={LABEL_COLOR[tone]}
         />
       ) : null}
-      <Text size={size === 'sm' ? '1' : '2'} color={LABEL_COLOR[tone]}>
+      <Text size={size === 'sm' ? '1' : '2'} color={LABEL_COLOR[tone]} {...(strong ? { fontWeight: '600' as const } : {})}>
         {label}
       </Text>
     </XStack>

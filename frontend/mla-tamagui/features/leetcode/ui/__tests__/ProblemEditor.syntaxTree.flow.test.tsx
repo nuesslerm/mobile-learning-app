@@ -2,7 +2,8 @@ import { createFakeAudioRecorder, createFakeVoiceEditTransport, type FlowCodeEdi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { app } from '../../../../tests/flow/app';
-import { DEFAULT_RUNNER, useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { useRunnerSettingStore } from '../../state/runnerSettingStore';
+import { DEFAULT_RUNNER } from '../../domain/editor-settings/defaults';
 import type { LeetCodeGatewayPort, LeetCodePortOverrides, RunResponse, VoiceEditTransportPort } from '../..';
 
 // The syntax tree of the real CodeMirror editor, read through the flow harness: the answers the editor's next features (indent after a

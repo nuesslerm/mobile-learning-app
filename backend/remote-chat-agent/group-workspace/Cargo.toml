@@ -17,6 +17,7 @@ serde_json.workspace = true
 tokio.workspace = true
 agent-api-proto = { version = "0.1", registry = "mla" }
 agent-api-workspace = { version = "0.1", registry = "mla" }
+use-case.workspace = true
 rca-agent-core = { path = "../agent-core" }
 rca-exec-channel = { path = "../exec-channel" }
 exec-proto = { version = "0.1", registry = "mla" }
@@ -24,9 +25,11 @@ exec-fs = { version = "0.1", registry = "mla" }
 exec-git = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+use-case = { workspace = true, features = ["testing"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 rca-exec-channel = { path = "../exec-channel", features = ["testing"] }
 
 [package.metadata.arch]
 type = "rust-lib"
 pure = true
+useCases = true

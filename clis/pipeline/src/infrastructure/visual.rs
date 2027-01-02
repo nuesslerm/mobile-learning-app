@@ -25,7 +25,6 @@ const USAGE: &str = "usage:
 
 const COLLECTOR: &str = include_str!("../../../cdp/src/infrastructure/js/visual_collector.js");
 const PROBE: &str = include_str!("../../../cdp/src/infrastructure/js/visual_probe.js");
-const LADDER_FILE: &str = "libraries/rca-core/plugins/ladder/data/model-ladders.json";
 const BUCKET_ENV: &str = "GOLDEN_SCREENSHOTS_BUCKET_URL_PREFIX";
 const APP_ROOT: &str = "frontend/mla-tamagui";
 const APP_DIR: &str = "frontend/mla-tamagui/app";
@@ -340,12 +339,26 @@ struct Verdict {
     reason: String,
 }
 
-fn pick_judge_panel(data: &Value) -> Vec<Seat> {
+fn wf_program() -> PathBuf {
+    std::env::current_exe().unwrap_or_else(|_| "wf".into())
+}
+
+/// The models that may judge a picture, the first a ladder tries first.
+fn vision_judges(repo: &Path) -> Res<Value> {
+    let out = waits::output(Command::new(wf_program()).args(["rca", "models", "--job", "judge:vision"]).current_dir(repo).stdin(Stdio::null()), waits::TOOL_DEADLINE).map_err(|e| format!("wf rca models: {e}"))?;
+    let answer: Value = serde_json::from_slice(&out.stdout).map_err(|_| format!("wf rca models: {}", String::from_utf8_lossy(&out.stderr).trim()))?;
+    if answer["ok"] != json!(true) {
+        return Err(format!("wf rca models: {}", answer["error"].as_str().unwrap_or("no reason given")));
+    }
+    Ok(answer)
+}
+
+/// The first two judges of different subscriptions: one that is used up, or wrong, does not decide alone.
+fn pick_judge_panel(judges: &Value) -> Vec<Seat> {
     let mut panel: Vec<Seat> = vec![];
-    for model in data["ladders"]["judge:vision"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        let cfg = &data["models"][model];
-        let Some(pool) = cfg["pool"].as_str() else { continue };
-        if cfg["vision"] == json!(false) || panel.iter().any(|s| s.pool == pool) {
+    for judge in judges["models"].as_array().into_iter().flatten().filter(|m| m["automatic"] == json!(true)) {
+        let (Some(model), Some(pool)) = (judge["model"].as_str(), judge["subscription"].as_str()) else { continue };
+        if panel.iter().any(|s| s.pool == pool) {
             continue;
         }
         panel.push(Seat { model: model.to_string(), pool: pool.to_string() });
@@ -401,7 +414,6 @@ fn judge_prompt(screenshot: &str, acceptance: &str) -> String {
 
 /// One vision judge: `wf rca ask` pinned to the seat's model on the `judge:vision` shape, read-only, in the repo.
 fn dispatch_judge(repo: &Path, screenshot: &str, acceptance: &str, seat: &Seat) -> Verdict {
-    let exe = std::env::current_exe().map_or_else(|_| "wf".to_string(), |p| p.to_string_lossy().into_owned());
     // The judge runs on the rca service, which has no access to this filesystem: the screenshot goes along, staged under a name the prompt uses.
     let staged = format!("screenshots/{}", Path::new(screenshot).file_name().map_or_else(|| "screen.png".into(), |n| n.to_string_lossy().into_owned()));
     let args: Vec<String> = ["rca", "ask", "--prompt"]
@@ -424,7 +436,7 @@ fn dispatch_judge(repo: &Path, screenshot: &str, acceptance: &str, seat: &Seat) 
             "--no-heartbeat".into(),
         ])
         .collect();
-    let out = Command::new(&exe).args(&args).current_dir(repo).stdin(Stdio::null()).output();
+    let out = waits::output(Command::new(wf_program()).args(&args).current_dir(repo).stdin(Stdio::null()), waits::TOOL_DEADLINE);
     let (code, stdout, all) = match out {
         Ok(o) => (o.status.code().unwrap_or(1), String::from_utf8_lossy(&o.stdout).into_owned(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))),
         Err(e) => (1, String::new(), e.to_string()),
@@ -449,7 +461,7 @@ enum Baselines {
 
 fn oci(args: &[String]) -> Res<String> {
     let _span = wf_kit::performance::external("oci");
-    let out = Command::new("oci").args(args).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let out = waits::output(Command::new("oci").args(args).stdin(Stdio::null()), waits::TOOL_DEADLINE).map_err(|e| e.to_string())?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -707,13 +719,12 @@ fn run_visual(opts: &Opts) -> Res<Value> {
         return Ok(tier_of(vec![], now_ms() - started));
     }
     if !opts.export_dir.join("index.html").exists() {
-        return Err(format!("no web export at {}; run: pnpm --filter mla-tamagui run export:web", opts.export_dir.display()));
+        return Err(format!("no web export at {}; run: wf test prepare --web", opts.export_dir.display()));
     }
     std::fs::create_dir_all(&opts.out_dir).map_err(|e| e.to_string())?;
     let needs_judge = opts.acceptance.is_some() && planned.iter().any(|p| p.1);
     let panel = if needs_judge {
-        let text = std::fs::read_to_string(opts.repo.join(LADDER_FILE)).map_err(|e| e.to_string())?;
-        pick_judge_panel(&serde_json::from_str(&text).map_err(|e| e.to_string())?)
+        pick_judge_panel(&vision_judges(&opts.repo)?)
     } else {
         vec![]
     };

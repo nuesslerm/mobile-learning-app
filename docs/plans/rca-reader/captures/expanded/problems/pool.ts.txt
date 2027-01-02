@@ -1,0 +1,47 @@
+// Background import incident · debug the TypeScript pool
+// Return one outcome per input in the original order.
+// Stop neither scheduling nor reporting after a job fails.
+// Find the race, correct it and provide deterministic tests.
+
+type Work<T> = () => Promise<T>;
+type Outcome<T> = { ok: true; value: T } |
+                  { ok: false; error: unknown };
+
+async function pool<T>(jobs: Work<T>[], limit: number) {
+  const results: Outcome<T>[] = [];
+  let i = 0;
+  async function worker() {
+    while (i < jobs.length) {
+      try {
+        const value = await jobs[i]();
+        results.push({ ok: true, value });
+      } catch (error) {
+        results.push({ ok: false, error });
+      }
+      i++;
+    }
+  }
+  await Promise.all(Array.from({ length: limit }, worker));
+  return results;
+}
+
+// Test fixture, no real network
+let resume!: (n: number) => void;
+const blocked = new Promise<number>(done => resume = done);
+const jobs = [
+  () => blocked,
+  () => Promise.resolve(7),
+  () => Promise.reject("expired"),
+];
+
+// Test log from a limit of 2
+// Expected job 1 to run while job 0 was blocked.
+// Both workers started job 0. Job 2 can be skipped.
+// After a local change, fastest completion occupied slot 0.
+
+// QA follow-up
+// A loader can throw synchronously. Keep the error itself.
+// Never run more than limit callbacks at the same time.
+// Do not change the job list or call a job twice.
+// Empty input resolves to []. Reject non-positive and
+// non-integer limits with RangeError before doing any work.

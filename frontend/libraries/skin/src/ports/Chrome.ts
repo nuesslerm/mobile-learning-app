@@ -110,6 +110,49 @@ export interface FloatingBarProps {
   testID?: string;
 }
 
+/** One tab of a dock. */
+export interface TabDockItem {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** Drawn in place of the icon, as a profile picture. */
+  glyph?: ReactNode;
+  disabled?: boolean;
+  testID?: string;
+}
+
+/** Tabs as a dock that floats over the bottom of a screen: a picture above a label each, one of them selected. */
+export interface TabDockProps {
+  items: readonly TabDockItem[];
+  /** The id of the selected tab; none when the screen is not one of the dock's. */
+  value?: string;
+  /** Called for the selected tab too, as a press that scrolls its screen to the top. */
+  onSelect: (id: string) => void;
+  /** Points above the screen's bottom edge. */
+  bottom?: number;
+  /** Where it sits across the screen, when not 21 points in from each edge. */
+  style?: StyleProp<ViewStyle>;
+  /** Of the surface the tabs sit on. */
+  testID?: string;
+}
+
+/** The head of a collection's list, centred: its artwork, its title, a few quiet lines and one way to start. */
+export interface CollectionHeroProps {
+  /** What the artwork box shows: a picture that fills it, or an icon. */
+  artwork: ReactNode;
+  title: string;
+  /** Quiet lines under the title. */
+  meta?: readonly string[];
+  /** How far through the collection the person is, as a thin bar. */
+  progress?: { done: number; total: number };
+  action?: { label: string; onPress: () => void; disabled?: boolean; testID?: string };
+  /** Takes less room, as while a search is typed. */
+  compact?: boolean;
+  /** Sits between the quiet lines and the action. */
+  children?: ReactNode;
+  testID?: string;
+}
+
 /** A rounded surface that floats over content. */
 export interface FloatingSurfaceProps {
   children: ReactNode;

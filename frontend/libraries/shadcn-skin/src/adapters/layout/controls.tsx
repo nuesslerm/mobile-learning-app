@@ -33,12 +33,30 @@ function useColors() {
   return shadcnPalettes[useShadcnScheme()];
 }
 
-export function Button(props: ButtonProps) {
-  const colors = useColors();
-  const emphasis = props.emphasis ?? CONTROL.defaultEmphasis;
-  const danger = props.tone === 'danger';
-  const look = props.look;
-  const chosen = props.selected === true;
+type Colors = ReturnType<typeof useColors>;
+
+/** One choice of a set is filled while it is the picked one, as in a segmented control. */
+function emphasisOf({ emphasis, selected }: ButtonProps): NonNullable<ButtonProps['emphasis']> {
+  if (emphasis) return emphasis;
+  if (selected === undefined) return CONTROL.defaultEmphasis;
+  return selected ? 'primary' : 'outline';
+}
+
+function buttonInk(props: ButtonProps, colors: Colors) {
+  const { look, tone } = props;
+  const emphasis = emphasisOf(props);
+  const danger = tone === 'danger';
+  if (look?.color) return look.color;
+  if (emphasis === 'primary') return danger ? colors.inkOnFill : colors.onAccent;
+  if (emphasis === 'success') return colors.inkOnFill;
+  if (danger) return colors.dangerText;
+  return emphasis === 'plain' ? colors.accentStrong : colors.textPrimary;
+}
+
+function buttonStyle(props: ButtonProps, colors: Colors): ViewStyle {
+  const { look, tone, selected, size, shape } = props;
+  const emphasis = emphasisOf(props);
+  const danger = tone === 'danger';
   const surface = {
     primary: danger ? colors.statusRed : colors.accentBlue,
     secondary: colors.bgRaised,
@@ -46,32 +64,31 @@ export function Button(props: ButtonProps) {
     outline: 'transparent',
     plain: 'transparent',
   }[emphasis];
-  const ink = (() => {
-    if (look?.color) return look.color;
-    if (emphasis === 'primary') return danger ? colors.inkOnFill : colors.onAccent;
-    if (emphasis === 'success') return colors.inkOnFill;
-    if (danger) return colors.dangerText;
-    if (emphasis === 'plain') return colors.accentStrong;
-    return colors.textPrimary;
-  })();
-  const height = look?.height ?? (props.size === 'regular' ? CONTROL.heightRegular : CONTROL.heightCompact);
-  const style: ViewStyle = {
+  const height = look?.height ?? (size === 'regular' ? CONTROL.heightRegular : CONTROL.heightCompact);
+  return {
     minHeight: height,
     minWidth: look?.minWidth,
     paddingHorizontal: look?.paddingHorizontal ?? (emphasis === 'plain' ? 4 : CONTROL.paddingX),
-    borderRadius: look?.radius ?? (props.shape === 'pill' ? shadcnRadii.pill : CONTROL.radius),
+    borderRadius: look?.radius ?? (shape === 'pill' ? shadcnRadii.pill : CONTROL.radius),
     gap: look?.gap ?? 8,
     backgroundColor: surface,
-    borderWidth: emphasis === 'outline' || chosen ? 1 : 0,
-    borderColor: chosen ? colors.accentBlue : danger ? colors.statusRed : colors.borderSubtle,
+    borderWidth: emphasis === 'outline' || selected ? 1 : 0,
+    borderColor: selected ? colors.accentBlue : danger ? colors.statusRed : colors.borderSubtle,
     ...look?.style,
   };
+}
+
+export function Button(props: ButtonProps) {
+  const colors = useColors();
+  const { look } = props;
+  const ink = buttonInk(props, colors);
+  const style = buttonStyle(props, colors);
   return (
     <Pressable
       accessibilityRole={props.selected === undefined ? 'button' : 'radio'}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       aria-checked={props.selected}
-      accessibilityState={props.selected === undefined ? { disabled: !!props.disabled } : { checked: chosen, disabled: !!props.disabled }}
+      accessibilityState={props.selected === undefined ? { disabled: !!props.disabled } : { checked: props.selected, disabled: !!props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
       hitSlop={look?.hitSlop}
@@ -233,7 +250,7 @@ export function Chip(props: ChipProps) {
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={small ? 14 : 16} tone={props.selected ? 'onAccent' : 'default'} /> : null}
-      <Text style={{ fontSize: small ? 12 : 14, color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
+      <Text style={{ fontSize: small ? 12 : 14, fontWeight: props.strong ? '600' : '400', color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
     </Pressable>
   );
 }

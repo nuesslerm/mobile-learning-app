@@ -66,7 +66,7 @@ def main():
                 binary = shutil.which("wf-mimic")
                 if binary is None:
                     raise ValueError("Build wf-mimic and put it on PATH")
-                launcher = FIXTURES.parents[3] / "mimic/cli/src/electron/launcher.py"
+                launcher = FIXTURES.parents[3] / "mimic/cli/src/infrastructure/verbs/electron/launcher.py"
                 relay_proof = report.with_name(report.name + "-relay.jsonl")
                 command = [sys.executable, HERE / "transparent_launch.py", binary, launcher,
                            relay_proof, "" if offline else agent, *command[index - 3:]]

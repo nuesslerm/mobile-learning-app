@@ -173,3 +173,27 @@ fn given_a_client_span_when_it_closes_then_it_is_a_client_span_and_its_tracepare
     assert_eq!(header, Some(format!("00-{}-{}-01", span["traceId"].as_str().unwrap(), span["spanId"].as_str().unwrap())));
     assert_eq!(current_traceparent(), None);
 }
+
+#[test]
+fn given_cancelled_invocation_when_recorded_then_log_and_span_join_without_a_first_token() {
+    let (host, received) = collector();
+    let (dispatch, telemetry) = build(source(), vec![], Some(Destination::new(format!("http://{host}"), "tok-123")));
+    let record = serde_json::json!({"contract":telemetry::model::VERSION,"invocation":"attempt-9","provider":"claude",
+        "requested_model":"fixture","outcome":"cancelled","duration_ms":42,"method":"replay"});
+    let item = telemetry::model::Invocation::decode(record, &telemetry::redact::Redactor::from_values([])).unwrap();
+    tracing::dispatcher::with_default(&dispatch, || {
+        let _span = telemetry::model::Invocation::span().entered();
+        item.record();
+    });
+    telemetry.shutdown();
+    let spans = bodies(&received, "/v1/traces");
+    let logs = bodies(&received, "/v1/logs");
+    let span = &spans[0]["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
+    let log = &logs[0]["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0];
+    assert_eq!(span["name"], "llm.chat");
+    assert_eq!(span["traceId"], log["traceId"]);
+    assert_eq!(span["spanId"], log["spanId"]);
+    assert_eq!(attr(&span["attributes"], "app.invocation.id")["stringValue"], "attempt-9");
+    assert_eq!(attr(&span["attributes"], "app.model.duration_ms")["intValue"], "42");
+    assert!(!span.to_string().contains("first_text"));
+}

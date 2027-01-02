@@ -5,44 +5,25 @@ that mode.
 
 Options:
   --staged           the lefthook pre-commit gate: lint, simplicity budget, dead
-                     references, wf bundle freshness, affected typecheck and
-                     tests, cassette sets, secrets. A staged file of a cassette
+                     references, cassette sets, secrets, and the targets a commit
+                     waits for: lint and unit tests of the packages the staged
+                     files are in, and the type check of whatever reads them. A staged file of a cassette
                      set, of `clis/mimic`, `tooling/mimic-drivers` or the Orca
                      pin runs `wf mimic verify --all` (`--live` too when the
                      reference's code or pin changed and its toolchain is
                      installed), and a staged file under a fixture tree (a
                      directory with a `fixture-provenance.json`) runs `wf
-                     mimic verify --fixtures <dir>`. Lint, typecheck, unit and flow tests run
-                     as `nx run-many`, so a task whose inputs hash like an
-                     earlier pass (this checkout's, or one the shared build
-                     cache holds: `wf cache --help`) replays, and the line
-                     `verify: nx <targets> over <n> projects: <h> of <t> tasks
-                     replayed from the cache` says how many. The run writes to
+                     mimic verify --fixtures <dir>`. A target
+                     with an earlier pass of the same inputs (this checkout's,
+                     or one the shared build cache holds: `wf cache --help`)
+                     replays, and the line `verify: <n> targets, <r> replayed`
+                     says how many. The rest runs in CI, or by hand with
+                     `wf run --changed`. The run writes to
                      the shared cache only when the tools match mise.toml, HEAD
                      is on origin/dev and nothing unstaged or untracked is in
                      the tree; otherwise it says why on stderr and reads only,
                      so a stale sandbox never seeds it
-  --pushed           the lefthook pre-push gate: what CI would run for the
-                     commits being pushed, in the stages the sandbox can run
-                     (typecheck-lint-unit-tests, flow-tests, integration-tests,
-                     browser-e2e-tests), through the same Nx cache, so CI
-                     replays their passes. It also runs the crates' live-model
-                     e2e (cli-e2e-tests) so CI replays it; a vault without the
-                     model key fails the push before any stage, and only
-                     WF_PUSH_CLI_E2E=0 leaves it out. A browser test that would run needs
-                     the export CI builds, so the gate joins the tailnet
-                     (`wf vm net up`), waits for the services the tests call,
-                     bakes their addresses and the vault's gateway token into
-                     `wf test prepare --web`, and stops the push naming what is
-                     missing; an all-replay browser stage needs none of it. Plans
-                     `--changed --base origin/dev` (`--base <ref>` changes it),
-                     runs each stage with `wf test run --stage`, and exits 1
-                     when one fails, which stops the push. A push to dev (read
-                     from the ref lines git gives the hook) writes its passes
-                     to the shared cache from a clean tree; any other push
-                     only reads. The deploys, the services' e2e and the browser
-                     and Android tests still run in CI
-  --budget           the simplicity budget only
+  --budget           the simplicity budget only; it also lints the workflows (actionlint)
   --workspace-crossings  JSON list of the path dependencies that cross a Cargo
                      workspace boundary; fails on one not in
                      clis/pipeline/data/workspace-crossings.json or an entry
@@ -65,13 +46,38 @@ Options:
                      (one file per binding, bigint is z.number(), a stale,
                      missing or orphaned one fails); --write regenerates them;
                      --bindings also re-exports the bindings from the Rust types
-                     (cargo test) and fails when bindings/ differs
+                     (cargo test) and fails when bindings/ differs.
+                     SQL that names a table of such a package fails anywhere
+                     else but in a test
   --hook-launcher    JSON report of the git hooks that run the `wf` on PATH (a
                      stale release build) instead of ${CARGO_TARGET_DIR:-clis/
                      target}/debug/wf-lazy: a bare `wf` command or `command -v
                      wf` in a lefthook.yml job or an .lefthook script. Fails on
                      one not in clis/pipeline/data/hook-launcher-known.json
                      (each entry has a reason; the list only shrinks)
+  --build-cache      JSON report ({ok, findings}) of what lets a Rust compile or
+                     a target run without its cache: the repo-root
+                     .cargo/config.toml must name the compiler cache as wrapper; a
+                     tracked file must not override or remove the wrapper, skip
+                     the results of targets, turn a target's cache off, carry a
+                     compile-cache switch or an `off` cache driver; a CI job
+                     that checks out installs it (setup-job does); a
+                     Dockerfile stage runs cargo through the wrapper; a
+                     workflow, an action or a git hook builds, tests and
+                     checks only through wf run; a workflow or an action
+                     sets up the Node, and package.json the package manager,
+                     that mise.toml pins. Each
+                     finding names file:line and the fix. Fails on one not in
+                     clis/pipeline/data/build-cache-known.json (each entry has a
+                     reason; the list only shrinks; --write-known rewrites it).
+                     Docs, references/ and tests/ are not read
+  --tool-names       JSON report of the build, test and CI tools that code names
+  --complexity       JSON report of the Rust functions with more than 30 ways through them
+                     outside their adapters. clis/pipeline/data/tools.json lists
+                     each role, its tools' names and the files that may use
+                     them; everything else says the role. Fails on any: there is
+                     no exception list. Comments, docs, tests, .github/, .agents/
+                     and infra/ are not read
   --waits            JSON report of arbitrary waits (a sleep, a timer promise or
                      a literal test timeout) outside the helpers in libraries/waits
                      (rust, ts, sh), in Rust, TS, Lua, shell and workflow YAML.
@@ -81,29 +87,14 @@ Options:
                      in Rust, TS and shell. Fails on one not in clis/pipeline/
                      data/unbounded-known.json (the list only shrinks;
                      --write-known rewrites it)
-  --ci-graph         the compiled CI areas (clis/pipeline/data/ci-graph-areas.json):
-                     each is regenerated and compared with its workflow file,
-                     goes through actionlint, and its simulated critical path
-                     (costs from the committed snapshot) must stay inside its
-                     budget; --write regenerates the workflow files
-  --graph-parity     the crate edges the Cargo manifests declare equal the crate
-                     edges of the Nx project graph (runs `nx graph`, or reads
-                     --nx-graph <file>); fails on an edge only one side has
   --layout           every package's declared type (clis/pipeline/data/
                      package-types.json), placement, dependency edges and
-                     generated-region drift, as JSON; --strict exits 1 on a
-                     finding not in layout-known.json; --write regenerates the
-                     generated regions. A pass proves shape and edges only:
-                     that each package is listed, sits the way its type says
-                     and imports only what its type allows. It says nothing
-                     about behaviour, naming inside a ring or test coverage.
-  --task-config      Check the resolved Nx graph for lint coverage and valid
-                     cache configuration. Runs no package tasks or remote cache calls.
-                     The staged gate runs it when task configuration changes.
-  --cargo-inputs     JSON list of the packages whose test:flow or test:integration
-                     only runs cargo; fails on one whose Nx inputs lack
-                     { "externalDependencies": [] } (the npm layout differs by
-                     CPU, so the gate's hash would never match CI's)
+                     generated-region drift, as JSON; --strict exits 1 on
+                     any finding; --write regenerates the generated regions.
+                     A pass proves shape and edges only: that each package is
+                     listed, sits the way its type says and imports only what
+                     its type allows. It says nothing about behaviour, naming
+                     inside a ring or test coverage.
   --visual           visual gate over changed routes: screenshots vs baselines,
                      console errors, vision judges
   --drift            fail when the generated agent config or the editor bundle

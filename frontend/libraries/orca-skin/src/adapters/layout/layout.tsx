@@ -57,7 +57,7 @@ export function Text(props: TextProps) {
   const scheme = useOrcaScheme();
   const colors = homePalettes[scheme];
   const variant = props.variant ?? 'body';
-  const toned = { onAccent: colors.onAccent, muted: colors.textSecondary, danger: scheme === 'dark' ? '#ff6568' : '#e40014', default: undefined }[props.tone ?? 'default'];
+  const toned = { onAccent: colors.onAccent, onColor: '#ffffff', muted: colors.textSecondary, danger: scheme === 'dark' ? '#ff6568' : '#e40014', default: undefined }[props.tone ?? 'default'];
   const color = toned ?? (variant === 'muted' ? colors.textSecondary : colors.textPrimary);
   const caps = props.caps ? ({ textTransform: 'uppercase', letterSpacing: 0.5 } as const) : null;
   return (

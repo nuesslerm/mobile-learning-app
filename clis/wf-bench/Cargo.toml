@@ -10,6 +10,10 @@ description = "`wf bench`: the cold start and footprint of a CLI binary (`cli`),
 [package.metadata.flow]
 inputs = ["../secrets/src/data/registry.json", "../app-bench/*/*.json", "../../docs/benchmarks/**"]
 
+[package.metadata.e2e]
+tools = ["browser", "ffmpeg"]
+prerequisites = ["@tooling/browser-harness:build"]
+
 # The tests are one flow binary (tests/flow.rs) driving the thin binary below; the lib has no unit tests (plan D3).
 [lib]
 test = false
@@ -22,13 +26,15 @@ path = "src/bin/wf-bench.rs"
 test = false
 
 [dependencies]
-waits = { version = "0.3", registry = "mla" }
+toolchain = { path = "../toolchain" }
+waits = { version = "0.3.3", registry = "mla" }
 wf-kit = { path = "../wf-kit" }
-wf-bucket = { path = "../wf-bucket" }
+ci-database = { path = "../ci-database" }
 wf-harness = { path = "../wf-harness" }
 rca = { path = "../rca" }
 rca-core = { version = "0.1", registry = "mla" }
 cli-http = { path = "../http" }
+ci-host = { path = "../ci-host" }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 sourcemap = { version = "9.3.2", default-features = false }

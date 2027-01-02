@@ -41,11 +41,13 @@ import type { AlertDialogProps, ContentDialogProps, PageSheetProps, PromptDialog
 import type {
   CompactHeaderProps,
   CompactIconButtonProps,
+  CollectionHeroProps,
   CompactTabsProps,
   DenseActionRowProps,
   FloatingBarProps,
   FloatingSurfaceProps,
   MarqueeLabelProps,
+  TabDockProps,
   AppearanceSettingsProps,
   ScreenHeaderProps,
   ScreenScrollProps,
@@ -207,6 +209,7 @@ export interface HomeActionSheetProps {
   /** The sheet's rows, in the groups the original draws them in. */
   groups: readonly (readonly HomeActionSheetAction[])[];
   onClose: () => void;
+  testID?: string;
 }
 
 export interface HomeSettingsRowProps {
@@ -291,6 +294,7 @@ export interface OptionSheetProps {
   bottomInset: number;
   onSelect: (id: string) => void;
   onClose: () => void;
+  testID?: string;
 }
 
 export interface PairedDesktopsProps {
@@ -402,6 +406,8 @@ export interface Skin {
   FloatingBar: ComponentType<FloatingBarProps>;
   FloatingSurface: ComponentType<FloatingSurfaceProps>;
   MarqueeLabel: ComponentType<MarqueeLabelProps>;
+  TabDock: ComponentType<TabDockProps>;
+  CollectionHero: ComponentType<CollectionHeroProps>;
   MenuPanel: ComponentType<MenuPanelProps>;
   /** A top bar with menus, from one description. */
   MenuScreenHeader: ComponentType<ScreenHeaderSpec>;

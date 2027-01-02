@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use reporting_core::application::SamplePublisher;
+use reporting_core::application::ports::SamplePublisher;
 use reporting_core::domain::sample::Sample;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;

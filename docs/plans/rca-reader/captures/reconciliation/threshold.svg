@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540">
+  <rect width="1000" height="540" fill="#faf8f3"/>
+  <g font-family="Helvetica, sans-serif" fill="#15242c">
+<text x="54" y="90" font-size="24">Threshold review</text>
+<text x="54" y="152" font-size="24">For a measurement n, does n = 7 pass the condition below?</text>
+<text x="54" y="214" font-size="24">n &lt;= 7</text>
+</g></svg>

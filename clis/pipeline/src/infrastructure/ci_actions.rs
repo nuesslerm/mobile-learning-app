@@ -1,12 +1,13 @@
 //! What the CI comment says to do about its own numbers: the "Where the idle time is" block (the steps of the run with the most idle seconds, each in a fixed
 //! category, and the overhead share against the median of the last runs) and one action line per signal that is amber or red. The thresholds, the categories and the
 //! actions are the constants below, so a test reads the same table the comment is built from; no action is free text.
+use crate::infrastructure::ci_step_names::installs;
 use crate::infrastructure::ci_comment::{cell, text};
 use crate::infrastructure::ci_resources::{Pressure, PRESSURE_PSI};
 use crate::ci_insights::span;
 use crate::infrastructure::ci_telemetry::Telemetry;
-use crate::infrastructure::ci_trend::{arrow, key_of, last_of, median, Past, Sealed};
-use wf_bucket::ci_db::{self, JobResources, RunProfile, StepResources};
+use crate::infrastructure::ci_trend::{arrow, key_of, last_of, median, Past, History};
+use ci_database::ci_db::{self, JobResources, RunProfile, StepResources};
 
 /// The steps the block lists.
 const TOP_STEPS: usize = 5;
@@ -49,7 +50,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 10.0,
         red: 25.0,
         higher_is_better: false,
-        action: "Start with the longest job of the critical path and its slowest step; a `core-tests (i/6)` shard far longer than its siblings means the weights need re-measuring (`wf ci plan shard-weights --report`), not another shard count.",
+        action: "Start with the longest job of the critical path and its slowest step; a job far longer than the plan expected means a target's measured time is wrong (`wf ci plan report`).",
     },
     Rule {
         signal: Signal::Overhead,
@@ -58,7 +59,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 30.0,
         red: 45.0,
         higher_is_better: false,
-        action: "Every runner pays the fixed cost, six times for six shards: make the dependency install a cache hit (`install-test-deps`, `nx-cache`) and trim `setup-job`, so each shard pays only what it cannot cache.",
+        action: "Every runner pays the fixed cost, six times for six shards: make the dependency install a cache hit (`install-test-deps`, `package-cache`) and trim `setup-job`, so each shard pays only what it cannot cache.",
     },
     Rule {
         signal: Signal::Idle,
@@ -67,7 +68,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 35.0,
         red: 55.0,
         higher_is_better: false,
-        action: "The CPUs wait: raise `--parallel` of the Nx run in the step that idles, and drop the `needs` edge that holds the next stage back while a wait runs.",
+        action: "The CPUs wait: raise `--parallel` of the target run in the step that idles, and drop the `needs` edge that holds the next stage back while a wait runs.",
     },
     Rule {
         signal: Signal::Efficiency,
@@ -76,7 +77,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 0.75,
         red: 0.6,
         higher_is_better: true,
-        action: "The jobs run in a chain or one shard dominates: drop the `needs` edge between independent jobs so they start together, and re-measure the shard weights (`wf ci plan shard-weights --report`).",
+        action: "The jobs run in a chain or one shard dominates: drop the `needs` edge between independent jobs so they start together, and look for the job the plan expected to be shorter (`wf ci plan report`).",
     },
     Rule {
         signal: Signal::Queue,
@@ -89,7 +90,7 @@ pub(crate) const RULES: [Rule; 8] = [
     },
     Rule {
         signal: Signal::Replay,
-        label: "Nx replay",
+        label: "Target replay",
         unit: " points under the median of the last runs",
         amber: 10.0,
         red: 30.0,
@@ -103,7 +104,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 10.0,
         red: 20.0,
         higher_is_better: false,
-        action: "The disk is the limit: shrink the `nx-cache` or `sccache-cache` entry the step saves, or put the step's working directory on tmpfs.",
+        action: "Check package-cache extraction and task output sizes in the affected job before increasing concurrency.",
     },
     Rule {
         signal: Signal::Pressure,
@@ -112,7 +113,7 @@ pub(crate) const RULES: [Rule; 8] = [
         amber: 2.0,
         red: 10.0,
         higher_is_better: false,
-        action: "The job stalled on memory or I/O for long stretches: lower `--parallel` in that job's test step so fewer Nx tasks hold memory at once, keeping the six shards; for I/O, shrink the cache entry it restores or saves.",
+        action: "The job stalled on memory or I/O for long stretches: lower `--parallel` in that job's test step so fewer targets hold memory at once, keeping the six shards; for I/O, shrink the cache entry it restores or saves.",
     },
 ];
 
@@ -162,10 +163,10 @@ impl Category {
         match self {
             Category::Setup => "setup is paid once per runner: keep the toolchain in the runner image or cache it in `setup-job`",
             Category::Install => "make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing",
-            Category::Cache => "a cache step over 60 s is not paying for itself: check the entry size of that cache (`nx-cache`, `sccache-cache`, `playwright-cache`, `metro-cache`)",
+            Category::Cache => "compare package-cache restore time with install time and check blob transfer times for the build engine and compiler outputs",
             Category::TestWait => "the machine waits inside the test or build step: run more tasks at once in it, or split what is serial",
             Category::E2eBoot => "start the device or the browser while the build runs, not after it",
-            Category::Teardown => "teardown is the runner stopping: shrink what the `Post` steps save (the `nx-cache` and `sccache-cache` entries)",
+            Category::Teardown => "check package-cache saves and artifact uploads in the job's final steps",
             Category::Other => "look at what the step does while the CPU waits",
         }
     }
@@ -187,7 +188,7 @@ pub(crate) fn classify(step: &str) -> Category {
         Category::Setup
     } else if has(&["-cache", "cache restore", "cache save", "restore cache", "save cache", "actions/cache"]) {
         Category::Cache
-    } else if has(&["install-test-deps", "install-wf", "install wf"]) || word(&["install", "pnpm", "bun", "apt", "playwright"]) {
+    } else if installs(&n) {
         Category::Install
     } else if ["how many", "which ", "the test plan", "point ", "hand ", "publish", "upload", "download"].iter().any(|p| n.starts_with(p)) {
         Category::Other
@@ -212,28 +213,28 @@ pub(crate) fn overhead_share<'a>(steps: impl Iterator<Item = (&'a str, f64)>) ->
     (all > 0.0).then(|| overhead * 100.0 / all)
 }
 
-/// The overhead share of each of the runs, from their `CI_STEP` rows in the sealed database.
-fn past_overheads(sealed: &Sealed, runs: &[&str]) -> Vec<f64> {
+/// The overhead share of each of the runs, from their `CI_STEP` rows in the shared CI database.
+fn past_overheads(history: &History, runs: &[&str]) -> Vec<f64> {
     if runs.is_empty() {
         return Vec::new();
     }
-    let rows = ci_db::step_duration_rows_at(sealed.path(), &runs.iter().map(|r| r.to_string()).collect::<Vec<_>>()).unwrap_or_default();
+    let rows = ci_db::step_duration_rows_at(history.path(), &runs.iter().map(|r| r.to_string()).collect::<Vec<_>>()).unwrap_or_default();
     runs.iter().filter_map(|run| overhead_share(rows.iter().filter(|r| text(r, "run") == *run).map(|r| (r["step"].as_str().unwrap_or_default(), r["secs"].as_f64().unwrap_or(0.0))))).collect()
 }
 
 /// A job's history run with fewer tasks than this says nothing about how much of it a cache can replay.
 const MIN_CEILING_TASKS: i64 = 3;
 
-/// The median replay share each job reached in those runs, from the Nx ledgers in the sealed database; a run with few tasks is left out, so one lucky or
+/// The median replay share each job reached in those runs, from the target ledgers in the shared CI database; a run with few tasks is left out, so one lucky or
 /// docs-only run does not set the bar.
-fn replay_ceilings(sealed: &Sealed, runs: &[&str]) -> Vec<(String, f64)> {
+fn replay_ceilings(history: &History, runs: &[&str]) -> Vec<(String, f64)> {
     if runs.is_empty() {
         return Vec::new();
     }
     let mut by_job: Vec<(String, Vec<f64>)> = Vec::new();
     for run in runs {
         let mut jobs: std::collections::BTreeMap<String, (i64, i64)> = std::collections::BTreeMap::new();
-        for t in wf_bucket::ci_db::tasks_in(sealed.path(), Some(run), None).unwrap_or_default() {
+        for t in ci_database::ci_db::tasks_in(history.path(), Some(run), None).unwrap_or_default() {
             let (hit, n) = jobs.entry(t.job).or_default();
             *hit += i64::from(t.outcome == "hit");
             *n += 1;
@@ -269,7 +270,7 @@ fn biggest(mut by_category: Vec<(Category, f64)>) -> Option<Category> {
 
 fn readings(profile: &RunProfile, resources: &[JobResources], steps: &[StepResources], overhead: Option<f64>, wall_median: Option<f64>, replay: &[(String, f64)], t: &Telemetry) -> Vec<Reading> {
     let mut out = Vec::new();
-    let named = |job: &str| cell(wf_bucket::job_name::job_name(job));
+    let named = |job: &str| cell(ci_database::job_name::job_name(job));
     if let Some(m) = wall_median.filter(|m| *m > 0.0) {
         let slower = (profile.wall_s / m - 1.0) * 100.0;
         out.push(Reading { signal: Signal::Wall, value: slower, shown: format!("{slower:+.0}%"), hint: String::new() });
@@ -355,7 +356,7 @@ fn idle_block(steps: &[StepResources], overhead: Option<f64>, overhead_median: O
     if !top.is_empty() {
         out.push_str("The five steps of the run with the most idle seconds (CPU under 25% of the samples over the step).\n\n| Step | Job | Idle | Share of the run's idle | Category |\n|---|---|---|---|---|\n");
         for s in top.iter().take(TOP_STEPS) {
-            out.push_str(&format!("| {} | {} | {} | {:.0}% | {} |\n", cell(&s.step), cell(wf_bucket::job_name::job_name(&s.job)), span(s.idle_s.round() as i64), share(s.idle_s, total), classify(&s.step).name()));
+            out.push_str(&format!("| {} | {} | {} | {:.0}% | {} |\n", cell(&s.step), cell(ci_database::job_name::job_name(&s.job)), span(s.idle_s.round() as i64), share(s.idle_s, total), classify(&s.step).name()));
         }
         out.push('\n');
     }
@@ -366,26 +367,26 @@ fn idle_block(steps: &[StepResources], overhead: Option<f64>, overhead_median: O
     out
 }
 
-/// The idle block and the action block of a comment; each is empty when the run has no step with samples over it, or no profile and no signal to act on. `sealed` is
+/// The idle block and the action block of a comment; each is empty when the run has no step with samples over it, or no profile and no signal to act on. `history` is
 /// the database of earlier runs (`None` when it cannot be read: the median and the ceilings are then left out and nothing else changes).
-pub(crate) fn section(sealed: Option<&Sealed>, t: &Telemetry) -> (String, String) {
+pub(crate) fn section(history: Option<&History>, t: &Telemetry) -> (String, String) {
     let key = t.profile.as_ref().and_then(|p| key_of(&p.workflow));
-    let past = match (sealed, key) {
+    let past = match (history, key) {
         (Some(s), Some(k)) => last_of(&s.past, k),
         _ => Vec::new(),
     };
-    section_over(sealed, t, &past)
+    section_over(history, t, &past)
 }
 
 /// `section` against the given earlier runs (oldest first): the previous run is judged against the runs before it, not against itself.
-pub(crate) fn section_over(sealed: Option<&Sealed>, t: &Telemetry, past: &[&Past]) -> (String, String) {
+pub(crate) fn section_over(history: Option<&History>, t: &Telemetry, past: &[&Past]) -> (String, String) {
     let runs: Vec<&str> = past.iter().map(|p| p.run.as_str()).collect();
     let overhead = overhead_share(t.step_rows.iter().filter_map(|r| Some((r.step.as_str(), r.duration_s? as f64))));
-    let past_overhead = sealed.map(|s| past_overheads(s, &runs)).unwrap_or_default();
+    let past_overhead = history.map(|s| past_overheads(s, &runs)).unwrap_or_default();
     let overhead_median = median(past_overhead.clone()).map(|m| (m, past_overhead.len()));
     let idle = idle_block(&t.steps, overhead, overhead_median);
     let Some(profile) = &t.profile else { return (idle, String::new()) };
-    let ceilings = sealed.map(|s| replay_ceilings(s, &runs)).unwrap_or_default();
+    let ceilings = history.map(|s| replay_ceilings(s, &runs)).unwrap_or_default();
     let replay: Vec<(String, f64)> = t
         .replay
         .iter()
@@ -441,7 +442,7 @@ mod tests {
         assert_eq!(actions.len(), RULES.len());
         assert!(actions.iter().all(|a| !a.is_empty()));
         assert!(Category::Install.lever().contains("make the dependency install a cache hit (`install-test-deps`) so each shard restores instead of installing"));
-        assert!(Category::Cache.lever().contains("a cache step over 60 s is not paying for itself: check the entry size of that cache"));
+        assert!(Category::Cache.lever().contains("package-cache restore time") && Category::Cache.lever().contains("blob transfer times"));
         assert!(RULES.iter().map(|r| r.action).chain([Category::Setup, Category::Install, Category::Teardown].map(Category::lever)).all(|a| !a.contains("merge") && !a.contains("fewer, longer")));
         assert!(rule(Signal::Replay).action.contains("skip the runner"));
     }
@@ -453,15 +454,16 @@ mod tests {
             ("Set up job", Category::Setup),
             ("Run ./.github/actions/setup-job", Category::Setup),
             ("Run ./.github/actions/install-test-deps", Category::Install),
+            ("Run ./.github/actions/chromium", Category::Install),
+            ("Run ./.github/actions/await-artifact", Category::Other),
             ("Run pnpm install --frozen-lockfile", Category::Install),
             ("Install wf", Category::Install),
             ("Run ./.github/actions/install-wf", Category::Install),
             ("Run apt-get install -y jq", Category::Install),
             ("Install Playwright browsers", Category::Install),
-            ("Run ./.github/actions/nx-cache", Category::Cache),
-            ("Run ./.github/actions/sccache-cache", Category::Cache),
+            ("Run ./.github/actions/configure-cache", Category::Cache),
+            ("Run ./.github/actions/package-cache", Category::Cache),
             ("Run ./.github/actions/playwright-cache", Category::Cache),
-            ("Run ./.github/actions/metro-cache", Category::Cache),
             ("Install ffmpeg", Category::Install),
             ("Start the Chromium install for the browser harness", Category::Install),
             ("How many machines per test stage", Category::Other),
@@ -479,7 +481,7 @@ mod tests {
             ("Build the images", Category::TestWait),
             ("Start the Android emulator", Category::E2eBoot),
             ("Start browser", Category::E2eBoot),
-            ("Post Run ./.github/actions/nx-cache", Category::Teardown),
+            ("Post Run ./.github/actions/configure-cache", Category::Teardown),
             ("Complete job", Category::Teardown),
             ("Run actions/checkout@v4", Category::Other),
             ("Capture the adapter", Category::Other),
@@ -493,7 +495,7 @@ mod tests {
     #[test]
     fn given_steps_with_overhead_when_the_share_is_taken_then_setup_install_and_teardown_count_and_tests_and_caches_do_not() {
         // Given 10 s of setup, 20 s of install, 10 s of teardown, 50 s of tests and 10 s of cache
-        let steps = [("Set up job", 10.0), ("Run pnpm install", 20.0), ("Complete job", 10.0), ("Flow tests", 50.0), ("Run ./.github/actions/nx-cache", 10.0)];
+        let steps = [("Set up job", 10.0), ("Run pnpm install", 20.0), ("Complete job", 10.0), ("Flow tests", 50.0), ("Run ./.github/actions/configure-cache", 10.0)];
         // When the share is taken, then 40 of 100 s are overhead, and no seconds give none
         assert_eq!(overhead_share(steps.into_iter()), Some(40.0));
         assert_eq!(overhead_share(std::iter::empty()), None);

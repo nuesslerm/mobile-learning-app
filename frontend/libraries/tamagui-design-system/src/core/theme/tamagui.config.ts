@@ -54,6 +54,9 @@ const controlSize = (step: '2' | '3' | '4' | '5' | '6') => ({
   px: { height: v4Tokens.size[step] - 2, icon: v4Fonts.body.size[step], square: v4Tokens.size[step] - 2 },
 });
 
+// A shorthand wins over a variant of its name: with `grow` (flexGrow) in the list, the skin's `<Text grow>` took no width.
+const { grow: _flexGrow, ...ownShorthands } = shorthands;
+
 export const tamaguiConfig = createTamagui({
   sizing: {
     default: 'md',
@@ -61,7 +64,7 @@ export const tamaguiConfig = createTamagui({
     sizes: { md: controlSize('4'), '2': controlSize('2'), '3': controlSize('3'), '4': controlSize('4'), '5': controlSize('5'), '6': controlSize('6') },
   },
   media: v4Media,
-  shorthands,
+  shorthands: ownShorthands,
   settings: v4Settings,
   tokens: {
     space: merged(tokens.space, v4Tokens.space),

@@ -1,6 +1,6 @@
 use clap::Parser;
-use reporting_core::application::Intervals;
 use reporting_core::domain::prune::StoragePolicy;
+use reporting_core::domain::schedule::Intervals;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -110,5 +110,5 @@ impl Config {
 }
 
 fn find_repo_root(start: &std::path::Path) -> PathBuf {
-    start.ancestors().find(|dir| dir.join("pnpm-workspace.yaml").exists()).unwrap_or(start).to_path_buf()
+    start.ancestors().find(|dir| dir.join(".git").exists()).unwrap_or(start).to_path_buf()
 }

@@ -1,12 +1,15 @@
 //! The help text of every command `wf` serves itself, hand-maintained under `help/` (the crates that serve a command own its text: `wf rca ask`,
 //! `wf rca plan` and `wf rca ladder` are in `clis/rca`, `wf android` and `wf browser` in `clis/wf-harness`, `wf bench cli` in `clis/wf-bench`, `wf ci` is in `clis/pipeline`,
-//! `wf cache` in `clis/wf-bucket`, `wf secret` in `clis/secrets` but `secret login`, which is in `clis/wf-login`, `ship` in `clis/deploy`, `vm` in `clis/deploy` but
+//! `wf cache` in `clis/build-cache`, `wf secret` in `clis/secrets` but `secret login`, which is in `clis/wf-login`, `ship` in `clis/deploy`, `vm` in `clis/deploy` but
 //! `vm exec` and `vm net resolve`, which are in `clis/wf-tailnet`, `repo bundle` in `clis/pipeline`); `clis/wf/tests/flow/surface.rs` checks every
 //! crate's table against the binary. `(command path, bare invocation prints the help to stderr and exits 1, help text)`.
 pub const HELP: &[(&str, bool, &str)] = &[
     ("", true, include_str!("help/wf.txt")),
     ("test", false, include_str!("help/wf__test.txt")),
-    ("fuzzer", true, include_str!("help/wf__fuzzer.txt")),
+    ("ui", true, include_str!("help/wf__ui.txt")),
+    ("ui chart", false, include_str!("help/wf__ui__chart.txt")),
+    ("ui crawl", true, include_str!("help/wf__ui__crawl.txt")),
+    ("ui fuzz", true, include_str!("help/wf__ui__fuzz.txt")),
     ("content", true, include_str!("help/wf__content.txt")),
     ("check", false, include_str!("help/wf__check.txt")),
     ("perf", true, include_str!("help/wf__perf.txt")),

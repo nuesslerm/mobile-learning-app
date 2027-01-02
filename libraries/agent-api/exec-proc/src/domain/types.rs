@@ -91,8 +91,10 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 
 /// The actions that stay open and take a thread of their own at the executor.
 pub const LONG: &[&str] = &[SESSION_OPEN];
-/// The longest line `session_send` writes, and the most sessions one executor keeps open at once.
+/// Stdin and non-image bytes retain the ordinary line limit.
 pub const SESSION_LINE_MAX: usize = 1 << 20;
+/// Leave room for the envelope in a 16 MiB WebSocket frame.
+pub const SESSION_PROMPT_MAX: usize = 15 << 20;
 pub const SESSIONS_MAX: usize = 64;
 /// What an agent CLI is started with by `session_open`, by program: the arguments are the CLI's own. The caller adds only the per-session flags of
 /// `SESSION_FLAGS`, each checked.
@@ -103,7 +105,7 @@ pub const SESSION_ARGS: [(&str, &[&str]); 3] = [
 ];
 /// The flags a caller may add to a session's CLI, by program, each with one value: Claude Code's conversation (a new id, or one to resume), its permission
 /// mode, its model, effort level, tool servers and the inline Fast setting.
-pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config", "--settings", "--effort"])];
+pub const SESSION_FLAGS: [(&str, &[&str]); 3] = [("codex", &[]), ("opencode", &[]), ("claude", &["--session-id", "--resume", "--permission-mode", "--model", "--mcp-config", "--settings", "--effort", "--tools"])];
 /// The permission modes `--permission-mode` may name, and the longest value a flag may carry.
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "bypassPermissions", "plan", "dontAsk", "auto"];
 pub const SESSION_FLAG_VALUE_MAX: usize = 16 * 1024;
@@ -182,7 +184,7 @@ pub const ACTIONS: &[Action] = &[
         properties: &[
             Property { name: "session", kind: "string", about: "An id the caller chooses, for session_send to name (1 to 128 characters, not in use)" },
             Property { name: "program", kind: "string", about: "One of the agent CLIs that run as a session: codex, claude, opencode" },
-            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model, --mcp-config, --settings for the inline Fast toggle and --effort" },
+            Property { name: "args", kind: "array", about: "Flags and their values for the CLI, from the program's list: claude takes --session-id or --resume (a UUID), --permission-mode, --model, --mcp-config, --settings for the inline Fast toggle and --effort, or --tools with an empty value to disable all tools" },
             Property { name: "cwd", kind: "string", about: "Directory relative to the workspace root" },
         ],
         required: &["session", "program"],
@@ -475,7 +477,11 @@ impl SessionOpen {
     /// The arguments the CLI is started with: its own, then the caller's flags.
     pub fn argv(&self) -> Vec<String> {
         let own = SESSION_ARGS.iter().find(|(p, _)| *p == self.program).map_or(&[][..], |(_, a)| a);
-        own.iter().map(|a| a.to_string()).chain(self.args.iter().cloned()).collect()
+        let mut argv: Vec<_> = own.iter().map(|a| a.to_string()).chain(self.args.iter().cloned()).collect();
+        if self.args.chunks_exact(2).any(|pair| pair[0] == "--tools") {
+            argv.push("--strict-mcp-config".into());
+        }
+        argv
     }
 }
 
@@ -504,6 +510,7 @@ fn check_session_flags(program: &str, given: &[String]) -> ExecResult<()> {
             "--session-id" | "--resume" => is_uuid(value),
             "--permission-mode" => PERMISSION_MODES.contains(&value),
             "--settings" => value == r#"{"fastMode":true}"#,
+            "--tools" => value.is_empty(),
             "--effort" => matches!(value, "low" | "medium" | "high" | "xhigh" | "max"),
             "--model" => !value.is_empty() && value.len() <= 128 && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c)),
             _ => value.len() <= SESSION_FLAG_VALUE_MAX && serde_json::from_str::<Value>(value).is_ok_and(|v| v.is_object()),
@@ -511,6 +518,9 @@ fn check_session_flags(program: &str, given: &[String]) -> ExecResult<()> {
         if !fine {
             return Err(ExecError::invalid_args(format!("the value of {flag} is not acceptable")));
         }
+    }
+    if seen.contains(&"--tools") && seen.contains(&"--mcp-config") {
+        return Err(ExecError::invalid_args("a tool-free session cannot load MCP servers"));
     }
     if seen.contains(&"--session-id") && seen.contains(&"--resume") {
         return Err(ExecError::invalid_args("--session-id and --resume name the conversation twice"));
@@ -532,11 +542,61 @@ pub struct SessionSend {
     pub line: String,
 }
 
+fn image_prompt_fits(line: &str) -> bool {
+    let Ok(request) = SessionHttp::parse(line) else { return false };
+    let route = request.path.split('?').next().unwrap_or_default();
+    let session = route.strip_prefix("/session/").and_then(|path| path.strip_suffix("/prompt_async"));
+    if request.method != "POST" || !session.is_some_and(|id| !id.is_empty() && !id.contains('/')) {
+        return false;
+    }
+    let Some(body) = request.body else { return false };
+    let Some(parts) = body["parts"].as_array() else { return false };
+    let images: usize = parts.iter().filter_map(|part| {
+        let mime = part["mime"].as_str()?;
+        if part["type"] != "file" || !matches!(mime, "image/png" | "image/jpeg" | "image/webp") {
+            return None;
+        }
+        let bytes = part["url"].as_str()?.strip_prefix(&format!("data:{mime};base64,"))?;
+        bytes.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=')).then_some(bytes.len())
+    }).sum();
+    line.len().saturating_sub(images) <= SESSION_LINE_MAX
+}
+
+/// Only Claude user image blocks may exceed the ordinary stdin budget.
+pub fn claude_image_prompt_fits(line: &str) -> bool {
+    if line.len() > SESSION_PROMPT_MAX || line.contains('\n') {
+        return false;
+    }
+    let Ok(value) = serde_json::from_str::<Value>(line) else { return false };
+    if value["type"] != "user" || value["message"]["role"] != "user" {
+        return false;
+    }
+    let Some(parts) = value["message"]["content"].as_array() else { return false };
+    let mut image_bytes = 0;
+    for part in parts.iter().filter(|part| part["type"] == "image") {
+        let source = &part["source"];
+        if source["type"] != "base64" || !matches!(source["media_type"].as_str(), Some("image/png" | "image/jpeg" | "image/webp")) {
+            return false;
+        }
+        let Some(data) = source["data"].as_str() else { return false };
+        let payload = data.trim_end_matches('=');
+        if payload.is_empty() || data.len() % 4 != 0 || data.len() - payload.len() > 2
+            || !payload.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/')) {
+            return false;
+        }
+        image_bytes += data.len();
+    }
+    image_bytes > 0 && line.len().saturating_sub(image_bytes) <= SESSION_LINE_MAX
+}
+
 impl SessionSend {
     pub fn parse(args: &Value) -> ExecResult<SessionSend> {
         let line = string(args, "line")?;
-        if line.len() > SESSION_LINE_MAX || line.contains('\n') {
+        if line.contains('\n') {
             return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes")));
+        }
+        if line.len() > SESSION_PROMPT_MAX || (line.len() > SESSION_LINE_MAX && !image_prompt_fits(&line) && !claude_image_prompt_fits(&line)) {
+            return Err(ExecError::invalid_args(format!("`line` is one line of at most {SESSION_LINE_MAX} bytes, up to {SESSION_PROMPT_MAX} with inline prompt images")));
         }
         Ok(SessionSend { session: string(args, "session")?, line })
     }
@@ -738,6 +798,15 @@ mod tests {
     }
 
     #[test]
+    fn given_a_tool_free_claude_turn_when_started_then_no_builtin_or_configured_tools_can_load() {
+        let open = |args: Value| SessionOpen::parse(&json!({"session":"s","program":"claude","args":args}));
+        let argv = open(json!(["--tools", ""])).unwrap().argv();
+        assert!(argv.ends_with(&["--tools".into(), "".into(), "--strict-mcp-config".into()]));
+        assert!(open(json!(["--tools","Bash"])).is_err());
+        assert!(open(json!(["--tools","","--mcp-config","{}"])).is_err());
+    }
+
+    #[test]
     fn given_a_session_open_request_when_parsed_then_the_cli_keeps_its_own_arguments_and_only_the_listed_flags_with_good_values_are_added() {
         // Given a claude session with a new conversation, a mode, a model and a tool server
         let id = "6b0b2f0e-6d0e-4a0a-9a52-8d54b4b9a4de";
@@ -895,6 +964,51 @@ mod tests {
         assert_eq!(sent.line, "{\"id\":1}");
         assert!(two_lines.code == Code::InvalidArgs && two_lines.message.contains("one line"));
         assert_eq!(LONG, [SESSION_OPEN]);
+    }
+
+    #[test]
+    fn given_two_claude_screenshots_when_sending_then_only_valid_inline_image_data_is_exempt() {
+        let image = |n: usize| json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"AQID".repeat(n / 4)}});
+        let prompt = |parts: Value| json!({"type":"user","message":{"role":"user","content":parts}});
+        let send = |body: Value| SessionSend::parse(&json!({"session":"s1","line":body.to_string()}));
+        let pair = prompt(json!([{"type":"text","text":"new view"}, image(550_000), image(561_000)]));
+        assert!(send(pair.clone()).is_ok());
+        for (path, bad) in [
+            ("/message/role", "assistant"),
+            ("/message/content/1/source/media_type", "text/plain"),
+            ("/message/content/1/source/type", "url"),
+            ("/message/content/1/source/data", &"???=".repeat(137_500)),
+        ] {
+            let mut changed = pair.clone();
+            *changed.pointer_mut(path).unwrap() = json!(bad);
+            assert!(send(changed).is_err());
+        }
+        assert!(send(prompt(json!([image(512),{"type":"text","text":"x".repeat(SESSION_LINE_MAX)}]))).is_err());
+        assert!(!claude_image_prompt_fits(&"A".repeat(SESSION_PROMPT_MAX + 1)));
+    }
+
+    #[test]
+    fn given_a_large_window_capture_when_sending_a_prompt_then_only_image_bytes_get_a_bounded_allowance() {
+        let image = |n: usize| json!({"type":"file","mime":"image/png","url":format!("data:image/png;base64,{}", "AQID".repeat(n / 4))});
+        let send = |path, parts: Value| {
+            let line = json!({"id":7,"method":"POST","path":path,"body":{"parts":parts}}).to_string();
+            SessionSend::parse(&json!({"session":"s1","line":line}))
+        };
+        let prompt = "/session/s1/prompt_async?directory=/work";
+        let pair = json!([image(710_000), image(800_000)]);
+        assert!(send(prompt, pair.clone()).is_ok());
+        assert!(send("/session/s1/message", pair).is_err());
+        assert!(send(prompt, json!([image(512), {"type":"text","text":"x".repeat(SESSION_LINE_MAX)}])).is_err());
+        assert!(send(prompt, json!([image(16 << 20)])).is_err());
+        assert!(SessionSend::parse(&json!({"session":"s1","line":"x".repeat(SESSION_LINE_MAX+1)})).is_err());
+    }
+
+    #[test]
+    fn given_multiple_lines_when_sending_plain_text_then_the_recorded_refusal_is_preserved() {
+        let input = json!({"session":"s1", "line":"first\nsecond"});
+        let error = SessionSend::parse(&input).unwrap_err();
+        assert_eq!(error.code, Code::InvalidArgs);
+        assert_eq!(error.message, "`line` is one line of at most 1048576 bytes");
     }
 
     #[test]

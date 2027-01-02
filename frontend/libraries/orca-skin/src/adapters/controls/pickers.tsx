@@ -204,7 +204,7 @@ export function Chip(props: ChipProps) {
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={small ? 14 : 16} tone={props.selected ? 'onAccent' : 'default'} /> : null}
-      <Text style={{ fontSize: small ? 12 : 14, color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
+      <Text style={{ fontSize: small ? 12 : 14, fontWeight: props.strong ? '600' : '400', color: props.selected ? colors.onAccent : colors.textPrimary }}>{props.label}</Text>
     </Pressable>
   );
 }
@@ -212,7 +212,7 @@ export function Chip(props: ChipProps) {
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', padding: 3, gap: 2 },
   item: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: 9 },
-  stretch: { flexGrow: 1 },
+  stretch: { flexGrow: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 6 },
   hug: { flexDirection: 'row' },
   label: { fontSize: 13, fontWeight: '600' },
   chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: homeRadii.pill, borderWidth: StyleSheet.hairlineWidth },

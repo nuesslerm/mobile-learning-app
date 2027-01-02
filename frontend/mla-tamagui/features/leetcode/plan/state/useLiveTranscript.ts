@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { errorStatus } from '../../domain/voiceEditIdentity';
-import { useLeetCodePorts } from '../../state/ports';
+import { useLeetCode } from '../../state/useCases';
 import { useVoiceRecording } from '../../state/useVoiceRecording';
 
 const DEFAULT_CHUNK_MS = 1500;
@@ -39,7 +39,7 @@ export function useLiveTranscript({
   const { startRecording, stopRecording } = useVoiceRecording();
   const [listening, setListening] = useState(false);
   const [text, setText] = useState('');
-  const { voice } = useLeetCodePorts();
+  const { run } = useLeetCode();
   const [wallTimes, setWallTimes] = useState<number[]>([]);
 
   const listeningRef = useRef(false);
@@ -94,28 +94,31 @@ export function useLiveTranscript({
       transcriptChars: number | null,
       error: string | null
     ) => {
-      void voice.sendEditStats({
-        editId,
-        source: 'plan-voice',
-        route: 'transcribe-chunk',
-        chunkIndex: index,
-        problemId: null,
-        platform: Platform.OS,
-        transcribeWallMs: wallMs,
-        planWallMs: null,
-        postConfirmWaitMs: null,
-        speculativeHit: false,
-        localFastPath: false,
-        outcome: error === null ? 'auto' : 'error',
-        pickedIndex: null,
-        alternatives: 0,
-        transcriptChars,
-        codeCharsBefore: 0,
-        codeCharsAfter: null,
-        error: error === null ? null : error.slice(0, 300),
+      void run({
+        kind: 'ReportEdit',
+        row: {
+          editId,
+          source: 'plan-voice',
+          route: 'transcribe-chunk',
+          chunkIndex: index,
+          problemId: null,
+          platform: Platform.OS,
+          transcribeWallMs: wallMs,
+          planWallMs: null,
+          postConfirmWaitMs: null,
+          speculativeHit: false,
+          localFastPath: false,
+          outcome: error === null ? 'auto' : 'error',
+          pickedIndex: null,
+          alternatives: 0,
+          transcriptChars,
+          codeCharsBefore: 0,
+          codeCharsAfter: null,
+          error: error === null ? null : error.slice(0, 300),
+        },
       });
     },
-    [editId, voice]
+    [editId, run]
   );
 
   const cutChunk = useCallback(async (): Promise<void> => {
@@ -142,12 +145,9 @@ export function useLiveTranscript({
       Logger.withMetadata({ chunkIndex: index, editId }).info(
         'live_transcript.chunk.sent'
       );
-      const pending = voice.transcribe({
-        audioUri: clip.uri,
-        mimeType: clip.mimeType,
-        filename: `${editId}-${index}.${ext}`,
-        editId,
-        chunkIndex: index,
+      const pending = run({
+        kind: 'TranscribeClip',
+        clip: { audioUri: clip.uri, mimeType: clip.mimeType, filename: `${editId}-${index}.${ext}`, editId, chunkIndex: index },
       })
         .then((res) => {
           Logger.withMetadata({
@@ -184,7 +184,7 @@ export function useLiveTranscript({
     recordChunkStat,
     startRecording,
     stopRecording,
-    voice,
+    run,
   ]);
 
   const start = useCallback(async () => {

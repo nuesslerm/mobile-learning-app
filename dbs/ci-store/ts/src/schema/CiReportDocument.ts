@@ -6,6 +6,7 @@ import { ciReportPeriodSchema } from './CiReportPeriod';
 import { ciReportRunSchema } from './CiReportRun';
 import { ciStepAggregateSchema } from './CiStepAggregate';
 import { ciTestsReportSchema } from './CiTestsReport';
+import { ciTracesReportSchema } from './CiTracesReport';
 
 export const ciReportDocumentSchema = z.object({
   schema: z.number(),
@@ -19,5 +20,6 @@ export const ciReportDocumentSchema = z.object({
   uncovered: z.array(z.string()).optional(),
   tests: ciTestsReportSchema.optional(),
   compiler: z.array(ciCompilerPointSchema).optional(),
+  traces: ciTracesReportSchema.optional(),
 });
 export type CiReportDocument = z.infer<typeof ciReportDocumentSchema>;

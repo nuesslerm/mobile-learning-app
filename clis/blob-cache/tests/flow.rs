@@ -1,20 +1,16 @@
 //! The cache against a directory store and against a loopback bucket behind a PAR URL, by one contract; plus the write guard,
 //! the kinds table and the purity of the domain.
-#[path = "flow/app_build.rs"]
-mod app_build;
 #[path = "flow/http_store.rs"]
 mod http_store;
 #[path = "flow/par_fake.rs"]
 mod par_fake;
-#[path = "flow/pnpm.rs"]
-mod pnpm;
 #[path = "flow/s3_fake.rs"]
 mod s3_fake;
 #[path = "flow/stores.rs"]
 mod stores;
 
 use blob_cache::infrastructure::{DirStore, OciParStore};
-use blob_cache::domain::{write_allowed, Budget, Degraded, Generation, Key, Kind, Pins, Refusal, WriteFacts};
+use blob_cache::domain::{write_allowed, Budget, Degraded, Generation, Key, Kind, Refusal, Tool, WriteFacts};
 use blob_cache::ports::{BlobStore, PutOutcome, StoreError};
 use blob_cache::{Cache, Put, Skip, Writes};
 use cli_http::Via;
@@ -90,12 +86,12 @@ fn contract<S: BlobStore>(healthy: S, broken: S) {
 
     // When the generation is bumped, Then readers move to a new empty namespace and nothing is deleted
     let mut cache = Cache::open(store.clone(), committed.clone(), Writes::Allowed);
-    let old = cache.key(Kind::Nx, "abc123").unwrap();
+    let old = cache.key(Kind::Targets, "abc123").unwrap();
     assert_eq!((cache.generation(), cache.put(&old, b"result", true)), (Generation(0), Put::Stored));
     assert_eq!(cache.get(&old), Some(b"result".to_vec()));
     assert_eq!(cache.purge(), Ok(Generation(1)));
     let reopened = Cache::open(store.clone(), committed.clone(), Writes::Allowed);
-    let moved = reopened.key(Kind::Nx, "abc123").unwrap();
+    let moved = reopened.key(Kind::Targets, "abc123").unwrap();
     assert_eq!((reopened.generation(), moved.as_str(), reopened.get(&moved)), (Generation(1), "nx/g1/abc123", None));
     assert_eq!(store.get(&old), Ok(Some(b"result".to_vec())));
 
@@ -107,7 +103,7 @@ fn contract<S: BlobStore>(healthy: S, broken: S) {
 
     // When the store cannot be reached, Then a read is cold, the breaker opens, and nothing more is sent
     let down = Cache::with_generation(broken.clone(), committed.clone(), Writes::Allowed, Generation(0));
-    let lost = down.key(Kind::Nx, "abc123").unwrap();
+    let lost = down.key(Kind::Targets, "abc123").unwrap();
     assert!(matches!(broken.get(&lost), Err(StoreError::Unreachable(_))));
     assert_eq!((down.get(&lost), down.degraded()), (None, Some(Degraded::Unreachable)));
     assert_eq!(down.put(&lost, b"x", true), Put::Skipped(Skip::Degraded(Degraded::Unreachable)));
@@ -153,7 +149,7 @@ fn given_a_directory_store_when_the_contract_runs_then_every_case_holds() {
 
     // Then two writers racing for one key are told apart, one Stored and one Exists
     let race = Arc::new(DirStore::new(dir.join("race")));
-    let k = key(Kind::Nx, 0, "contested");
+    let k = key(Kind::Targets, 0, "contested");
     let outcomes: Vec<_> = (0..8).map(|i| {
         let (race, k) = (race.clone(), k.clone());
         std::thread::spawn(move || race.put(&k, format!("writer {i}").as_bytes(), true).unwrap())
@@ -183,7 +179,7 @@ fn given_a_loopback_bucket_when_the_contract_runs_over_a_par_url_then_every_case
     // When the bucket answers 403, 503 and 404 to the same key
     let fake = ParFake::start();
     let store = OciParStore::new(&fake.url, Some(&fake.url)).via(Via::Direct);
-    let k = key(Kind::Nx, 0, "status");
+    let k = key(Kind::Targets, 0, "status");
     fake.answer_all_with(Some(403));
     let credential = (store.get(&k), store.put(&k, b"x", false));
     fake.answer_all_with(Some(503));
@@ -202,7 +198,7 @@ fn given_a_loopback_bucket_when_the_contract_runs_over_a_par_url_then_every_case
     // When the bucket fails one request in transit of the store's reads and writes (a 503, then served normally), Then the request is asked again and succeeds
     let fake = ParFake::start();
     let store = OciParStore::new(&fake.url, Some(&fake.url)).via(Via::Direct);
-    let k = key(Kind::Nx, 0, "blip");
+    let k = key(Kind::Targets, 0, "blip");
     assert_eq!(store.put(&k, b"kept", false), Ok(PutOutcome::Stored));
     fake.fail_next(1, 503);
     let read = store.get(&k);
@@ -243,8 +239,8 @@ fn when_two_puts_are_refused_the_quota_warning_is_one_stderr_line_only_for_the_q
             _ => fake.answer_all_with_body(503, ""),
         }
         let cache = Cache::with_generation(OciParStore::new(&fake.url, Some(&fake.url)).via(Via::Direct), Budget::committed().clone(), Writes::Allowed, Generation(0));
-        cache.put(&key(Kind::Nx, 0, "a"), b"x", false);
-        cache.put(&key(Kind::Nx, 0, "b"), b"y", false);
+        cache.put(&key(Kind::Targets, 0, "a"), b"x", false);
+        cache.put(&key(Kind::Targets, 0, "b"), b"y", false);
         eprintln!("STATS {}", cache.stats().to_json());
         return;
     }
@@ -270,7 +266,7 @@ fn given_a_full_tenancy_when_a_put_is_rejected_with_storage_quota_exceeded_then_
     let cache = Cache::with_generation(OciParStore::new(&fake.url, Some(&fake.url)).via(Via::Direct), Budget::committed().clone(), Writes::Allowed, Generation(0));
 
     // When two entries are put
-    let outcomes = [cache.put(&key(Kind::Nx, 0, "a"), b"x", false), cache.put(&key(Kind::Nx, 0, "b"), b"y", false)];
+    let outcomes = [cache.put(&key(Kind::Targets, 0, "a"), b"x", false), cache.put(&key(Kind::Targets, 0, "b"), b"y", false)];
 
     // Then both are refused without cooling the cache, and the run's stats say how many hit the quota
     assert!(outcomes.iter().all(|put| matches!(put, Put::Skipped(Skip::Rejected))), "{outcomes:?}");
@@ -283,7 +279,7 @@ fn given_a_full_tenancy_when_a_put_is_rejected_with_storage_quota_exceeded_then_
 
     // And an ordinary refusal of another status is not counted as the quota, but is a dropped put with its own status
     fake.answer_all_with(Some(409));
-    cache.put(&key(Kind::Nx, 0, "c"), b"z", false);
+    cache.put(&key(Kind::Targets, 0, "c"), b"z", false);
     let after = cache.stats().to_json();
     assert_eq!(after["quotaExceeded"], serde_json::json!(2));
     assert_eq!((after["lastFailure"].clone(), after["droppedPuts"].clone()), (serde_json::json!({ "class": "rejected", "status": 409 }), serde_json::json!(3)));
@@ -296,7 +292,7 @@ fn given_a_read_only_run_when_a_put_is_wanted_then_it_is_not_counted_as_a_droppe
     let cache = Cache::with_generation(OciParStore::new(&fake.url, None).via(Via::Direct), Budget::committed().clone(), Writes::ReadOnly("dirty".into()), Generation(0));
 
     // When a put is wanted, Then nothing is sent and no write is counted as dropped
-    assert!(matches!(cache.put(&key(Kind::Nx, 0, "a"), b"x", false), Put::Skipped(Skip::ReadOnly)));
+    assert!(matches!(cache.put(&key(Kind::Targets, 0, "a"), b"x", false), Put::Skipped(Skip::ReadOnly)));
     assert_eq!(cache.stats().to_json()["droppedPuts"], serde_json::json!(0));
     assert!(cache.stats().last_failure.is_none());
 }
@@ -310,14 +306,14 @@ fn given_a_run_that_spent_its_request_budget_when_its_writes_are_verified_then_n
         DirStore::new(dir.clone()),
         budget(|b| {
             b["requestsPerRun"] = serde_json::json!(2);
-            b["kinds"]["nx"]["maxEntryBytes"] = serde_json::json!(4);
+            b["kinds"]["targets"]["maxEntryBytes"] = serde_json::json!(4);
         }),
         Writes::Allowed,
         Generation(0),
     );
-    assert!(matches!(cache.put(&key(Kind::Nx, 0, "a"), b"x", false), Put::Stored));
-    assert!(matches!(cache.put(&key(Kind::Nx, 0, "b"), b"y", false), Put::Stored));
-    assert!(matches!(cache.put(&key(Kind::Nx, 0, "big"), b"too large", false), Put::Skipped(Skip::TooLarge)));
+    assert!(matches!(cache.put(&key(Kind::Targets, 0, "a"), b"x", false), Put::Stored));
+    assert!(matches!(cache.put(&key(Kind::Targets, 0, "b"), b"y", false), Put::Stored));
+    assert!(matches!(cache.put(&key(Kind::Targets, 0, "big"), b"too large", false), Put::Skipped(Skip::TooLarge)));
 
     // When the writes are verified
     let seeded = cache.verify_written().unwrap();
@@ -331,8 +327,8 @@ fn given_a_run_that_spent_its_request_budget_when_its_writes_are_verified_then_n
 #[test]
 fn given_the_facts_of_a_checkout_when_writing_is_decided_then_only_a_clean_trunk_commit_on_the_pinned_tools_may_write() {
     // Given a clean checkout of a commit on origin/dev, on the pinned node and pnpm
-    let pins = Pins { node: Some("22.22.0".into()), pnpm: Some("11.5.2".into()) };
-    let clean = WriteFacts { changed: vec![], head_on_origin_dev: Some(true), node: Some("v22.22.0".into()), pnpm: Some("11.5.2".into()), pins };
+    let tool = |name: &str, found: &str, pinned: &str| Tool { name: name.into(), found: Some(found.into()), pinned: Some(pinned.into()) };
+    let clean = WriteFacts { changed: vec![], head_on_origin_dev: Some(true), tools: vec![tool("node", "v22.22.0", "22.22.0"), tool("pnpm", "11.5.2", "11.5.2")] };
     let with = |change: &dyn Fn(&mut WriteFacts)| {
         let mut facts = clean.clone();
         change(&mut facts);
@@ -345,28 +341,28 @@ fn given_the_facts_of_a_checkout_when_writing_is_decided_then_only_a_clean_trunk
     assert_eq!((dirty.reason(), dirty.to_string()), ("dirty", "dirty: the work tree has changes: ?? scratch.txt".to_string()));
     assert_eq!(with(&|f| f.head_on_origin_dev = Some(false)), Err(Refusal::OffDev));
     assert_eq!(with(&|f| f.head_on_origin_dev = None), Err(Refusal::OffDev));
-    assert_eq!(with(&|f| f.node = Some("24.13.1".into())).unwrap_err().to_string(), "tools-unpinned: node 24.13.1 is not the pinned 22.22.0");
-    assert_eq!(with(&|f| f.pnpm = None).unwrap_err().to_string(), "tools-unpinned: pnpm is not installed");
-    assert_eq!(with(&|f| f.pins.node = None).unwrap_err().to_string(), "tools-unpinned: mise.toml pins no node");
+    assert_eq!(with(&|f| f.tools[0].found = Some("24.13.1".into())).unwrap_err().to_string(), "tools-unpinned: node 24.13.1 is not the pinned 22.22.0");
+    assert_eq!(with(&|f| f.tools[1].found = None).unwrap_err().to_string(), "tools-unpinned: pnpm is not installed");
+    assert_eq!(with(&|f| f.tools[0].pinned = None).unwrap_err().to_string(), "tools-unpinned: mise.toml pins no node");
     assert_eq!(with(&|f| { f.changed = vec!["M a".into()]; f.head_on_origin_dev = Some(false) }).unwrap_err().reason(), "dirty");
 }
 
 #[test]
 fn given_the_kinds_when_keys_and_budget_rows_are_built_then_they_follow_the_plan_and_the_json() {
-    // Given the committed budget, When a key is built for each kind, Then it is <kind>/g<generation>/<name>
-    assert_eq!(key(Kind::Nx, 3, "9f2c").as_str(), "nx/g3/9f2c");
-    assert_eq!(key(Kind::Pnpm, 0, "store-v11.tar.gz").as_str(), "pnpm/g0/store-v11.tar.gz");
+    // Given the committed budget, When a key is built for each kind, Then it is <prefix>/g<generation>/<name>
+    assert_eq!(key(Kind::Targets, 3, "9f2c").as_str(), "nx/g3/9f2c");
+    assert_eq!(key(Kind::Compiler, 0, "a1b2").as_str(), "sccache/g0/a1b2");
     assert_eq!(Key::generation_pointer().as_str(), "meta/generation");
     for bad in ["", ".hidden", "..", "a/b", "a b", &"x".repeat(201)] {
-        assert!(Key::new(Kind::Nx, Generation(0), bad).is_err(), "{bad:?} is not a blob name");
+        assert!(Key::new(Kind::Targets, Generation(0), bad).is_err(), "{bad:?} is not a blob name");
     }
 
-    // Then the expiry days are the lifecycle rules of the plan and every kind has its prefix round trip and a row
-    assert_eq!(Kind::ALL.map(|k| (k.prefix(), k.ttl_days())), [("nx", 14), ("pnpm", 60), ("probe", 1), ("sccache", 7), ("metro", 14)]);
-    assert!(Kind::ALL.iter().all(|k| Kind::from_prefix(k.prefix()) == Some(*k) && Budget::committed().max_entry_bytes(*k) > 0));
+    // Then the expiry days are the lifecycle rules of the plan and every kind is found by its name and has a row
+    assert_eq!(Kind::ALL.map(|k| (k.name(), k.prefix(), k.ttl_days())), [("targets", "nx", 14), ("compiler", "sccache", 7), ("probe", "probe", 1)]);
+    assert!(Kind::ALL.iter().all(|k| Kind::named(k.name()) == Some(*k) && Budget::committed().max_entry_bytes(*k) > 0));
     assert_eq!(Budget::committed().requests_per_month, 50_000);
     let text = include_str!("../data/budget.json");
-    assert!(Budget::parse(&text.replace("\"probe\"", "\"wf\"")).is_err(), "a row for a kind that does not exist, and none for probe");
+    assert!(Budget::parse(&text.replace("\"probe\": {", "\"wf\": {")).is_err(), "a row for a kind that does not exist, and none for probe");
 
     // And the generation pointer: absent or unreadable is 0, a number is itself, and a purge makes it one higher
     assert_eq!([None, Some(&b"garbage"[..]), Some(&b" 7\n"[..])].map(Generation::parse), [Generation(0), Generation(0), Generation(7)]);
@@ -415,7 +411,7 @@ fn given_a_slow_store_when_the_run_reads_writes_and_checks_then_each_operation_r
     let _ = std::fs::remove_dir_all(&dir);
     let delay = std::time::Duration::from_millis(20);
     let cache = Cache::with_generation(Slow(DirStore::new(dir.join("store")), delay), Budget::committed().clone(), Writes::Allowed, Generation(0));
-    let k = key(Kind::Nx, 0, "timed");
+    let k = key(Kind::Targets, 0, "timed");
 
     // When the run misses, writes, hits and checks existence once each
     assert!(cache.get(&k).is_none());

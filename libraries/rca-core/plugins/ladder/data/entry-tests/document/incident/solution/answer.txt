@@ -1,0 +1,5 @@
+- Start: 22:11
+- End: 22:29
+- Duration: 18 minutes
+- Cause: The disk that holds the uploads, /var/lib/uploads, was full.
+- Effect: 84 upload requests failed.

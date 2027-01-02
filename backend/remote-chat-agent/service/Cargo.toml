@@ -5,10 +5,12 @@ edition = "2021"
 publish = false
 
 # The flow tests replay the recorded benchmark sessions (tests/flow/harness.rs) and the contract crates' recorded exchanges
-# (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because Nx
+# (tests/flow/contracts.rs). Each crate's directory is named: a wildcard over the crates would leave them out of the hash, because the build engine
 # drops the crate projects from a glob that spans them. `agent_threads` (tests/flow/agent_threads.rs) runs the real `rca-exec` binary, built from
-# the clis workspace, so a change to it reruns the flow: `uses` declares the edge no `cargo -p` of a package script does.
+# the clis workspace, so a change to it reruns the flow: `uses` declares the edge no manifest does.
+# `log_lines` is a test binary of its own, because it reads the subscriber of the whole process.
 [package.metadata.flow]
+tools = ["browser"]
 uses = ["rca-exec"]
 inputs = [
   "../tests/bench/fixtures/**",
@@ -44,6 +46,9 @@ name = "rca-service"
 path = "src/main.rs"
 
 [dependencies]
+subtle = "2.6.1"
+telemetry = { version = "0.1.7", registry = "mla" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 uuid.workspace = true
 agent-api-attachments = { version = "0.1", registry = "mla" }
 async-trait.workspace = true
@@ -63,7 +68,8 @@ tower-http.workspace = true
 tower_governor.workspace = true
 tracing.workspace = true
 url.workspace = true
-rca-ladder = { version = "0.1", registry = "mla" }
+model-sources = { version = "0.1", registry = "mla" }
+rca-ladder = { version = "0.2", registry = "mla" }
 remote-chat-agent-core = { path = "../core" }
 remote-chat-agent-render = { path = "../render" }
 remote-chat-agent-opencode = { path = "../opencode" }
@@ -71,6 +77,7 @@ remote-chat-agent-speech = { path = "../speech" }
 remote-chat-agent-host = { path = "../host" }
 # The use cases, the rules and the ports of the service; this crate implements the ports and serves the routes
 rca-service-core = { path = "../service-core" }
+rca-service-log = { path = "../service-log" }
 # The crates split out of the core: how a provider CLI is run, the executor channel and its registry, the agent API without its groups
 rca-cli-driver = { path = "../cli-driver" }
 rca-exec-channel = { path = "../exec-channel" }
@@ -86,7 +93,8 @@ exec-fs = { version = "0.1", registry = "mla" }
 exec-proc = { version = "0.1", registry = "mla" }
 
 [dev-dependencies]
-waits = { version = "0.2", registry = "mla", features = ["tokio"] }
+tokio = { workspace = true, features = ["test-util"] }
+waits = { version = "0.3.4", registry = "mla", features = ["tokio"] }
 rca-service-core = { path = "../service-core", features = ["testing"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 remote-chat-agent-core = { path = "../core", features = ["testing"] }

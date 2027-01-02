@@ -53,3 +53,5 @@ export interface Figure {
   spreadPct: number | null;
   state: ChipState;
 }
+
+export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;

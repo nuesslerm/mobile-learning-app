@@ -1,6 +1,6 @@
 //! `wf rca ask`: one prompt or a batch of files down the cheap-model ladder through `opencode run`, a runbook judged by its step
-//! evidence, the run log's stats and savings, and the ladder's pool cooldowns and prices. `opencode` is a Node-script stub that
-//! answers per model from a table and logs its argv; the opencode-go preflight, OpenRouter and vm-ops-api are fakes.
+//! evidence, the run log's stats and savings, and the ladder's pool cooldowns. `opencode` is a Node-script stub that
+//! answers per model from a table and logs its argv; the opencode-go preflight and the rca service are fakes.
 use crate::support::{node_path, run_wf, MockReply, MockServer, RunOpts, RunResult};
 use regex::Regex;
 use serde_json::{json, Map, Value};
@@ -301,17 +301,22 @@ fn a_runbook_is_driven_through_the_ladder_and_judged_by_the_steps_the_agent_repo
     assert!(Command::new("git").args(["init", "-q"]).current_dir(w.dir.path()).status().unwrap().success());
     w.put("docs/runbooks/demo.md", RUNBOOK);
     let answer = |text: &str, exit: i32| w.table(&json!({ "*": { "stdout": reply(text), "exit": exit } }));
+    // The service's ladder: a model of the claude command line comes first, which an opencode runbook passes over
+    let rca = Rca::start();
+    let ladders = |runbook: &[&str]| json!({ "rows": [], "ladderFile": { "pools": {}, "models": { "anthropic/claude-haiku-5-5": { "pool": "claude-max", "strength": 0, "automatic": true }, (M1): { "pool": "minimax", "strength": 1, "automatic": true } }, "ladders": { "runbook": runbook } } });
+    rca.server.routes(&[("GET /runs/models", MockReply::json(200, ladders(&["anthropic/claude-haiku-5-5", M1])))]);
     let runbook = |args: &[&str]| {
         let mut full = vec!["--runbook", "demo"];
         full.extend_from_slice(args);
-        w.ask(&full, &[], None)
+        w.ask(&full, &rca.env(), None)
     };
     let steps = |list: &[Value]| Value::Array(list.to_vec()).to_string();
 
     // Given an agent that reports every step passed, Then the runbook passes and the prompt carries it and where to write the steps
     answer(&steps(&[step("open", false, true), step("tap", false, true)]), 0);
     let r = runbook(&[]);
-    assert_eq!((r.exit_code, r.stdout.as_str()), (0, "demo.md: pass\n"));
+    assert_eq!((r.exit_code, r.stdout.as_str()), (0, "demo.md: pass\n"), "{}", r.stderr);
+    assert!(w.calls()[0].args.windows(2).any(|a| a == ["--model", M1]), "{:?}", w.calls()[0].args);
     let prompt = w.prompts()[0].clone();
     assert!(prompt.contains("Execute the following runbook step by step: \"Demo runbook\".") && prompt.contains("2. Tap the button."), "{prompt}");
     assert!(Regex::new(r"Additionally write the same JSON array to \.agents/tmp/runbook-steps-demo\.md-[\w-]+\.json ").unwrap().is_match(&prompt), "{prompt}");
@@ -605,14 +610,6 @@ fn ask_savings_prices_what_delegating_avoided_from_the_run_log_and_the_delegatio
     assert!(r.exit_code == 1 && r.stderr.contains("--since must be like 7d, 24h, 90m or an ISO date, got \"nonsense\""), "{}", r.stderr);
 }
 
-const LADDER: &str = "libraries/rca-core/plugins/ladder/data/model-ladders.json";
-const PRICING: &str = "libraries/rca-core/data/model-pricing.json";
-const OLD_PRICING: &str = "{\n  \"fetchedAt\": \"2020-01-01T00:00:00.000Z\"\n}\n";
-
-fn price(input: Value, output: Value, read: Value, write: Value) -> Value {
-    json!({ "inputPerMTok": input, "outputPerMTok": output, "cacheReadPerMTok": read, "cacheWritePerMTok": write })
-}
-
 #[test]
 fn clearing_a_cooldown_goes_through_the_rca_service_and_reports_whether_the_pool_was_cold() {
     // Given the rca service, answering that kimi was cold and minimax was not
@@ -637,69 +634,6 @@ fn clearing_a_cooldown_goes_through_the_rca_service_and_reports_whether_the_pool
     rca.server.routes(&[("POST /runs/cooldowns/clear", MockReply::json(503, json!({ "error": "the pool cooldowns could not be read: ORDS 503", "code": "LEDGER_UNAVAILABLE" })))]);
     let r = in_dir(dir.path(), &["rca", "ladder", "clear-cooldown", "kimi"], &rca.env());
     assert!(r.exit_code == 1 && r.stderr.contains("the pool cooldowns could not be read"), "{}{}", r.stdout, r.stderr);
-}
-
-#[test]
-fn the_ladder_refreshes_model_prices_from_openrouter() {
-    let dir = tempfile::Builder::new().prefix("wf-flow-ladder-").tempdir().unwrap();
-    let root = dir.path();
-    // Given OpenRouter's per-token prices, When the prices are synced, Then each ladder model is written per MTok in ladder order
-    let openrouter = MockServer::start(None);
-    let url = format!("http://127.0.0.1:{}/api/v1/models", openrouter.port);
-    for file in [LADDER, PRICING] {
-        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
-    }
-    let sync = |models: &[&str], status: u16, listing: Value| {
-        let map: Map<String, Value> = models.iter().map(|m| (m.to_string(), json!({}))).collect();
-        std::fs::write(root.join(LADDER), json!({ "models": map }).to_string()).unwrap();
-        std::fs::write(root.join(PRICING), OLD_PRICING).unwrap();
-        openrouter.clear();
-        openrouter.routes(&[("GET /api/v1/models", MockReply::json(status, listing))]);
-        in_dir(root, &["rca", "ladder", "sync-pricing"], &[("WF_OPENROUTER_MODELS_URL", &url)])
-    };
-    let written = || serde_json::from_str::<Value>(&std::fs::read_to_string(root.join(PRICING)).unwrap()).unwrap();
-    let r = sync(
-        &["minimax/MiniMax-M3", "opencode-go/deepseek-v4.1-flash", "kimi-code-plan-global/k3"],
-        200,
-        json!({ "data": [
-            { "id": "moonshotai/kimi-k3", "pricing": { "prompt": "0.000002648138063", "completion": "0.00001328272425", "input_cache_read": "0.00000030264435" } },
-            { "id": "minimax/minimax-m3", "pricing": { "prompt": "0.0000003", "completion": "0.0000012", "input_cache_read": "0.00000006" } },
-            { "id": "deepseek/deepseek-v4.1-flash", "pricing": { "prompt": "0.00000006566", "completion": "0.00000013132", "input_cache_write": "0.0000001" } },
-        ] }),
-    );
-    assert_eq!(r.exit_code, 0);
-    assert_eq!(openrouter.requests().iter().map(|q| format!("{} {}", q.method, q.url)).collect::<Vec<_>>(), ["GET /api/v1/models"]);
-    let file = written();
-    assert_eq!(file.as_object().unwrap().keys().collect::<Vec<_>>(), ["fetchedAt", "minimax/MiniMax-M3", "opencode-go/deepseek-v4.1-flash", "kimi-code-plan-global/k3"]);
-    assert!(Regex::new(r"^\d{4}-\d\d-\d\dT[\d:.]+Z$").unwrap().is_match(file["fetchedAt"].as_str().unwrap()));
-    assert_eq!(file["minimax/MiniMax-M3"], price(json!(0.3), json!(1.2), json!(0.06), Value::Null));
-    assert_eq!(file["opencode-go/deepseek-v4.1-flash"], price(json!(0.06566), json!(0.13132), Value::Null, json!(0.1)));
-    assert_eq!(file["kimi-code-plan-global/k3"], price(json!(2.648138063), json!(13.28272425), json!(0.30264435), Value::Null));
-    assert_eq!(r.stdout, format!("wrote model-pricing.json: 3 ladder model(s), 0 unresolved (unknown), fetchedAt {}\n", file["fetchedAt"].as_str().unwrap()));
-    assert!(!root.join(format!("{PRICING}.tmp")).exists());
-
-    // and the file is two-space JSON with whole numbers bare and a final newline
-    sync(&["claude-haiku-4-5"], 200, json!({ "data": [{ "id": "anthropic/claude-haiku-4.5", "pricing": { "prompt": "0.000001", "completion": "0.000005", "input_cache_read": "0.0000001", "input_cache_write": "0.00000125" } }] }));
-    let text = std::fs::read_to_string(root.join(PRICING)).unwrap();
-    assert_eq!(
-        Regex::new("\"fetchedAt\": \"[^\"]+\"").unwrap().replace(&text, "\"fetchedAt\": \"T\""),
-        ["{", "  \"fetchedAt\": \"T\",", "  \"claude-haiku-4-5\": {", "    \"inputPerMTok\": 1,", "    \"outputPerMTok\": 5,", "    \"cacheReadPerMTok\": 0.1,", "    \"cacheWritePerMTok\": 1.25", "  }", "}", ""].join("\n")
-    );
-
-    // Given a model with no mapping or no listing, or a rate that is not a number, Then it is written unknown and counted, or unpublished
-    let r = sync(&["no/mapping", "minimax/MiniMax-M3", "claude-opus-5"], 200, json!({ "data": [{ "id": "minimax/minimax-m3", "pricing": { "prompt": "0.0000003" } }] }));
-    let unknown = json!({ "inputPerMTok": 0, "outputPerMTok": 0, "cacheReadPerMTok": null, "cacheWritePerMTok": null, "unknown": true });
-    let file = written();
-    assert_eq!((file["no/mapping"].clone(), file["claude-opus-5"].clone(), file["minimax/MiniMax-M3"].clone()), (unknown.clone(), unknown, price(json!(0.3), json!(0), Value::Null, Value::Null)));
-    assert!(Regex::new(r"^wrote model-pricing\.json: 3 ladder model\(s\), 2 unresolved \(unknown\), fetchedAt ").unwrap().is_match(&r.stdout), "{}", r.stdout);
-    sync(&["minimax/MiniMax-M3"], 200, json!({ "data": [{ "id": "minimax/minimax-m3", "pricing": { "prompt": "free", "completion": "0.0000012", "input_cache_read": "" } }] }));
-    assert_eq!(written()["minimax/MiniMax-M3"], price(json!(0), json!(1.2), json!(0), Value::Null));
-
-    // Given a listing without data, Then every model is unknown; Given an HTTP error, Then it fails and leaves the file alone
-    assert!(sync(&["minimax/MiniMax-M3"], 200, json!({})).stdout.contains("1 ladder model(s), 1 unresolved (unknown)"));
-    let r = sync(&["minimax/MiniMax-M3"], 500, json!({ "error": "boom" }));
-    assert!(r.exit_code != 0 && format!("{}{}", r.stdout, r.stderr).contains("HTTP 500"));
-    assert_eq!((std::fs::read_to_string(root.join(PRICING)).unwrap().as_str(), openrouter.requests().len()), (OLD_PRICING, 1));
 }
 
 #[test]

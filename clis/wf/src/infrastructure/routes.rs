@@ -2,7 +2,7 @@
 //! There is one spelling for everything; a first word not listed here is an unknown command.
 //!
 //! A handler gets the words after its command word and returns `None` for a shape it does not serve, which is reported as
-//! unsupported. Verbs: `check`, `ship`, `rca` (`run`, `ask`, `plan` and `worker` only say they are gone). Devices: `android`, `browser`. Nouns: `vm`, `secret`, `repo`, `cache`, `lib`, `t3`, `exec`, `mimic`, `ci`.
+//! unsupported. Verbs: `run`, `check`, `ship`, `rca` (`ask`, `plan` and `worker` only say they are gone). Devices: `android`, `browser`. Nouns: `vm`, `secret`, `repo`, `cache`, `lib`, `t3`, `exec`, `mimic`, `ci`.
 //! `t3`, `exec` and `mimic` run separate binaries (`external`), and so does `help` for them.
 use crate::{infrastructure::external, infrastructure::log_emit};
 use pipeline::{arch_rules, dead_refs, e2e_run, export_site, test_results, visual};
@@ -15,26 +15,28 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("ship", deploy::run),
     ("ask", ask_gone),
     ("plan", plan_gone),
-    ("run", wf_harness::run::gone),
+    ("run", wf_run::run),
     ("flow", harness_flow::COMMANDS[0].1),
-    ("fuzzer", fuzzer),
+    ("ui", ui),
     ("test", test),
     ("ci", pipeline::ci),
     ("android", wf_harness::android::run),
+    ("fixtures", wf_fixtures::run),
     ("ios", wf_harness::ios::run),
     ("browser", wf_harness::browser::run),
+    ("design", wf_design::COMMANDS[0].1),
     ("vm", deploy::run_vm),
     ("secret", secret),
     ("repo", repo),
     ("perf", super::perf::run),
     ("buoy", super::buoy::run),
     ("bench", wf_bench::run),
-    ("knowledge", knowledge::run),
+    ("knowledge", external::knowledge),
     ("content", content),
     ("agent-config", agent_config_sync::verb::run),
     ("rca", rca::rca),
-    ("cache", wf_bucket::cache::run),
-    ("bucket", wf_bucket::bucket_run),
+    ("cache", build_cache::cache::run),
+    ("bucket", bucket),
     ("lib", wf_lib::run),
     ("conductor-serve", external::conductor),
     ("orca-serve", external::orca),
@@ -49,21 +51,25 @@ pub const COMMANDS: &[(&str, wf_kit::cli::Handler)] = &[
     ("build-sha", build_sha),
 ];
 
-fn fuzzer(args: &[String]) -> Option<i32> {
+fn bucket(args: &[String]) -> Option<i32> {
+    build_cache::serve::run(args).or_else(|| ci_database::state_verb::run(args))
+}
+
+fn ui(args: &[String]) -> Option<i32> {
     if args.first().is_some_and(|verb| verb == "_dataset-store") {
         return Some(super::fuzzer_store::run(&args[1..]));
     }
     let binary = std::env::current_exe().ok()?;
     let mut python = std::process::Command::new("python3");
-    let mode = std::env::var("WF_FUZZER_TELEMETRY").ok();
+    let mode = std::env::var("WF_UI_TELEMETRY").ok();
     let telemetry = mode.as_deref() == Some("betterstack")
         || (mode.is_none() && std::env::var("SECRETS_LOG_BETTERSTACK").as_deref() != Ok("false"));
-    let verb = args.first().map(String::as_str);
-    let operation = args.get(1).map(String::as_str);
+    let words: Vec<&str> = args.iter().take(3).map(String::as_str).collect();
     if telemetry && !args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
-        let run = verb == Some("crawl") || (verb == Some("queue") && operation == Some("run"));
-        let fixture = verb == Some("fixture") && operation == Some("serve");
-        let keys: &[&str] = if verb == Some("crawl") {
+        let crawl = words.first() == Some(&"crawl") && words.get(1).is_some_and(|flag| flag.starts_with("--"));
+        let run = crawl || words == ["fuzz", "queue", "run"];
+        let fixture = words == ["crawl", "fixture", "serve"];
+        let keys: &[&str] = if crawl {
             &["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN", "BETTERSTACK_INGEST_HOST",
               "EXPO_PUBLIC_BETTERSTACK_TOKEN"]
         } else if run {
@@ -77,7 +83,7 @@ fn fuzzer(args: &[String]) -> Option<i32> {
         let otlp_configured = ["BETTERSTACK_OTLP_HOST", "BETTERSTACK_OTLP_TOKEN"].iter()
             .all(|key| loaded.get(*key).is_some_and(Option::is_some));
         if run && (mode.is_some() || otlp_configured) {
-            python.env("WF_FUZZER_TELEMETRY", "betterstack");
+            python.env("WF_UI_TELEMETRY", "betterstack");
             for (name, value) in loaded {
                 if let Some(value) = value {
                     python.env(name, value);
@@ -87,14 +93,14 @@ fn fuzzer(args: &[String]) -> Option<i32> {
             if let Some(host) = std::env::var("EXPO_PUBLIC_BETTERSTACK_HOST").ok()
                 .or_else(|| loaded.get("BETTERSTACK_INGEST_HOST").cloned().flatten())
             {
-                python.env("WF_FUZZER_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
+                python.env("WF_UI_TELEMETRY", "betterstack").env("EXPO_PUBLIC_BETTERSTACK_HOST", host);
             }
         }
     }
     let status = waits::status(python.env("PYTHONPATH", wf_kit::root::repo_root().join("clis"))
-        .args(["-B", "-m", "fuzzer", "--wf"])
+        .args(["-B", "-m", "ui", "--wf"])
         .arg(binary)
-        .args(args), fuzzer_timeout(args));
+        .args(args), ui_timeout(args));
     Some(match status {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
@@ -104,10 +110,21 @@ fn fuzzer(args: &[String]) -> Option<i32> {
     })
 }
 
-fn fuzzer_timeout(args: &[String]) -> std::time::Duration {
+/// A server runs until it is stopped; this only ends one that was forgotten.
+const SERVED: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
+/// A visit is bounded a screen at a time; this is for a whole list, a screen in up to two minutes.
+const VISITED: std::time::Duration = std::time::Duration::from_secs(4 * 3600);
+
+fn ui_timeout(args: &[String]) -> std::time::Duration {
     let standard = std::time::Duration::from_secs(1800);
-    let [verb, operation, options @ ..] = args else { return standard; };
-    if verb != "dataset" || operation != "stage" {
+    let [group, verb, operation, options @ ..] = args else { return standard; };
+    if [group, verb, operation] == ["crawl", "fixture", "serve"] {
+        return SERVED;
+    }
+    if group == "crawl" && args.iter().any(|arg| arg == "--targets" || arg.starts_with("--targets=")) {
+        return VISITED;
+    }
+    if [group, verb, operation] != ["crawl", "dataset", "stage"] {
         return standard;
     }
     let directory = options.iter().enumerate().rev().find_map(|(index, arg)| match arg.as_str() {
@@ -200,14 +217,12 @@ fn check(rest: &[String]) -> Option<i32> {
     }
     let args = rest.to_vec();
     // The mode is the one whose option is on the line, wherever it stands.
-    let modes = probe(&args, &[&verify::STAGED, &pipeline::pushed::PUSHED, &verify::BUDGET, &pipeline::layout::LAYOUT])?;
+    let modes = probe(&args, &[&verify::STAGED, &verify::BUDGET, &pipeline::layout::LAYOUT])?;
     if modes.flag("layout") {
         pipeline::layout::run(&args)
-    } else if modes.flag("pushed") {
-        pipeline::pushed::run(&args)
     } else if modes.flag("staged") {
         verify::staged(&args, |root| dead_refs::gate(root).or_else(|| arch_rules::gate(root)))
-    } else if modes.flag("budget") || modes.flag("unused-workspace-deps") || modes.flag("unused-deps") || modes.flag("workspace-crossings") || modes.flag("ts-packages") || modes.flag("library-versions") || modes.flag("db-drift") || modes.flag("hook-launcher") || modes.flag("waits") || modes.flag("unbounded") || modes.flag("ci-graph") || modes.flag("graph-parity") || modes.flag("cargo-inputs") || modes.flag("task-config") {
+    } else if verify::asks_for_a_report(&modes) {
         verify::budget(&args)
     } else {
         None
@@ -218,9 +233,7 @@ fn check(rest: &[String]) -> Option<i32> {
 fn drift() -> i32 {
     let config = agent_config_sync::verb::run(&words(&["sync", "--check"], &[])).unwrap_or(2);
     let check = |package: &str, script: &str| {
-        waits::status(std::process::Command::new("pnpm")
-            .args(["--filter", package, "run", script])
-            .current_dir(wf_kit::root::repo_root()), std::time::Duration::from_secs(1800))
+        waits::status(&mut toolchain::packages::script(&wf_kit::root::repo_root(), package, script), std::time::Duration::from_secs(1800))
             .map_or(2, |s| s.code().unwrap_or(2))
     };
     let (keyboard, bundle, pyodide, js_runner) = (
@@ -240,7 +253,7 @@ fn test(rest: &[String]) -> Option<i32> {
             return Some(2);
         }
         Some("prepare") => {
-            if std::env::var("WF_FUZZER_TELEMETRY").as_deref() == Ok("betterstack")
+            if std::env::var("WF_UI_TELEMETRY").as_deref() == Ok("betterstack")
                 && rest.iter().any(|arg| arg == "--web") && !rest.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h"))
             {
                 let pair = [("EXPO_PUBLIC_BETTERSTACK_HOST", "BETTERSTACK_INGEST_HOST"),
@@ -265,11 +278,10 @@ fn test(rest: &[String]) -> Option<i32> {
             println!("wf test export is now `wf test prepare --web`: it prepares what the browser e2e tests run against, which is not a test");
             return Some(2);
         }
-        Some("drift" | "backends") => return pipeline::run_test(rest),
+        Some("drift" | "backends" | "deployed" | "prepare-deployment-probe") => return pipeline::run_test(rest),
         Some("publish") => return pipeline::run_test(rest),
         Some("goldens" | "ios-visual" | "prepare-ios") => return wf_harness::run_test(rest),
-        Some("run") if rest.get(1).is_some_and(|a| a == "--performance") => return wf_kit::performance::integration(&rest[1..]),
-        Some("run") if rest.iter().any(|a| a == "--stage") => return pipeline::run_test(rest),
+        Some("run") if rest.get(1).is_some_and(|a| a == "--performance") => return crate::infrastructure::perf_capture::integration(&rest[1..]),
         Some("run") => return Some(e2e_run::run(&rest[1..])),
         Some("record") => {
             println!("wf test record is gone: the published bundles are the record, and the test-report skill writes the report");
@@ -355,7 +367,19 @@ fn mcp_guard(rest: &[String]) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn given_a_large_fuzzer_archive_when_staging_then_the_cli_has_time_for_all_parts() {
+    fn given_a_fixture_server_and_a_visit_of_a_list_when_timed_then_neither_ends_after_half_an_hour() {
+        // Given the server of a fixture build, a visit of a whole screen list, and a crawl
+        let words = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let hours = |line: &str| super::ui_timeout(&words(line)).as_secs_f64() / 3600.0;
+        // When each is given its time
+        let [server, visit, crawl] = ["crawl fixture serve --export site", "crawl --targets list.json --platform ios", "crawl --platform ios --device one"].map(hours);
+        // Then the server outlives every visit it serves, the visit has hours, and the crawl its half hour
+        assert!(server > visit && visit >= 3.0, "{server} {visit}");
+        assert_eq!(crawl, 0.5);
+    }
+
+    #[test]
+    fn given_a_large_crawl_archive_when_staging_then_the_cli_has_time_for_all_parts() {
         // Given a screenshot archive and both forms of SQLite evidence
         let directory = tempfile::tempdir().unwrap();
         let file = |name, bytes| {
@@ -369,18 +393,18 @@ mod tests {
         let path = directory.path().to_str().unwrap();
 
         // When the stage arguments are parsed
-        let stage = super::words(&["dataset", "stage", "--directory", path], &[]);
-        let stage_inline = super::words(&["dataset", "stage"], &[format!("--directory={path}")]);
-        let other = super::words(&["dataset", "verify", "--directory", path], &[]);
+        let stage = super::words(&["crawl", "dataset", "stage", "--directory", path], &[]);
+        let stage_inline = super::words(&["crawl", "dataset", "stage"], &[format!("--directory={path}")]);
+        let other = super::words(&["crawl", "dataset", "verify", "--directory", path], &[]);
 
         // Then only staging uses the size of the selected transport files
         let budget = 1800 + 772 * 16;
-        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), budget);
-        assert_eq!(super::fuzzer_timeout(&stage_inline).as_secs(), budget);
-        assert_eq!(super::fuzzer_timeout(&other).as_secs(), 1800);
+        assert_eq!(super::ui_timeout(&stage).as_secs(), budget);
+        assert_eq!(super::ui_timeout(&stage_inline).as_secs(), budget);
+        assert_eq!(super::ui_timeout(&other).as_secs(), 1800);
 
         std::fs::remove_file(directory.path().join("crawl.sqlite.gz")).unwrap();
-        assert_eq!(super::fuzzer_timeout(&stage).as_secs(), 1800 + 2137 * 16);
+        assert_eq!(super::ui_timeout(&stage).as_secs(), 1800 + 2137 * 16);
     }
 
     #[test]

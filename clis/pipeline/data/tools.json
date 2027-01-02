@@ -1,0 +1,254 @@
+{
+  "description": "The tools that build, test and ship this repository, by role. A tool's name stands only in the files of its role's `adapters`: the code that drives it and what configures it. Everything else names the role. `wf check --tool-names` reads this file; comments, docs, tests, CI steps, images and infrastructure are not covered.",
+  "roles": {
+    "build engine": {
+      "words": [
+        "nx",
+        "Nx",
+        "NX"
+      ],
+      "adapters": [
+        "tooling/build-engine/",
+        "clis/wf-run/src/infrastructure/engine.rs",
+        "clis/wf-run/src/infrastructure/engine_output.rs",
+        "clis/blob-cache/src/infrastructure/target_server.rs",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "libraries/hook-runtime/src/guards/whole-suite.mts"
+      ]
+    },
+    "CI host": {
+      "words": [
+        "GITHUB_ACTIONS",
+        "GITHUB_SHA",
+        "GITHUB_REF",
+        "GITHUB_RUN_ID",
+        "GITHUB_RUN_ATTEMPT",
+        "GITHUB_RUN_NUMBER",
+        "GITHUB_REPOSITORY",
+        "GITHUB_OUTPUT",
+        "GITHUB_ENV",
+        "GITHUB_PATH",
+        "GITHUB_STEP_SUMMARY",
+        "GITHUB_EVENT_NAME",
+        "GITHUB_EVENT_PATH",
+        "GITHUB_JOB",
+        "GITHUB_WORKFLOW",
+        "GITHUB_WORKSPACE",
+        "GITHUB_BASE_REF",
+        "GITHUB_HEAD_REF",
+        "GITHUB_SERVER_URL",
+        "GITHUB_API_URL",
+        "RUNNER_TEMP",
+        "\"RUNNER_NAME\"",
+        "RUNNER_OS",
+        "RUNNER_TOOL_CACHE",
+        "ACTIONS_RUNTIME_TOKEN",
+        "ACTIONS_RESULTS_URL",
+        "ACTIONS_ID_TOKEN_REQUEST_URL",
+        "::error",
+        "::warning",
+        "::group::",
+        "::add-mask::"
+      ],
+      "adapters": [
+        "clis/ci-host/"
+      ]
+    },
+    "compiler cache": {
+      "words": [
+        "sccache",
+        "SCCACHE"
+      ],
+      "adapters": [
+        "clis/build-cache/src/infrastructure/cache/compiler_cache.rs",
+        "clis/blob-cache/src/infrastructure/compile_server.rs",
+        "clis/deploy/docker/",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs"
+      ]
+    },
+    "blob storage": {
+      "words": [
+        "r2",
+        "R2",
+        "b2",
+        "B2",
+        "cloudflarestorage",
+        "Cloudflare",
+        "backblaze",
+        "Backblaze",
+        "blob.core"
+      ],
+      "within": [
+        "clis/pipeline/",
+        "clis/blob-cache/",
+        "clis/secrets/",
+        "clis/build-cache/",
+        "clis/ci-database/",
+        "dbs/",
+        "frontend/mla-tamagui/features/dashboards/"
+      ],
+      "adapters": [
+        "clis/blob-cache/src/infrastructure/stores.rs",
+        "clis/blob-cache/src/infrastructure/azure_store.rs",
+        "clis/pipeline/src/infrastructure/ci_cost.rs",
+        "clis/pipeline/src/infrastructure/ci_cost/",
+        "frontend/mla-tamagui/features/dashboards/domain/ci/costs.ts"
+      ]
+    },
+    "CI database": {
+      "words": [
+        "sea_orm",
+        "sea_query",
+        "sqlx",
+        "rusqlite"
+      ],
+      "within": [
+        "dbs/ci-store/",
+        "clis/pipeline/",
+        "clis/pipeline-architecture/",
+        "clis/pipeline-reporting/",
+        "clis/build-cache/",
+        "clis/ci-database/",
+        "clis/wf-run/",
+        "clis/wf/"
+      ],
+      "adapters": [
+        "dbs/ci-store/",
+        "clis/ci-database/src/infrastructure/raw_db.rs"
+      ]
+    },
+    "linter": {
+      "words": [
+        "oxlint",
+        "eslint",
+        "depcruise",
+        "dependency-cruiser",
+        "ast-grep",
+        "actionlint"
+      ],
+      "adapters": [
+        "**/.dependency-cruiser.cts",
+        "frontend/feature-kit/depcruise.presets.cts",
+        "tooling/build-engine/",
+        "clis/pipeline/src/infrastructure/workflow_hygiene.rs",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "libraries/hook-runtime/src/guards/whole-suite.mts"
+      ]
+    },
+    "commit hooks": {
+      "words": [
+        "lefthook",
+        "LEFTHOOK"
+      ],
+      "adapters": [
+        "scripts/prepare.mts",
+        "clis/pipeline-architecture/src/infrastructure/hook_launcher.rs",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs"
+      ]
+    },
+    "browser driver": {
+      "words": [
+        "playwright",
+        "PLAYWRIGHT",
+        "puppeteer",
+        "chromiumoxide"
+      ],
+      "adapters": [
+        "clis/cdp/",
+        "tooling/build-engine/",
+        "libraries/hook-runtime/src/guards/block-raw-playwright.mjs",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs"
+      ]
+    },
+    "package manager": {
+      "words": [
+        "\"pnpm\"",
+        "'pnpm'",
+        "\"npx\"",
+        "'npx'",
+        "\"yarn\"",
+        "'yarn'",
+        "pnpm-lock",
+        "pnpm-workspace"
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "tooling/build-engine/",
+        "frontend/mla-tamagui/scripts/packages.mts",
+        "tooling/mimic-drivers/src/adapters/lock.ts",
+        "tooling/mimic-drivers/src/adapters/orca/orcad.ts",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs",
+        "libraries/hook-runtime/src/guards/"
+      ]
+    },
+    "compiler": {
+      "words": [
+        "\"cargo\"",
+        "'cargo'",
+        "\"rustc\"",
+        "'rustc'",
+        "\"rustup\""
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "clis/wf-lazy/",
+        "tooling/real-backends/run_leg.py",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs",
+        "clis/lib/"
+      ]
+    },
+    "test runner": {
+      "words": [
+        "vitest",
+        "Vitest",
+        "VITEST",
+        "\"jest\"",
+        "'jest'",
+        "nextest"
+      ],
+      "adapters": [
+        "clis/toolchain/",
+        "tooling/build-engine/",
+        "clis/pipeline-architecture/src/infrastructure/build_cache.rs",
+        "clis/pipeline-architecture/src/infrastructure/waits.rs",
+        "clis/pipeline/src/infrastructure/ci_tests.rs",
+        "libraries/hook-runtime/src/guards/",
+        "**/vitest*.ts",
+        "frontend/libraries/flow-test-harness/"
+      ]
+    },
+    "secret store": {
+      "words": [
+        "bitwarden",
+        "Bitwarden",
+        "\"bws\"",
+        "BWS",
+        "bws secret"
+      ],
+      "adapters": [
+        "clis/secrets/src/infrastructure/secrets/",
+        "clis/pipeline/src/infrastructure/ci_step_names.rs"
+      ]
+    },
+    "device driver": {
+      "words": [
+        "\"appium\"",
+        "\"adb\"",
+        "\"idb\"",
+        "\"simctl\"",
+        "uiautomator"
+      ],
+      "adapters": [
+        "clis/harness-android/",
+        "clis/wf-harness/ios_simulator.py",
+        "clis/wf-harness/src/infrastructure/ios.rs",
+        "clis/wf-harness/src/infrastructure/ios/",
+        "clis/wf-bench/src/drivers/",
+        "clis/ui/infrastructure/driver.py",
+        "clis/device-api/src/domain/verbs.rs"
+      ]
+    }
+  }
+}

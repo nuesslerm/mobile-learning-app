@@ -68,7 +68,6 @@ pub struct Contract {
     pub setup: String,
     pub instructions: Vec<Instruction>,
     pub commands: Vec<Doc>,
-    pub rules: Vec<Doc>,
     pub skills: Vec<Skill>,
 }
 
@@ -643,7 +642,7 @@ fn read_claude_settings(root: &str) -> Res<Map<String, Value>> {
     Ok(out)
 }
 
-/* ---------- sources, instructions, commands, rules, skills ---------- */
+/* ---------- sources, instructions, commands, skills ---------- */
 
 fn name_ok(name: &str) -> bool {
     Regex::new(r"^[a-z0-9][a-z0-9-]*$").unwrap().is_match(name)
@@ -685,7 +684,6 @@ struct Sources {
     instructions: String,
     commands: Vec<String>,
     skills: Vec<String>,
-    rules: Vec<String>,
     setup: String,
 }
 
@@ -703,7 +701,7 @@ fn read_sources(root: &str) -> Res<Sources> {
     let m = object(&raw, SOURCES_PATH)?;
     strict(
         m,
-        &["instructions", "commands", "skills", "rules", "setup"],
+        &["instructions", "commands", "skills", "setup"],
         SOURCES_PATH,
     )?;
     let non_empty = |key: &str| -> Res<String> {
@@ -726,15 +724,10 @@ fn read_sources(root: &str) -> Res<Sources> {
         }
         Ok(list)
     };
-    let rules = opt_str_array(m, "rules", SOURCES_PATH)?;
-    if rules.iter().any(|r| !r.ends_with(".md")) {
-        return fail(SOURCES_PATH, "rules must end with .md");
-    }
     Ok(Sources {
         instructions: non_empty("instructions")?,
         commands: non_empty_list("commands")?,
         skills: non_empty_list("skills")?,
-        rules,
         setup: non_empty("setup")?,
     })
 }
@@ -859,7 +852,7 @@ fn load_skills(root: &str, entries: &[String]) -> Res<Vec<Skill>> {
     Ok(out)
 }
 
-pub const FIRST_PARTY_TRUSTED_SERVERS: &[&str] = &["Claude_Code_Remote", "github", "ccd_session", "Claude_Docs"];
+pub const FIRST_PARTY_TRUSTED_SERVERS: &[&str] = &["Claude_Code_Remote", "github", "ccd_session", "Claude_Docs", "claude_ai_Figma"];
 
 /// Servers with full trust: declared for Claude in `mcps.json`, plus the first-party list.
 pub fn trusted_mcp_servers(mcps: &Map<String, Value>) -> Vec<String> {
@@ -902,14 +895,6 @@ pub fn load_contract(root: &str) -> Res<Contract> {
             permissions.claude.allow.push(entry);
         }
     }
-    let mut rules = Vec::new();
-    for source in &sources.rules {
-        rules.push(Doc {
-            name: basename(source, ".md"),
-            source: source.clone(),
-            body: read_real_file(root, source)?,
-        });
-    }
     Ok(Contract {
         mcps,
         hooks_claude,
@@ -922,7 +907,6 @@ pub fn load_contract(root: &str) -> Res<Contract> {
         setup: sources.setup.clone(),
         instructions: load_instructions(root, &sources.instructions)?,
         commands: load_commands(root, &sources.commands)?,
-        rules,
         skills: load_skills(root, &sources.skills)?,
     })
 }

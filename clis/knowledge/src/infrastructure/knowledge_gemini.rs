@@ -45,13 +45,11 @@ struct Packed {
 }
 
 fn repomix(root: &Path, extra: &[&str], output: &Path) -> Result<Packed, String> {
-    let run = Command::new("pnpm")
-        .args(["exec", "repomix", "--style", "markdown", "--output"])
+    let run = waits::output(toolchain::packages::exec(root, "repomix")
+        .args(["--style", "markdown", "--output"])
         .arg(output)
         .args(extra)
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), waits::TOOL_DEADLINE)
         .map_err(|e| format!("repomix failed to start: {e}"))?;
     if !run.status.success() {
         return Err(format!("repomix failed (exit {}): {}", run.status.code().unwrap_or(1), String::from_utf8_lossy(&run.stderr)));
@@ -71,14 +69,13 @@ fn ask(root: &Path, prompt_file: &Path) -> Result<String, String> {
     // the agent the run answers as travels with it, from the directory it runs in
     std::fs::write(cwd.join(".opencode/agents/read-only.md"), include_str!("../../../../.opencode/agents/read-only.md")).map_err(|e| format!("cannot write the read-only agent: {e}"))?;
     let wf = std::env::var("WF_BIN").unwrap_or_else(|_| "wf".into());
-    let run = Command::new("timeout")
+    let run = waits::output(Command::new("timeout")
         .arg(ASK_TIMEOUT_SECS.to_string())
         .arg(&wf)
         .args(["rca", "ask", "--agent", "read-only", "--shape", "document", "--prompt-file"])
         .arg(if prompt_file.is_absolute() { prompt_file.to_path_buf() } else { root.join(prompt_file) })
         .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .output()
+        .stdin(Stdio::null()), waits::TOOL_DEADLINE)
         .map_err(|e| format!("{wf} rca ask failed to start: {e}"))?;
     if !run.status.success() {
         return Err(format!("wf rca ask exited {}: {}", run.status.code().unwrap_or(1), String::from_utf8_lossy(&run.stderr).trim()));
@@ -121,7 +118,7 @@ fn parse_remote(remote: &str) -> Result<(String, String), String> {
 }
 
 fn gcloud(args: &[&str]) -> Option<String> {
-    let out = Command::new("gcloud").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let out = waits::output(Command::new("gcloud").args(args).stdin(Stdio::null()).stderr(Stdio::null()), waits::TOOL_DEADLINE).ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
@@ -133,12 +130,10 @@ fn mint_token() -> Result<String, String> {
     token.ok_or_else(|| format!("gcloud has no usable credential -- {HINT_LOGIN}"))
 }
 
-/// The proof line goes to the job summary of a GitHub run, one bullet per sync, so the file id of each night can be read side by side.
+/// The proof line goes to the job summary of a CI run, one bullet per sync, so the file id of each night can be read side by side.
 fn note_in_summary(line: &str) {
-    let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") else { return };
-    use std::io::Write;
-    if let Err(e) = std::fs::OpenOptions::new().append(true).create(true).open(&path).and_then(|mut f| writeln!(f, "- {line}")) {
-        wf_kit::wf_err!("wf: the step summary {path} could not be written: {e}");
+    if let Err(why) = ci_host::job::summarize(&format!("- {line}")) {
+        wf_kit::wf_err!("wf: {why}");
     }
 }
 

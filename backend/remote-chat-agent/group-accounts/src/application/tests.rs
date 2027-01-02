@@ -1,9 +1,9 @@
 //! The accounts and git.ai groups over the doubles: the providers' status, a login by device code and by a pasted code, how one ends or is
 //! cancelled, the events of a session and their resume, logout, usage, credit, and the commit message a model writes for a change.
 use crate::testing::{Ending, LoginScript, MemoryDirs, ScriptedAccounts, ScriptedLogin, ScriptedModelApi};
-use crate::{commit_message_prompt, pull_request_prompt, read_pull_request_fields, tidy_message, AccountError, AccountsGroup, GitAiGroup, HostAccounts, ModelError, ProviderAccounts, Sessions, GIT_AI_SERVED, PULL_REQUEST_SYSTEM, SERVED};
-use agent_api_accounts::{self as api, Limits, ResetCredits, ResetOutcome, Updated, Window};
-use agent_api_git::ai::{self, PullRequestParams, Style};
+use crate::{commit_message_prompt, pull_request_prompt, read_pull_request_fields, tidy_message, AccountError, AccountsGroup, GitAiGroup, HostAccounts, ModelError, ProviderAccounts, Sessions, PULL_REQUEST_SYSTEM};
+use agent_api_accounts::{Limits, ResetCredits, ResetOutcome, Updated, Window};
+use agent_api_git::ai::{PullRequestParams, Style};
 use agent_api_proto::Event;
 use async_trait::async_trait;
 use rca_agent_core::{AgentApi, Build, Connection, EventSink, Group};
@@ -61,18 +61,6 @@ impl Rig {
 
 fn error_code(answered: &Value) -> &str {
     answered["error"]["code"].as_str().unwrap_or_else(|| panic!("no error in {answered}"))
-}
-
-#[test]
-fn given_the_served_rows_when_compared_with_the_contracts_then_each_method_is_there_in_order_and_only_git_ai_calls_an_executor_action() {
-    // Given the rows of the two groups
-    // Then accounts serves the contract's methods in order calling only cli_detect, the login actions and the account actions, and git.ai calls git_diff
-    assert_eq!(SERVED.iter().map(|s| s.method).collect::<Vec<_>>(), api::METHODS);
-    assert!(SERVED.iter().all(|s| s.actions.iter().all(|a| ["cli_detect", "login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request"].contains(a))));
-    for action in ["login_start", "login_send", "login_status", "login_cancel", "logout", "cli_update", "codex_app_server_request", "claude_account_request"] {
-        assert!(SERVED.iter().any(|s| s.actions.contains(&action)), "no accounts row calls {action}");
-    }
-    assert_eq!(GIT_AI_SERVED.iter().map(|s| (s.method, s.actions.to_vec())).collect::<Vec<_>>(), [(ai::GENERATE_COMMIT_MESSAGE, vec![exec_git::GIT_DIFF]), (ai::GENERATE_PULL_REQUEST_FIELDS, vec![exec_git::GIT_COMPARE, exec_git::GIT_DIFF])]);
 }
 
 #[tokio::test]

@@ -52,7 +52,8 @@ fn up(url: &str) -> bool {
 }
 
 fn alive(pid: u64) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| !s.rsplit_once(')').is_some_and(|(_, rest)| rest.trim().starts_with('Z')))
+    let state = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().unwrap().stdout;
+    String::from_utf8_lossy(&state).trim().chars().next().is_some_and(|s| s != 'Z')
 }
 
 fn health(url: &str) -> u16 {
@@ -291,4 +292,94 @@ fn given_the_agent_desktop_when_up_runs_then_it_serves_with_a_scripted_reply_and
     let (code, down) = sb.wf(&["down"], &rca, &leetcode);
     assert_eq!(code, 0, "{down}");
     assert!(!alive(pid) && !up(&url), "{down}");
+}
+
+/// The build engine's run: it says which targets it was asked for, and leaves a server where the leetcode backend's target does.
+const ENGINE: &str = r#"import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const { targets, results } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+writeFileSync('built.json', JSON.stringify(targets));
+const passed = !process.env.STUB_BUILD_FAILS;
+if (passed) {
+  mkdirSync('.agents/tmp/native-bins', { recursive: true });
+  writeFileSync('.agents/tmp/native-bins/leetcode-backend-rs', readFileSync('server.py'), { mode: 0o755 });
+}
+writeFileSync(results, JSON.stringify(targets.map((id: string) => ({ id, outcome: 'ran', passed, ms: 1 }))));
+process.exit(passed ? 0 : 1);
+"#;
+
+#[test]
+fn given_a_backend_no_variable_names_when_up_runs_then_its_target_is_built_and_started_and_a_failed_build_starts_nothing() {
+    // Given a repository whose build engine makes the leetcode backend, and a prebuilt rca-service
+    let sb = Sandbox::new();
+    let repo = sb.root.path().join("repo");
+    std::fs::create_dir_all(repo.join("tooling/build-engine")).unwrap();
+    std::fs::write(repo.join("tooling/build-engine/run.ts"), ENGINE).unwrap();
+    std::fs::write(repo.join("server.py"), SERVER).unwrap();
+    std::fs::write(repo.join("pnpm-workspace.yaml"), "packages: []\n").unwrap();
+    assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&repo).status().unwrap().success());
+    let rca = sb.stub("rca", SERVER);
+    let state = sb.state().display().to_string();
+    let run = |args: &[&str], env: &[(&str, &str)]| {
+        let mut all = vec!["test", "backends"];
+        all.extend_from_slice(args);
+        all.extend_from_slice(&["--dir", &state]);
+        let opts = env.iter().fold(RunOpts::default().cwd(&repo).env("RCA_SERVICE_BIN", &rca.display().to_string()), |opts, (k, v)| opts.env(k, v));
+        let r = run_wf(&all, &opts);
+        (r.exit_code, last_json(&r))
+    };
+
+    // When both are started, and once more with a build that fails
+    let (code, out) = run(&["up"], &[]);
+    let (stopped, _) = run(&["down"], &[]);
+    let (failed, why) = run(&["up"], &[("STUB_BUILD_FAILS", "1")]);
+
+    // Then only the one no variable names was built, and it answers; the failure names the target and leaves nothing running
+    assert_eq!((code, out["ok"].clone()), (0, json!(true)), "{out}");
+    assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(repo.join("built.json")).unwrap()).unwrap(), json!(["crate-leetcode-backend-rs:build-native"]));
+    assert!(out["backends"][1]["bin"].as_str().unwrap().ends_with(".agents/tmp/native-bins/leetcode-backend-rs"), "{out}");
+    assert_eq!((stopped, failed), (0, 1), "{why}");
+    assert!(why["error"].as_str().unwrap().contains("crate-leetcode-backend-rs:build-native failed") && why["backends"].is_null(), "{why}");
+}
+
+/// A service stand-in that sends one use case span, with a database call in it, to the receiver it was given, and then answers /health.
+const TRACED: &str = r##"#!/usr/bin/env python3
+import http.server, json, os, urllib.request
+def span(name, sid, start, end, parent=None, **attrs):
+    s = dict(traceId='a' * 32, spanId=sid * 16, name=name, startTimeUnixNano=str(start), endTimeUnixNano=str(end), kind=2, attributes=[dict(key=k.replace('_', '.'), value=dict(stringValue=v)) for k, v in attrs.items()])
+    return dict(s, parentSpanId=parent * 16) if parent else s
+spans = [span('app.list_turns', '1', 0, 30_000_000, app_outcome='error'), span('db.rca.select', '2', 0, 10_000_000, parent='1'), span('ui.lcp', '3', 0, 900_000_000, screen='leetcode/library')]
+body = dict(resourceSpans=[dict(resource=dict(attributes=[dict(key='service.name', value=dict(stringValue='rca')), dict(key='platform', value=dict(stringValue='web'))]), scopeSpans=[dict(spans=spans)])])
+urllib.request.urlopen(urllib.request.Request(os.environ['WF_PERFORMANCE_ENDPOINT'] + '/v1/traces', json.dumps(body).encode(), {'Content-Type': 'application/json'})).read()
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+    def log_message(self, *a):
+        pass
+http.server.HTTPServer(('127.0.0.1', int(os.environ['PORT'])), H).serve_forever()
+"##;
+
+#[test]
+fn given_the_span_receiver_started_with_a_service_when_the_spans_are_counted_then_the_ci_database_holds_the_use_case_and_the_screen() {
+    // Given the receiver and a service that sends its spans to it
+    let sb = Sandbox::new();
+    let (rca, leetcode) = (sb.stub("rca", TRACED), sb.stub("leetcode", SERVER));
+    let (code, out) = sb.wf(&["up", "--only", "traces,rca-service"], &rca, &leetcode);
+    assert_eq!(code, 0, "{out}");
+    let traces = &out["backends"][0];
+    assert_eq!((traces["name"].as_str(), traces["env"]["EXPO_PUBLIC_TRACE_LOOPBACK_URL"].as_str()), (Some("traces"), traces["url"].as_str()), "{out}");
+    let (_, down) = sb.wf(&["down"], &rca, &leetcode);
+    assert!(down["stopped"].as_array().unwrap().iter().all(|s| s["how"] == "term"), "{down}");
+
+    // When the job counts what the receiver kept
+    let rows = sb.root.path().join("rows.sqlite").display().to_string();
+    let counted = last_json(&run_wf(&["ci", "db", "traces", traces["db"].as_str().unwrap(), "--db-file", &rows], &RunOpts::default()));
+    // Then it holds the failed call with its database call and own time, and the screen's timing
+    assert_eq!((counted["ok"].clone(), counted["recorded"].clone(), counted["useCases"].clone(), counted["screens"].clone()), (json!(true), json!(true), json!(1), json!(1)), "{counted}");
+    let report = last_json(&run_wf(&["ci", "db", "report", "--db-file", &rows], &RunOpts::default()));
+    let used = &report["traces"]["useCases"][0];
+    assert_eq!((used["service"].as_str(), used["useCase"].as_str(), used["calls"].as_i64(), used["failed"].as_i64()), (Some("rca"), Some("list_turns"), Some(1), Some(1)), "{report}");
+    assert_eq!((used["io"].clone(), used["ownMs"].as_f64(), used["totalMs"].as_f64()), (json!([{ "kind": "database", "calls": 1 }]), Some(20.0), Some(30.0)), "{used}");
+    let screen = &report["traces"]["screens"][0];
+    assert_eq!((screen["platform"].as_str(), screen["screen"].as_str(), screen["lcp"]["p50Ms"].as_f64(), screen["fcp"].clone()), (Some("web"), Some("leetcode/library"), Some(900.0), Value::Null), "{screen}");
 }

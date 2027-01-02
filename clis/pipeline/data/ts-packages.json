@@ -4,7 +4,6 @@
     "backend/leetcode-backend",
     "backend/remote-chat-agent",
     "backend/reporting-service",
-    "backend/service-kit",
     "clis/vnc-auth-capture",
     "libraries/browser-client",
     "libraries/hook-runtime",
@@ -12,6 +11,7 @@
     "clis/harness-browser/plugins/device-frame-ui",
     "libraries/logging/ts",
     "libraries/logging/ts-tracing",
+    "libraries/use-case/ts",
     "libraries/waits/ts",
     "tooling/mimic-drivers"
   ]

@@ -8,7 +8,7 @@ import BottomSheet, {
 import { useLifetime, useOnUnmount } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable, type GlassColorScheme } from 'expo-glass-effect';
-import type { ComponentRef, ReactNode } from 'react';
+import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Keyboard,
@@ -185,6 +185,123 @@ function LabeledHandle({ label, testID, indicatorStyle, onDismiss }: {
 // gorhom's way down takes 250 ms on iOS and up to 500 ms elsewhere
 const LANDING_MS = 600;
 
+const drawsGlass = () => Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+type SheetPhase = 'closed' | 'open' | 'closing';
+
+function useSheetPhase(open: boolean, openRef: RefObject<boolean>, dismiss: () => void) {
+  // A sheet swiped or tapped away by the person stays mounted for its way down ('closing') although the caller already has
+  // `open` false. A close by the caller takes it away at once, as before: the library does not animate that close on the web.
+  const [phase, setPhase] = useState<SheetPhase>(open ? 'open' : 'closed');
+  if (open && phase !== 'open') setPhase('open');
+  if (!open && phase === 'open') setPhase('closed');
+  const landing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const handleClose = useCallback(() => {
+    clearTimeout(landing.current);
+    setPhase('closed');
+    dismiss();
+  }, [dismiss]);
+  // The caller hears of it as the way down starts, not when it ends: what the sheet covered (a bar and its icons) used to
+  // come back only after the sheet had gone.
+  const handleAnimate = useCallback((_from: number, to: number) => {
+    if (to !== -1 || !openRef.current) return;
+    clearTimeout(landing.current);
+    landing.current = setTimeout(() => setPhase('closed'), LANDING_MS);
+    setPhase('closing');
+    dismiss();
+  }, [dismiss]);
+  // The library follows `index` by itself (it comes up as it mounts and moves when the prop does): nothing is snapped by hand.
+  useOnUnmount(() => clearTimeout(landing.current));
+  const landed = () => clearTimeout(landing.current);
+  return { phase, landed, handleClose, handleAnimate };
+}
+
+function useBottomInset({ open, keyboardOverlay, floating, floatingBottomInset }: { open: boolean; keyboardOverlay: boolean; floating: boolean; floatingBottomInset: number | undefined }): number {
+  // The sheet's bottom edge goes up to the keyboard's top (`bottomInset`). Opening a sheet puts the keyboard away, so a keyboard that
+  // rises while one is open is for a field in it. gorhom's own lift is not relied on: it only acts for its own input, and on the CI
+  // emulator it did not move the sheet at all (Expo Go, edge to edge); the keyboard source is the one the toolbar rail follows. The same
+  // code runs on web, where the browser tests and the flow tests see it.
+  //
+  // The sheet gets smaller by the keyboard's height (its percent points are of the room that is left), so a sheet with a field should
+  // be tall enough for that room: VoiceReviewSheet takes 95% in its text mode. Changing the snap points while the sheet is open is not
+  // an option: it takes the focus from the field (the keyboard goes down again).
+  const keyboard = useKeyboardFrame();
+  const insets = useSafeAreaInsets();
+  // Android's keyboard events leave out the navigation bar that the keyboard also covers (the toolbar rail adds it the same way), and
+  // the sheet's container ends at the bottom of the window
+  const keyboardLift = open && keyboard.visible && !keyboardOverlay
+    ? keyboard.height + (Platform.OS === 'android' ? insets.bottom : 0)
+    : 0;
+  if (floating) return Math.max(keyboardLift, floatingBottomInset ?? insets.bottom + 8);
+  return Platform.OS === 'android' ? Math.max(keyboardLift, insets.bottom) : keyboardLift;
+}
+
+type Corners = { borderBottomLeftRadius: number; borderBottomRightRadius: number };
+
+function useBottomCorners(bottomCornerRadius: number | undefined): Corners | undefined {
+  return useMemo(() => bottomCornerRadius === undefined ? undefined : {
+    borderBottomLeftRadius: bottomCornerRadius,
+    borderBottomRightRadius: bottomCornerRadius,
+  }, [bottomCornerRadius]);
+}
+
+function useGlassBackground({ cornerRadius, bottomCorners, glassColorScheme, glassTintColor, glassOverlayColor }: Pick<SheetProps, 'cornerRadius' | 'glassColorScheme' | 'glassTintColor' | 'glassOverlayColor'> & { bottomCorners: Corners | undefined }) {
+  return useCallback(
+    ({ style }: BottomSheetBackgroundProps) => (
+      <GlassView
+        glassEffectStyle="regular"
+        colorScheme={glassColorScheme}
+        tintColor={glassTintColor}
+        style={[
+          style,
+          styles.glassBackground,
+          cornerRadius === undefined ? null : {
+            borderRadius: cornerRadius,
+            borderTopLeftRadius: cornerRadius,
+            borderTopRightRadius: cornerRadius,
+          },
+          bottomCorners,
+        ]}
+      >
+        {glassOverlayColor ? (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius ?? 28, backgroundColor: glassOverlayColor }, bottomCorners]} />
+        ) : null}
+      </GlassView>
+    ),
+    [bottomCorners, cornerRadius, glassColorScheme, glassTintColor, glassOverlayColor]
+  );
+}
+
+type Look = Pick<SheetProps, 'floating' | 'cornerRadius' | 'handleIndicatorStyle'> & { bottomCorners: Corners | undefined; useGlass: boolean; indicatorColor: string };
+
+const useIndicatorColor = () => useTheme().color8?.val ?? '#999';
+
+/** What paints the sheet itself and its handle. */
+function useSheetStyles({ floating, cornerRadius, handleIndicatorStyle, bottomCorners, useGlass, indicatorColor }: Look) {
+  const theme = useTheme();
+  return {
+    // color2, NOT `background`: a sheet painted in the page's own background
+    // is invisible on the dark theme -- on a device the only things that read
+    // as a sheet at all were the handle and one hairline divider, over what
+    // looked like empty screen. This is the same elevated surface the header
+    // menu's card uses.
+    backgroundStyle: [
+      !useGlass && { backgroundColor: theme.color2?.val ?? '#fff' },
+      floating && styles.floatingBackground,
+      cornerRadius === undefined ? null : { borderRadius: cornerRadius },
+      bottomCorners,
+    ],
+    handleIndicatorStyle: [{ backgroundColor: floating ? 'rgba(127, 127, 127, 0.65)' : indicatorColor }, handleIndicatorStyle],
+  };
+}
+
+// RNGH's web pan handler drops its default min-distance activation as
+// soon as ANY custom offset is set, so a sheet configured with only a
+// horizontal fail-offset ends up with no activation criterion at all and
+// cannot be dragged in a browser. Restoring the 15px vertical window
+// matches RNGH's own touch slop. Native is unaffected.
+const panStart = (): { activeOffsetY?: [number, number] } => (Platform.OS === 'web' ? { activeOffsetY: [-15, 15] } : {});
+
 export function Sheet({
   open,
   onOpenChange,
@@ -210,10 +327,9 @@ export function Sheet({
   contentStyle,
   testID,
 }: SheetProps) {
-  const theme = useTheme();
   const ref = useRef<BottomSheet>(null);
   const contentRef = useRef<ComponentRef<typeof View>>(null);
-  const useGlass = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+  const useGlass = drawsGlass();
   // gorhom computes the sheet's total available height from the LAST entry
   // of the `snapPoints` array it is given (`highestDetentPosition =
   // detents[detents.length - 1]`), which only lands on the tallest point when
@@ -256,54 +372,16 @@ export function Sheet({
     onOpenChangeRef.current(false);
   }, [testID]);
 
-  // A sheet swiped or tapped away by the person stays mounted for its way down ('closing') although the caller already has
-  // `open` false. A close by the caller takes it away at once, as before: the library does not animate that close on the web.
-  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
-  if (open && phase !== 'open') setPhase('open');
-  if (!open && phase === 'open') setPhase('closed');
-  const landing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const handleClose = useCallback(() => {
-    clearTimeout(landing.current);
-    setPhase('closed');
-    dismiss();
-  }, [dismiss]);
-  // The caller hears of it as the way down starts, not when it ends: what the sheet covered (a bar and its icons) used to
-  // come back only after the sheet had gone.
-  const handleAnimate = useCallback((_from: number, to: number) => {
-    if (to !== -1 || !openRef.current) return;
-    clearTimeout(landing.current);
-    landing.current = setTimeout(() => setPhase('closed'), LANDING_MS);
-    setPhase('closing');
-    dismiss();
-  }, [dismiss]);
-  // The library follows `index` by itself (it comes up as it mounts and moves when the prop does): nothing is snapped by hand.
-  useOnUnmount(() => clearTimeout(landing.current));
+  const { phase, landed, handleClose, handleAnimate } = useSheetPhase(open, openRef, dismiss);
   const comeUp = () => {
-    clearTimeout(landing.current);
+    landed();
     dismissKeyboard(contentRef.current);
   };
 
-  // The sheet's bottom edge goes up to the keyboard's top (`bottomInset`). Opening a sheet puts the keyboard away, so a keyboard that
-  // rises while one is open is for a field in it. gorhom's own lift is not relied on: it only acts for its own input, and on the CI
-  // emulator it did not move the sheet at all (Expo Go, edge to edge); the keyboard source is the one the toolbar rail follows. The same
-  // code runs on web, where the browser tests and the flow tests see it.
-  //
-  // The sheet gets smaller by the keyboard's height (its percent points are of the room that is left), so a sheet with a field should
-  // be tall enough for that room: VoiceReviewSheet takes 95% in its text mode. Changing the snap points while the sheet is open is not
-  // an option: it takes the focus from the field (the keyboard goes down again).
-  const keyboard = useKeyboardFrame();
-  const insets = useSafeAreaInsets();
-  // Android's keyboard events leave out the navigation bar that the keyboard also covers (the toolbar rail adds it the same way), and
-  // the sheet's container ends at the bottom of the window
-  const keyboardLift = open && keyboard.visible && !keyboardOverlay
-    ? keyboard.height + (Platform.OS === 'android' ? insets.bottom : 0)
-    : 0;
-  const bottomInset = floating
-    ? Math.max(keyboardLift, floatingBottomInset ?? insets.bottom + 8)
-    : Platform.OS === 'android' ? Math.max(keyboardLift, insets.bottom) : keyboardLift;
+  const bottomInset = useBottomInset({ open, keyboardOverlay, floating, floatingBottomInset });
 
   const mounted = useMountedAfterFirstFrame();
-  const indicatorColor = theme.color8?.val ?? '#999';
+  const indicatorColor = useIndicatorColor();
   // A press on the handle is the person's own way down, as a swipe is: the library takes the sheet down and the caller
   // hears of it as that starts (handleAnimate). Cutting it away at once showed on a device as the sheet vanishing in one frame.
   const closeByHandle = useCallback(() => {
@@ -321,38 +399,14 @@ export function Sheet({
     ),
     [handleLabel, testID, indicatorColor, handleIndicatorStyle, closeByHandle]
   );
-  const bottomCorners = useMemo(() => bottomCornerRadius === undefined ? undefined : {
-    borderBottomLeftRadius: bottomCornerRadius,
-    borderBottomRightRadius: bottomCornerRadius,
-  }, [bottomCornerRadius]);
-  const renderGlassBackground = useCallback(
-    ({ style }: BottomSheetBackgroundProps) => (
-      <GlassView
-        glassEffectStyle="regular"
-        colorScheme={glassColorScheme}
-        tintColor={glassTintColor}
-        style={[
-          style,
-          styles.glassBackground,
-          cornerRadius === undefined ? null : {
-            borderRadius: cornerRadius,
-            borderTopLeftRadius: cornerRadius,
-            borderTopRightRadius: cornerRadius,
-          },
-          bottomCorners,
-        ]}
-      >
-        {glassOverlayColor ? (
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius ?? 28, backgroundColor: glassOverlayColor }, bottomCorners]} />
-        ) : null}
-      </GlassView>
-    ),
-    [bottomCorners, cornerRadius, glassColorScheme, glassTintColor, glassOverlayColor]
-  );
+  const bottomCorners = useBottomCorners(bottomCornerRadius);
+  const renderGlassBackground = useGlassBackground({ cornerRadius, bottomCorners, glassColorScheme, glassTintColor, glassOverlayColor });
   const renderDimBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => renderBackdrop(props, backdropOpacity),
     [backdropOpacity]
   );
+
+  const sheetStyles = useSheetStyles({ floating, cornerRadius, handleIndicatorStyle, bottomCorners, useGlass, indicatorColor });
 
   if (!mounted || (!open && phase !== 'closing')) return null;
 
@@ -381,30 +435,9 @@ export function Sheet({
       detached={floating}
       style={floating ? { marginHorizontal: floatingHorizontalInset } : undefined}
       android_keyboardInputMode="adjustResize"
-      // color2, NOT `background`: a sheet painted in the page's own background
-      // is invisible on the dark theme -- on a device the only things that read
-      // as a sheet at all were the handle and one hairline divider, over what
-      // looked like empty screen. This is the same elevated surface the header
-      // menu's card uses.
       backgroundComponent={useGlass ? renderGlassBackground : undefined}
-      backgroundStyle={[
-        !useGlass && { backgroundColor: theme.color2?.val ?? '#fff' },
-        floating && styles.floatingBackground,
-        cornerRadius === undefined ? null : { borderRadius: cornerRadius },
-        bottomCorners,
-      ]}
-      handleIndicatorStyle={[
-        { backgroundColor: floating ? 'rgba(127, 127, 127, 0.65)' : indicatorColor },
-        handleIndicatorStyle,
-      ]}
-      // RNGH's web pan handler drops its default min-distance activation as
-      // soon as ANY custom offset is set, so a sheet configured with only a
-      // horizontal fail-offset ends up with no activation criterion at all and
-      // cannot be dragged in a browser. Restoring the 15px vertical window
-      // matches RNGH's own touch slop. Native is unaffected.
-      {...(Platform.OS === 'web'
-        ? { activeOffsetY: [-15, 15] as [number, number] }
-        : {})}
+      {...sheetStyles}
+      {...panStart()}
     >
       <View ref={contentRef} testID={testID} style={[styles.frame, contentStyle]}>
         {children}

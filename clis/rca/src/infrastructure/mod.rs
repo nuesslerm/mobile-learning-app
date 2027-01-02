@@ -1,12 +1,15 @@
 pub mod bearers;
+pub mod capture;
 pub mod dispatch;
 pub mod dispatch_batch;
 pub mod dispatch_run;
+pub mod entry_tests;
+pub mod experiment;
 pub mod help_table;
 pub mod login;
 pub mod local_services;
 pub mod mcp;
-pub mod pricing_sync;
+pub mod models;
 pub mod rca_client;
 pub mod runbook;
 pub mod worker_plan;

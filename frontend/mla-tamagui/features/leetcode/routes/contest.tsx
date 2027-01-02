@@ -26,7 +26,7 @@ function WeeklyContestRoute() {
     <ScrollView testID="LibraryContest" contentContainerStyle={{ paddingBottom: dockScrollPaddingBottom(bottom) }}>
       <View style={{ backgroundColor: '#000', paddingTop: width * 0.445 }}>
         <Image source={libraryArtwork.contestDetail} style={{ position: 'absolute', top: 0, width, height: width * 0.65 }} />
-        <View style={[styles.actions, { top: Math.min(top, width * 0.108) }]}>
+        <View style={[styles.actions, { top: Math.max(top, 12) }]}>
           <CompactIconButton label="Back to Library" icon="chevron-left" onPress={() => leave(() => backOrReplace('/'))} />
           <CompactIconButton label="Share contest" icon={'share'} onPress={() => { void Share.share({ url: contestUrl, message: contestUrl }); }} />
         </View>

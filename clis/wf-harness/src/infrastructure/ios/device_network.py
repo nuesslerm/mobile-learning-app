@@ -165,7 +165,7 @@ def proxy(args):
         return managed_proxy(args)
     settings = None
     if args.action != "get":
-        if not args.allow_host_proxy and os.getenv("GITHUB_ACTIONS") != "true":
+        if not args.allow_host_proxy and os.getenv("WF_CI") != "true":
             raise ValueError("Changing the Mac proxy requires --allow-host-proxy")
         if args.action == "restore":
             if args.snapshot is None:

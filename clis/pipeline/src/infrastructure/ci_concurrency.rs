@@ -1,12 +1,13 @@
 //! `wf ci concurrency [--phase start|end]`: how many of the account's runner slots are taken right now, from the Actions API: the jobs in progress ('busy') and
 //! queued of the repository's in-progress and queued runs, per workflow and in all, against the cap of concurrent jobs (20). One row per workflow to `CI_CONCURRENCY`
 //! (the job's local database, merged by the report job) and the gauges `ci.runners.busy|queued|headroom`. Best effort: it always exits 0.
-use crate::infrastructure::ci_comment::{json_of, list_jobs_of, send, var, Env};
+use crate::infrastructure::ci_comment::{list_jobs_of, var, Env};
+use ci_host::job;
 use crate::infrastructure::ci_timings::{api_env, now};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use wf_bucket::ci_db::ConcurrencyRow;
-use wf_bucket::ci_metrics::Gauges;
+use ci_database::ci_db::ConcurrencyRow;
+use ci_database::ci_metrics::Gauges;
 use wf_kit::args::{parse_spec, Positional, Spec};
 
 const SPEC: Spec = Spec { values: &["phase", "run"], positional: Positional::None, ..Spec::NONE };
@@ -44,15 +45,9 @@ pub(crate) fn rows(counts: &BTreeMap<String, (i64, i64, i64)>, run: &str, phase:
     counts.iter().map(|(workflow, (busy, queued, runs_active))| ConcurrencyRow { ts, run: run.to_string(), phase: phase.to_string(), workflow: workflow.clone(), busy: *busy, queued: *queued, runs_active: *runs_active, cap, headroom }).collect()
 }
 
-fn listing(env: &Env, status: &str) -> Result<Vec<Value>, String> {
-    let url = format!("{}/repos/{}/actions/runs?status={status}&per_page=100", env.api, env.repo);
-    let body = json_of(send(env, "GET", &url, None)?, "listing the active runs")?;
-    Ok(body["workflow_runs"].as_array().cloned().unwrap_or_default())
-}
-
 pub(crate) fn read(env: &Env) -> Result<Vec<(Value, Vec<Value>)>, String> {
-    let mut runs = listing(env, "in_progress")?;
-    for run in listing(env, "queued")? {
+    let mut runs = env.host.runs_in("in_progress")?;
+    for run in env.host.runs_in("queued")? {
         if !runs.iter().any(|r| r["id"] == run["id"]) {
             runs.push(run);
         }
@@ -71,10 +66,10 @@ fn concurrency(rest: &[String]) -> Option<i32> {
     if !matches!(phase.as_str(), "start" | "end") {
         return say(false, "--phase is start or end", "wf ci concurrency --phase start");
     }
-    let run = parsed.val("run").map(str::to_string).or_else(|| var("GITHUB_RUN_ID")).unwrap_or_default();
+    let run = parsed.val("run").map(str::to_string).or_else(job::run).unwrap_or_default();
     let env = match api_env(Some(run.clone())) {
         Ok(e) => e,
-        Err(why) => return say(false, &why, "set GITHUB_TOKEN and GITHUB_REPOSITORY"),
+        Err(why) => return say(false, &why, job::SIGN_IN),
     };
     let cap = cap();
     let active = match read(&env) {
@@ -83,7 +78,7 @@ fn concurrency(rest: &[String]) -> Option<i32> {
     };
     let counts = count(&active);
     let table = rows(&counts, &run, &phase, now(), cap);
-    if let Err(why) = wf_bucket::ci_db::record_concurrency_local(&table) {
+    if let Err(why) = ci_database::ci_db::record_concurrency_local(&table) {
         wf_kit::wf_err!("wf: ci concurrency not recorded: {why}");
     }
     let mut g = Gauges::new();

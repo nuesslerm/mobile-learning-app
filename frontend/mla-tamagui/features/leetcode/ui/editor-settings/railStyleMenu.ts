@@ -1,6 +1,6 @@
 import type { MenuNode } from '@lib/skin';
 
-import { RAIL_STYLES, type RailStyle } from '../../state/editor/symbolBarStore';
+import { RAIL_STYLES, type RailStyle } from '../../domain/editor-settings/defaults';
 
 export const RAIL_STYLE_LABELS: Record<RailStyle, string> = {
   classic: 'Classic',

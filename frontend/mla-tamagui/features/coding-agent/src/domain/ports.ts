@@ -75,11 +75,6 @@ export type OrchestrationPort = {
   open(): Promise<OrchestrationGateway>;
 };
 
-export type DispatchRunsPort = {
-  /** Undefined while the agent base URL is unset: the section hides and a run screen stays empty. */
-  gateway: DispatchRunsGateway | undefined;
-};
-
 export type TokenStorePort = {
   read(): Promise<string | null>;
   write(token: string): Promise<void>;
@@ -130,6 +125,13 @@ export interface AppInfoPort {
   build(): Promise<string | null>;
 }
 
+export type TerminalRecording = { stop(): Promise<ArrayBuffer>; cancel(): Promise<void> };
+export interface TerminalInputs {
+  pickImage(): Promise<string | null>;
+  record(): Promise<TerminalRecording>;
+  paste(): Promise<string>;
+}
+
 export type PairingCameraPermission = { granted: boolean; canAskAgain: boolean };
 export interface PairingCameraPort {
   get(): Promise<PairingCameraPermission>;
@@ -140,11 +142,14 @@ export type CodingAgentPorts = {
   imageActionsFor(image: ChatImageFile, signal: AbortSignal): ImageActions | Promise<ImageActions>;
   copyMessage(text: string): Promise<boolean>;
   pairingCamera: PairingCameraPort;
-  t3Mobile?: T3MobilePort;
+  terminalInputs: TerminalInputs;
+  pastePairingLink?: () => Promise<string>;
+  t3Mobile: T3MobilePort;
   workspaceTabs?: WorkspaceTabsPort;
   mobile?: MobilePort;
   orchestration: OrchestrationPort;
-  dispatchRuns: DispatchRunsPort;
+  /** Undefined while the agent base URL is unset: the section hides and a run screen stays empty. */
+  dispatchRuns?: DispatchRunsGateway;
   tokenStore: TokenStorePort;
   preferences: SettingsPreferencesPort;
   appUpdate: AppUpdatePort;

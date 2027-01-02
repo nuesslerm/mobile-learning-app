@@ -1,0 +1,236 @@
+{
+  "harness": [
+    {
+      "run": "run-e2e2f0f59f127b72",
+      "verdict": "pass",
+      "started": "2026-12-30T23:32:50.777Z",
+      "duration": 75.5,
+      "files": 4,
+      "dashboard": false
+    },
+    {
+      "run": "run-c45d9e9dbd4ac99e",
+      "verdict": "pass",
+      "started": "2026-12-30T23:34:27.211Z",
+      "duration": 16.2,
+      "files": 4,
+      "dashboard": false
+    },
+    {
+      "run": "run-3e6d05c155ffe360",
+      "verdict": "pass",
+      "started": "2026-12-30T23:35:01.324Z",
+      "duration": 33.5,
+      "files": 4,
+      "dashboard": false
+    }
+  ],
+  "history": [
+    {
+      "id": "bee641532583456fad5ab766c974b596",
+      "source": "camera",
+      "hashes": [
+        "0fbc06de81073dfff309dd15febb34b003d999f2e0c06cc395792eb80f05e466"
+      ],
+      "queuedAt": 1798673361858,
+      "consumedAt": 1798673364614,
+      "outcome": "finished",
+      "endedAt": 1798673366325,
+      "error": null
+    },
+    {
+      "id": "80872aa0461243249513a458ca1d7206",
+      "source": "microphone",
+      "hashes": [],
+      "queuedAt": 1798673589922,
+      "consumedAt": 1798673592307,
+      "outcome": "failed",
+      "endedAt": 1798673592311,
+      "error": "denied"
+    },
+    {
+      "id": "f25bd15cace54123b81369689e786301",
+      "source": "camera",
+      "hashes": [],
+      "queuedAt": 1798673595014,
+      "consumedAt": 1798673597575,
+      "outcome": "failed",
+      "endedAt": 1798673597577,
+      "error": "unavailable"
+    },
+    {
+      "id": "c5312ee733ba4486aabf4efb4075f204",
+      "source": "photos",
+      "hashes": [],
+      "queuedAt": 1798673600810,
+      "consumedAt": 1798673603141,
+      "outcome": "cancelled",
+      "endedAt": 1798673603143,
+      "error": "cancelled"
+    },
+    {
+      "id": "5e0867049f464f9cad421b412eebd48a",
+      "source": "clipboard",
+      "hashes": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "queuedAt": 1798673605518,
+      "consumedAt": 1798673608227,
+      "outcome": "failed",
+      "endedAt": 1798673608232,
+      "error": null
+    },
+    {
+      "id": "e6b94f13ca8a41309329f8163701cfda",
+      "source": "camera",
+      "hashes": [
+        "f6340893e73ce5f7c019eeebfc6d38224824f8f7565b421b51d54c1c0d25d5c6"
+      ],
+      "queuedAt": 1798673610749,
+      "consumedAt": 1798673613158,
+      "outcome": "failed",
+      "endedAt": 1798673613175,
+      "error": null
+    },
+    {
+      "id": "b9085d11a29a44f5bc5a5b99ad547eb7",
+      "source": "microphone",
+      "hashes": [],
+      "queuedAt": 1798673615979,
+      "consumedAt": 1798673618625,
+      "outcome": "failed",
+      "endedAt": 1798673618629,
+      "error": "empty"
+    },
+    {
+      "id": "5810bfe50ea547efb312308ee2b598cf",
+      "source": "microphone",
+      "hashes": [
+        "6e1fe058d7ee6c9d03affa9a41d9b68540e2efc74d9c38f1df5fc29b8ac963c3"
+      ],
+      "queuedAt": 1798673625874,
+      "consumedAt": 1798673628173,
+      "outcome": "cancelled",
+      "endedAt": 1798673632644,
+      "error": null
+    },
+    {
+      "id": "ac9226442a9d4a738fd712de36348422",
+      "source": "microphone",
+      "hashes": [
+        "53892ffa0889220f17283350dea40adfb9690b44f0239b73919f6f74d954e8be"
+      ],
+      "queuedAt": 1798673625874,
+      "consumedAt": 1798673637279,
+      "outcome": "finished",
+      "endedAt": 1798673640741,
+      "error": null
+    },
+    {
+      "id": "6c3381b4436c4ad18afd9cdf35b77e5f",
+      "source": "microphone",
+      "hashes": [
+        "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319"
+      ],
+      "queuedAt": 1798673702579,
+      "consumedAt": 1798673711427,
+      "outcome": "finished",
+      "endedAt": 1798673715058,
+      "error": null
+    }
+  ],
+  "pending": 0,
+  "answers": [
+    {
+      "id": "turn-1798673644977",
+      "problem": "turn-1798673366328",
+      "question": "turn-1798673644977",
+      "thread": "46b2b62f-22de-4333-a30a-794cf1c3e253",
+      "parent": "turn-1798673366328",
+      "generation": 1,
+      "status": "complete",
+      "evidence": [
+        {
+          "kind": "image",
+          "text": "Camera",
+          "hash": "0fbc06de81073dfff309dd15febb34b003d999f2e0c06cc395792eb80f05e466"
+        },
+        {
+          "kind": "speech",
+          "text": "Why do we need two pointers?"
+        }
+      ],
+      "answerDigest": "ccdb52f31d77c74d32829a9fa0fbb572dd392f9a9e1da54b67af5fcf59e38177"
+    },
+    {
+      "id": "turn-1798673717827",
+      "problem": "turn-1798673717827",
+      "question": "turn-1798673717827",
+      "thread": "1b883590-7a87-49f4-8ad5-1c6dfb14797b",
+      "parent": null,
+      "generation": 1,
+      "status": "complete",
+      "evidence": [
+        {
+          "kind": "speech",
+          "text": "Given a list of integers, return the largest number. You may assume the list is not empty."
+        }
+      ],
+      "answerDigest": "af265f8ba693e8d667121acabcd3848d964029f473081e4e69247e003e8585b9"
+    }
+  ],
+  "relay": [
+    {
+      "time": "2026-12-30T23:35:17.856Z",
+      "connection": 1,
+      "kind": "speech.transcribe",
+      "hash": "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319",
+      "disposition": "interrupt"
+    },
+    {
+      "time": "2026-12-30T23:35:18.427Z",
+      "connection": 2,
+      "kind": "speech.transcribe",
+      "hash": "e6b8d9457d2c6e4fb3e17528fe20cd74c4e0faa84461eb59388891507caf2319",
+      "disposition": "forward"
+    },
+    {
+      "time": "2026-12-30T23:35:19.491Z",
+      "connection": 2,
+      "kind": "transcript",
+      "text": "Given a list of integers, return the largest number. You may assume the list is not empty."
+    },
+    {
+      "time": "2026-12-30T23:35:19.493Z",
+      "connection": 2,
+      "kind": "problem.capture",
+      "id": "turn-1798673717827",
+      "body": "e73c00e0d53f0e283298147b32c2578dded53851daf6c5ea18ef4a7e9833448f",
+      "mode": "new",
+      "source": "speech"
+    },
+    {
+      "time": "2026-12-30T23:35:19.496Z",
+      "connection": 2,
+      "kind": "ack",
+      "id": "turn-1798673717827",
+      "disposition": "drop"
+    },
+    {
+      "time": "2026-12-30T23:35:20.021Z",
+      "connection": 3,
+      "kind": "problem.capture",
+      "id": "turn-1798673717827",
+      "body": "e73c00e0d53f0e283298147b32c2578dded53851daf6c5ea18ef4a7e9833448f",
+      "mode": "new",
+      "source": "speech"
+    },
+    {
+      "time": "2026-12-30T23:35:20.021Z",
+      "connection": 3,
+      "kind": "ack",
+      "id": "turn-1798673717827",
+      "disposition": "forward"
+    }
+  ]
+}

@@ -14,9 +14,3 @@ export const usePageContextStore = create<PageContextState>((set) => ({
   selectElement: (element) => set({ element }),
   clear: () => set({ element: null }),
 }));
-
-export const pageContext = {
-  set: (element: PageElement | null) => usePageContextStore.getState().selectElement(element),
-  clear: () => usePageContextStore.getState().clear(),
-  get: () => usePageContextStore.getState().element,
-} as const;

@@ -1,6 +1,6 @@
 //! The repository actions of the git family on real temp repositories (and a real bare remote): the local adapter through `domain::execute`,
 //! as a wire request would reach it, and one test over the channel client. Git reads no configuration of the machine.
-use super::{accept, recv, send, wait_for, Seen};
+use super::{accept, executable, recv, send, wait_for, Seen};
 use exec_proto::{Code, ExecResult};
 use rca_exec::infrastructure::exec_channel::ExecChannel;
 use rca_exec::infrastructure::local_executor::LocalExecutor;
@@ -745,8 +745,7 @@ fn the_repositorys_hooks_run_only_when_the_executor_opts_in_and_a_failing_hook_t
         let r = repo_with(&[("a.txt", "one\n")], hooks);
         let marker = r.base.path().join(format!("hook-{name}"));
         let hook = r.path().join(".git/hooks/pre-commit");
-        std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\nexit 1\n", marker.display())).unwrap();
-        std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        executable(&hook, &format!("#!/bin/sh\ntouch {}\nexit 1\n", marker.display()), 0o755);
         put(r.path(), "a.txt", "two\n");
         // When a commit is made
         let done = r.call("git_commit", json!({"message": "m", "all": true}));

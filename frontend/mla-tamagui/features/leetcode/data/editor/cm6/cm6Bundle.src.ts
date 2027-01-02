@@ -2,7 +2,7 @@
  * cm6Bundle.src.ts — Source for the CodeMirror 6 WebView bundle.
  *
  * Build with:
- *   pnpm --filter mla-tamagui run build:editor-bundle
+ *   wf run mla-tamagui:build:editor-bundle
  *
  * This file compiles to cm6Bundle.ts (the exported JS string) via esbuild.
  * Never edit cm6Bundle.ts directly — edit this file and rebuild.
@@ -17,7 +17,6 @@ import {
   undoDepth,
 } from '@codemirror/commands';
 import {
-  indentOnInput,
   indentUnit,
   bracketMatching,
   syntaxHighlighting,
@@ -77,6 +76,7 @@ import {
 import { marksField } from './cm6Marks';
 import { completionExtensions } from './completionExtension';
 import { contrastSyntaxFor, languageCompartment, languageExtension } from './languageExtensions';
+import { reindentOnTyping } from './reindentOnTyping';
 declare global {
   type ReactNativeWebViewBridge = {
     postMessage: (msg: string) => void;
@@ -274,12 +274,33 @@ const contrastHighlight = HighlightStyle.define([
   { tag: [tags.punctuation, tags.operator], color: CONTRAST_SYNTAX.punctuation },
 ]);
 
+const contrastRules = (canvas: boolean) => ({
+  '&.cm-focused .cm-activeLine': {
+    background: canvas
+      ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET_PX}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET_PX})`
+      : CONTRAST_ACTIVE_LINE,
+  },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent' },
+  '.cm-function-name': { color: CONTRAST_FUNCTION },
+  '.cm-type-name, .cm-type-name span': { color: CONTRAST_TYPE },
+  '&.cm-focused .cm-activeLineGutter': { color: '#f1f1f4' },
+});
+
+function whitespaceDot(isDark: boolean, canvas: boolean) {
+  const darkColor = canvas ? '#6A7584' : '#8b93a1';
+  const stops = canvas ? '0.75px, transparent 1.25px' : '20%, transparent 5%';
+  return `radial-gradient(circle at 50% 55%, ${isDark ? darkColor : '#9aa0a6'} ${stops})`;
+}
+
+function syntaxColors(isDark: boolean, contrast: boolean) {
+  if (!isDark) return [];
+  return contrast ? [oneDarkTheme, syntaxHighlighting(contrastHighlight)] : oneDark;
+}
+
 function buildConfigExtensions(cfg: EditorConfig) {
   const contrast = cfg.isDark && cfg.syntaxPalette === 'contrast';
   const canvas = cfg.surface === 'canvas';
   const cursorColor = canvas && contrast ? '#fff' : cfg.cursorColor;
-  const whitespaceColor = cfg.isDark ? (canvas ? '#6A7584' : '#8b93a1') : '#9aa0a6';
-  const whitespaceStops = canvas ? '0.75px, transparent 1.25px' : '20%, transparent 5%';
   const theme = EditorView.theme(
     {
       '&': {
@@ -312,17 +333,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
       '.cm-activeLine': {
         background: 'transparent',
       },
-      ...(contrast ? {
-        '&.cm-focused .cm-activeLine': {
-          background: canvas
-            ? `linear-gradient(90deg, #0000 ${CANVAS_LINE_INSET_PX}, ${CONTRAST_ACTIVE_LINE} ${CANVAS_LINE_INSET_PX})`
-            : CONTRAST_ACTIVE_LINE,
-        },
-        '.cm-activeLineGutter': { backgroundColor: 'transparent' },
-        '.cm-function-name': { color: CONTRAST_FUNCTION },
-        '.cm-type-name, .cm-type-name span': { color: CONTRAST_TYPE },
-        '&.cm-focused .cm-activeLineGutter': { color: '#f1f1f4' },
-      } : {}),
+      ...(contrast ? contrastRules(canvas) : {}),
       '.cm-gutters': {
         background: cfg.backgroundColor,
         borderRight: `1px solid ${cfg.borderColor}`,
@@ -340,7 +351,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
         borderBottom: `1px solid ${cfg.cursorColor}`,
       },
       '.cm-highlightSpace': {
-        backgroundImage: `radial-gradient(circle at 50% 55%, ${whitespaceColor} ${whitespaceStops})`,
+        backgroundImage: whitespaceDot(cfg.isDark, canvas),
       },
       '.cm-run-error-line': {
         background: cfg.isDark ? 'rgba(248,113,113,0.2)' : 'rgba(220,38,38,0.12)',
@@ -359,7 +370,7 @@ function buildConfigExtensions(cfg: EditorConfig) {
     // Spaces, as in every LeetCode stub: Python rejects a tab-indented line under a space-indented one (TabError).
     indentUnit.of(' '.repeat(cfg.tabSize)),
     theme,
-    cfg.isDark ? (contrast ? [oneDarkTheme, syntaxHighlighting(contrastHighlight)] : oneDark) : [],
+    syntaxColors(cfg.isDark, contrast),
     contrast ? [highlightActiveLine(), highlightActiveLineGutter(), contrastSyntaxFor(cfg.language)] : [],
     cfg.wordWrap ? EditorView.lineWrapping : [],
     cfg.showWhitespace ? highlightWhitespace() : [],
@@ -489,7 +500,7 @@ function buildState(cfg: EditorConfig, doc: string, selection?: SelRange) {
     extensions: [
       lineNumbers(),
       history(),
-      indentOnInput(),
+      reindentOnTyping,
       bracketMatching(),
       closeBrackets(),
       syntaxHighlighting(defaultHighlightStyle, {

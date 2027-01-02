@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+
+// Given split terminators, when reading rows, then only CR immediately before LF disappears.
+assert.deepEqual([...records(["a\r", "", "\n\nb", "\rx", "\ntail\r"])], ["a", "", "b\rx", "tail\r"], "split");
+assert.deepEqual([...records([""])], [], "no phantom");
+assert.deepEqual([...records([])], []);
+assert.deepEqual([...records(["hi", "gh\n"])], ["high"], "no phantom");
+
+// Given two complete rows in one chunk, when the next chunk fails, then both rows precede the original error.
+const failure = new Error("supplier");
+function* data() { yield "1\n2\n"; throw failure; }
+const reader = records(data());
+assert.equal(reader.next().value, "1");
+assert.equal(reader.next().value, "2");
+assert.throws(() => reader.next(), (err) => err === failure);

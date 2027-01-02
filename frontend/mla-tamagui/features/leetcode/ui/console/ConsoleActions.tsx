@@ -80,11 +80,10 @@ function ConsoleReset({ footer, canvas, onReset }: { footer: boolean; canvas?: b
 // Tamagui 2 sized a button from a bare number this way; no radius, so the icon button stays the circle it is.
 const numericSize = (height: number): ButtonLook => ({ height, paddingHorizontal: height * 0.25, gap: height * 0.4 });
 
-export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubmit, pending, noCases, noSelectedCase }: ConsoleActionsProps) {
-  const footer = variant === 'footer';
-  const prefix = footer ? 'ConsoleFooter' : 'ConsoleBar';
-  const off = pending || noCases;
-  const run = (
+type ActionProps = { prefix: string; footer: boolean; canvas?: boolean; disabled?: boolean; onPress: () => void };
+
+function RunButton({ prefix, footer, canvas, disabled, onPress }: ActionProps) {
+  return (
     <IconButton
       testID={`${prefix}Run`}
       icon="play"
@@ -99,23 +98,34 @@ export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubm
         hitSlop: canvas && footer ? 2 : undefined,
         style: canvas ? (footer ? { ...FOOTER_PILL, ...FOOTER_SHADOW } : CANVAS_PILL) : undefined,
       }}
-      disabled={off || noSelectedCase}
+      disabled={disabled}
       accessibilityLabel="Run"
-      onPress={onRun}
+      onPress={onPress}
     />
   );
-  const submit = (
+}
+
+function SubmitButton({ prefix, footer, canvas, disabled, onPress }: ActionProps) {
+  return (
     <Button
       label="Submit"
       testID={`${prefix}Submit`}
       emphasis="success"
       shape="pill"
-      disabled={off}
+      disabled={disabled}
       accessibilityLabel="Submit"
-      onPress={onSubmit}
+      onPress={onPress}
       look={canvas ? { ...CANVAS_CONTROL, ...(footer ? { height: 40, minWidth: 84, paddingHorizontal: 11, hitSlop: 2 } : { minWidth: 86 }), fontWeight: '600', style: footer ? FOOTER_SUBMIT : { backgroundColor: '#1ec843', ...SUBMIT_RIM } } : undefined}
     />
   );
+}
+
+export function ConsoleActions({ variant, canvas, onOpen, onReset, onRun, onSubmit, pending, noCases, noSelectedCase }: ConsoleActionsProps) {
+  const footer = variant === 'footer';
+  const prefix = footer ? 'ConsoleFooter' : 'ConsoleBar';
+  const off = pending || noCases;
+  const run = <RunButton prefix={prefix} footer={footer} canvas={canvas} disabled={off || noSelectedCase} onPress={onRun} />;
+  const submit = <SubmitButton prefix={prefix} footer={footer} canvas={canvas} disabled={off} onPress={onSubmit} />;
   const hint = noCases ? (
     <Text variant="muted" testID="ConsoleSubmitHint">
       This problem has no bundled cases to run.
