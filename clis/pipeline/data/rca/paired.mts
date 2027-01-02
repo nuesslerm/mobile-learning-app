@@ -185,6 +185,7 @@ function pairHeading(root, a) {
   const head = el('header', root);
   const back = el('a', head, '← Replay');
   back.href = pairHref(a);
+  el('a', head, 'Benchmark history', 'bench-home').href = 'trends.html#history';
   el(
     'h1',
     head,

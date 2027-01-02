@@ -360,7 +360,7 @@ pub(super) fn catalog(root: &Path, index: &Value) -> Result<(), String> {
     }
     if !runs.is_empty() {
         performance(root, &runs)?;
-        let catalog = page(&runs).replacen("<!-- performance -->", r#"<a href="trends.html">Performance ↗</a>"#, 1);
+        let catalog = page(&runs).replacen("<!-- performance -->", r#"<a class="bench-home" href="trends.html">Benchmark history</a>"#, 1);
         write(&root.join("rca.html"), &catalog)?;
     }
     Ok(())

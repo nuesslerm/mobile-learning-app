@@ -166,7 +166,9 @@ export async function latestView() {
   const state=el('span',actions,'Connecting…');
   state.setAttribute('role','status');
   if(pinned) go(actions,'Follow newest','latest',{capture:null,span:null,detail:null},'primary');
-  const chart=el('section',host,null,'panel live-chart');
+  const panel=el('section',host,null,'panel live-chart');
+  const chart=el('div',panel);
+  const updateAnswer=liveAnswer(panel);
   const sheet=el('section',host,null,'panel sheet');
   const table=el('table',el('div',sheet,null,'overflow'));
   const header=el('tr',el('thead',table));
@@ -193,9 +195,10 @@ export async function latestView() {
           const text=liveRole(other)+' · '+other.id.slice(0,8)+' · '+label+' →';
           go(chart,text,'latest',{capture:other.id,span:null,detail:null},'live-related '+style);
         }
-        void liveAnswer(chart,current);
+
       } else el('p',chart,pinned?'This call is outside the latest 100.':'Waiting for the first Reader capture.');
     }
+    updateAnswer(current);
     const focused=body.contains(document.activeElement)?document.activeElement?.href:null;
     body.replaceChildren();
     for(const row of entries) {

@@ -106,6 +106,7 @@ export function shell(scope, tabs = false) {
   }
   el('strong', inner, scope);
   if (view === 'history') go(inner, 'Latest', 'latest', { capture: null }, 'bench-link');
+  else el('a', inner, 'Benchmark history', 'bench-link').href = 'trends.html#history';
   if (tabs) {
     const nav = el('nav', inner);
     for (const [key, title] of [

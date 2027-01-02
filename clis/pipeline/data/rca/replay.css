@@ -986,3 +986,17 @@ footer {
   outline:3px solid #90c9ff;
   outline-offset:2px;
 }
+
+header .bench-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #61dcb8;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  header:has(.bench-home) { flex-wrap: wrap; gap: 4px 12px; }
+  header .bench-home { font-size: 14px; }
+  header:has(.bench-home) .brand { order: 1; width: 100%; }
+}
