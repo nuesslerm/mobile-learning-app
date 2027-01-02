@@ -7094,3 +7094,7 @@ The five-second wait for the formula dialog failed in the first screenshot journ
 ### 2027-01-02 · Reader teaching prompt and Sol Fast
 
 - [Two matched problems](../plans/rca-reader/experiments/teaching.md) used 8 answers and 4 paired reviews, 370,726 reported tokens. Sonnet median completion fell from 10.43 to 8.25 seconds with the revised prompt and Sol from 18.57 to 14.77 with Fast. All code passed, but all eight beginner reviews failed. Keep defaults and stop at 12 calls.
+
+### 2027-01-02 · Inspect saved Reader answers
+
+- A private `wf rca experiment dashboard` replay recovered code and explanation for 64/64 measured answers and 16 saved visual reviews with zero new model calls. Keep answer inclusion opt-in and reuse the scored outputs for dashboard iteration.

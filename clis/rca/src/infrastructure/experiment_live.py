@@ -234,7 +234,7 @@ def prepare(api: ModuleType, ledger: Ledger, inputs: Path) -> dict:
     return dict(live=0, plan=plan)
 
 
-def run(api: ModuleType, args: list) -> dict:
+def run(api: ModuleType, args: list, *, include_answers: bool = False) -> dict:
     root = Path(args[1]).resolve()
     ledger = Ledger(root)
     if args[0] == "prepare":
@@ -252,7 +252,7 @@ def run(api: ModuleType, args: list) -> dict:
         require(len(args) == 4, "replay <study> <receipt> <new-home>")
         return replay(api, ledger, args[2], Path(args[3]))
     if args[0] == "results":
-        return results(api, ledger, plan)
+        return results(api, ledger, plan, include_answers=include_answers)
     return screen(api, ledger, plan, args)
 
 
@@ -692,7 +692,19 @@ def assessments(api: ModuleType, ledger: Ledger, records: list) -> tuple[dict, l
     return reviews, details
 
 
-def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
+def answer_sections(formatted: str, code: str) -> dict:
+    allowed = {"Answer", "Cost", "Example", "Takeaway", "Walkthrough"}
+    sections = {}
+    for block in ("\n" + formatted).split("\n## ")[1:]:
+        name, _, content = block.partition("\n")
+        if name.strip() in allowed and content.strip():
+            sections[name.strip()] = content.strip()
+    return dict(code=code, explanation=sections)
+
+
+def results(
+    api: ModuleType, ledger: Ledger, plan: dict, *, include_answers: bool = False
+) -> dict:
     from libraries.evaluation.python.score import score
     from libraries.evaluation.python.summary import summarize
     from experiment_checks import verify, algorithms, worker_checks
@@ -834,6 +846,11 @@ def results(api: ModuleType, ledger: Ledger, plan: dict) -> dict:
                 endedNs=str(record["ended"]),
                 missing=normalized["missing"],
                 rawMissing=raw_missing,
+                **(
+                    dict(answer=answer_sections(formatted, code))
+                    if include_answers
+                    else {}
+                ),
                 formattedHash=digest(formatted),
                 outputHash=record["output_hash"],
                 revision=meta["revision"],

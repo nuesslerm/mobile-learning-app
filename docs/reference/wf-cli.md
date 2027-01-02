@@ -5842,10 +5842,13 @@ Each creates an isolated fixture directory. Neither starts a provider.
 Score archived Reader evidence. A null result is unmeasured. No model
 calls, untrusted code execution or access to private captures are needed.
 
-  dashboard <published-reader-catalog> [study]
+  dashboard <published-reader-catalog> [study [--include-answers]]
 
 Create experiments.json for trends.html#experiments. Resolves Reader
 invocations by ID. Keep private request files on loopback only.
+For a private catalog, --include-answers adds generated explanations,
+Python, review feedback and the matching prompt revision instructions.
+It excludes capture sources and raw request bodies.
 
   decision-check <private-directory>
   rollback <study-directory>

@@ -596,7 +596,9 @@ def historical_report() -> dict:
     return historical(observations)
 
 
-def dashboard(directory: Path, study: Path | None = None) -> dict:
+def dashboard(
+    directory: Path, study: Path | None = None, *, include_answers: bool = False
+) -> dict:
     require((directory / "trends.html").is_file(), "publish a Reader catalog first")
     cases = load(ROOT / "docs/plans/rca-reader/captures/quality/single-solver.json")
     cards = {r["id"]: r["card"] for r in historical_report()["results"]}
@@ -646,13 +648,41 @@ def dashboard(directory: Path, study: Path | None = None) -> dict:
         sys.path.insert(0, str(Path(__file__).parent))
         import experiment_live
 
-        report = experiment_live.run(sys.modules[__name__], ["results", str(study)])
+        report = experiment_live.run(
+            sys.modules[__name__],
+            ["results", str(study)],
+            include_answers=include_answers,
+        )
         published = report["rows"]
-        reviews = {v["target"]: v["reason"] for v in report["judgments"]}
+        prompts = registry()
         for row in published:
             receipt = row.get("receipt")
-            if receipt and (directory / "clips" / (receipt + ".mp4")).is_file():
-                row.update(clip=True, review=reviews.get(receipt))
+            if not receipt:
+                continue
+            clip = (directory / "clips" / (receipt + ".mp4")).is_file()
+            if clip:
+                row["clip"] = True
+            if include_answers or clip:
+                row["reviews"] = [
+                    {
+                        k: entry[k]
+                        for k in ("reason", "identity", "diagram", "glanceable", "pass")
+                    }
+                    for entry in report["judgments"]
+                    if entry["target"] == receipt
+                ]
+            if clip and row["reviews"]:
+                row["review"] = row["reviews"][-1]["reason"]
+            if include_answers:
+                prompt = prompts.get(row["prompt"].split(" ")[0])
+                if prompt and prompt["digest"] == row["promptHash"]:
+                    row["instruction"] = (
+                        prompt["template"].removeprefix("{reader}").strip()
+                    )
+                row["frames"] = all(
+                    (directory / "clips" / (receipt + suffix)).is_file()
+                    for suffix in ("-compact.png", "-expanded.png")
+                )
         rows = published + rows
     with tempfile.NamedTemporaryFile(dir=directory, delete=False) as out:
         out.write(encode(dict(version=1, rows=rows)).encode())
@@ -747,6 +777,8 @@ def main(args: list[str]) -> dict:
         import experiment_live
 
         return experiment_live.run(sys.modules[__name__], args)
+    if len(args) == 4 and args[0] == "dashboard" and args[3] == "--include-answers":
+        return dashboard(Path(args[1]), Path(args[2]), include_answers=True)
     if len(args) in (2, 3) and args[0] == "dashboard":
         return dashboard(Path(args[1]), Path(args[2]) if len(args) == 3 else None)
     if len(args) in (1, 2) and args[0] == "regression":
