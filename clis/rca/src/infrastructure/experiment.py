@@ -813,6 +813,16 @@ def decision_check(private: Path) -> dict:
 
 def main(args: list[str]) -> dict:
     os.umask(0o077)
+    if len(args) == 3 and args[0] == "score":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_family import score
+
+        return score(sys.modules[__name__], Path(args[1]).resolve(), args[2])
+    if len(args) in (6, 7) and args[0] == "grade":
+        sys.path.insert(0, str(Path(__file__).parent))
+        from experiment_review import review
+
+        return review(sys.modules[__name__], args)
     if len(args) == 7 and args[0] == "trial":
         sys.path.insert(0, str(Path(__file__).parent))
         import experiment_trial

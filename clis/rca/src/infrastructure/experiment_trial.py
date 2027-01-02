@@ -359,7 +359,9 @@ def export(row: dict, private: bool) -> dict:
     spec = row["spec"]
     stages = row["stages"]
     checked = row["checked"]
-    receipt = next((s["receipt"] for s in stages if s["receipt"]), None)
+    receipt = next(
+        (s["receipt"] for s in stages if s["receipt"] and not s["reused"]), None
+    )
     ok = all(s["state"] in ("complete", "skipped") for s in stages)
     code = checked.get("code") or ""
     work = [s for s in stages if s["attempts"]]
@@ -388,6 +390,7 @@ def export(row: dict, private: bool) -> dict:
         reused=row["reused"],
         recorded=row["recorded"],
         startedNs=row["startedNs"],
+        outputHash=digest(checked["text"]),
         model=" + ".join(dict.fromkeys(s["model"] for s in stages)),
         actual=list(dict.fromkeys(m for s in stages for m in s["observed"])) or None,
         effort=effort,
@@ -428,12 +431,57 @@ def save(root: Path, trial: dict) -> None:
         out.write(encode(trial))
 
 
-def results(api: ModuleType, root: Path, include_answers: bool) -> dict:
-    rows = [
-        export(api.load(p), include_answers)
-        for p in sorted((root / "trials").glob("*.json"))
+def progress(root: Path, row: dict) -> list:
+    if row["reused"] or row["recorded"]:
+        return []
+    path = root / (row["id"] + ".stream")
+    if not path.is_file():
+        return []
+    with path.open() as stream:
+        edits = [json.loads(line) for line in stream]
+    end = row["card"]["completionMs"]
+    return [
+        dict(
+            second=t,
+            status="final" if end is not None and end <= t * 1000 else "pending",
+            code=row["codeAvailableMs"] is not None
+            and row["codeAvailableMs"] <= t * 1000,
+            explanation=row["explanationAvailableMs"] is not None
+            and row["explanationAvailableMs"] <= t * 1000,
+            edits=sum(e["ms"] <= t * 1000 for e in edits),
+        )
+        for t in CHECKPOINTS
     ]
-    return dict(rows=rows, judgments=[], live=0)
+
+
+def results(api: ModuleType, root: Path, include_answers: bool) -> dict:
+    from experiment_family import attach
+
+    by_id = {}
+    judgments = []
+    for path in sorted((root / "trials").glob("*.json")):
+        trial = api.load(path)
+        row = export(trial, include_answers)
+        row["thresholds"] = progress(root, row)
+        attach(api, root, trial, row, include_answers)
+        by_id[row["id"]] = row
+    for path in sorted((root / "reviews").glob("*.json")):
+        review = api.load(path)
+        for key, verdict in zip(review["ids"], review["verdicts"], strict=True):
+            row = by_id[key]
+            require(row["card"]["beginner"] is None, "duplicate verdict")
+            row["card"].update(
+                beginner=verdict["pass"], consistency=verdict["agreement"]
+            )
+            judgments.append(
+                dict(
+                    verdict,
+                    target=row["receipt"],
+                    identity=review["judge"],
+                    rerender=False,
+                )
+            )
+    return dict(rows=list(by_id.values()), judgments=judgments, live=0)
 
 
 def run(api: ModuleType, args: list) -> dict:
@@ -446,10 +494,19 @@ def run(api: ModuleType, args: list) -> dict:
     pins = api.load(api.ROOT / "docs/plans/rca-reader/benchmarks/stage-pins.json")
     require(pins["digest"] == plan["digest"], "registration changed")
     task = next((r for r in plan["families"] if r["id"] == case), None)
-    if not task or task["split"] != "architecture":
+    repair = label in {"A2", "B2", "C2"}
+    if not task or task["split"] == "verification":
         raise ValueError("case outside architecture window")
     require(1 <= step <= len(task["history"]), "unknown submission")
-    stages = plan["candidates"][label]["stages"]
+    stages = plan["candidates"][label[0] if repair else label]["stages"]
+    if repair:
+        versions = {"answer": "answer@1.4.0", "explanation": "explanation@1.0.2"}
+        registry = api.registry()
+        for s in stages:
+            if s["id"] in versions:
+                prompt = versions[s["id"]]
+                s.update(prompt=prompt, revision=registry[prompt]["digest"])
+
     history = [h["input"] for h in task["history"][:step]]
     capture = api.load(inputs / (case + "-1.json"))
     prior = None
@@ -468,6 +525,17 @@ def run(api: ModuleType, args: list) -> dict:
             hypothesis="Splitting the work shortens time to a usable answer without losing agreement.",
         ),
     )
+    if repair or task["split"] == "tuning":
+        spec.update(
+            phase="tuning",
+            cap=plan["calls"]["tuning"],
+            benchmark=dict(
+                id="reader-148-teaching",
+                name="Include the input and explain the choice",
+                revision=api.registry()["answer@1.4.0"]["digest"],
+                hypothesis="A beginner can check the example without looking up omitted constraints.",
+            ),
+        )
     if step == 2:
         key = digest([spec, history[:1], None])
         parent = api.load(home / "trials" / (key + ".json"))

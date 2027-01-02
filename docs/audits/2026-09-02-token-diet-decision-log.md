@@ -7132,3 +7132,13 @@ for testing navigation independently from live model runs.
 ### 2027-01-02 · Reader stage execution
 
 - One recorded code-first run parsed code at 447 ms and explanation at 479 ms. Reversing the order yielded the same sections. A concurrent follow-up previously returned busy. It queued for 8 ms and completed in 89 ms in the recorded control. Keep the per-subscription queue and separate milestones. Six controls, 38 dashboard checks and the admission race used zero inference. These timings include fixture playback. See [the stage observations](../plans/rca-reader/benchmarks/stage-check.json).
+
+### 2027-01-02 · Matched Reader review (#148)
+
+Ferris Wheel used four generation calls and one blind visual review for
+three settings. The review used 57,614 reported tokens. Grouping by input
+saved two review invocations versus separate reviews. Retain the immutable
+frames and check the verdict against execution. The targeted split replay
+reused code, spent one explanation call (10,848 tokens) and earned no fresh
+latency score. Four sandbox edge cases per alias program and a reference
+plus six CSV mutants per test suite required no model tokens.

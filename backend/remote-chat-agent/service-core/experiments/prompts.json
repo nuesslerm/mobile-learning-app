@@ -102,5 +102,21 @@
     "inputSchema": "capture.schema.json",
     "outputSchema": "response.schema.json",
     "builder": "schedule.rs"
+  },
+  {
+    "id": "answer",
+    "version": "1.4.0",
+    "template": "{reader}\n\nTeaching check before returning. Could a beginner reproduce every step without the source? In Example, show the actual tiny input including any decisive bound or starting condition, then the state changes and result. Use one compact visual. Explain why the key choice is safe in a single concrete sentence. For a greedy pair, explain why skipping or choosing that partner cannot lose a pair. Prefer a concrete rule over a formula that just restates the answer. Keep every heading allocated to this stage.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
+  },
+  {
+    "id": "explanation",
+    "version": "1.0.2",
+    "template": "{reader}\n\nStage scope overrides the earlier list of headings. Write only ## Answer, ## Example, ## Takeaway and ## Cost, in that order. Use the same approach throughout. Avoid line references and claims about unseen implementation details. A different stage supplies the rest.\n{upstream}\n\nTeaching check before returning. Could a beginner reproduce every step without the source? In Example, show the actual tiny input including any decisive bound or starting condition, then the state changes and result. Use one compact visual. Explain why the key choice is safe in a single concrete sentence. For a greedy pair, explain why skipping or choosing that partner cannot lose a pair. Prefer a concrete rule over a formula that just restates the answer. Keep every heading allocated to this stage.",
+    "inputSchema": "capture.schema.json",
+    "outputSchema": "response.schema.json",
+    "builder": "schedule.rs"
   }
 ]

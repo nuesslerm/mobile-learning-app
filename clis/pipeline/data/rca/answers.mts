@@ -81,7 +81,7 @@ export function readerCode(parent, row, reason) {
       checks.filter((v) => v === true).length +
         ' / ' +
         checks.length +
-        (row.task === 'workers'
+        (row.task === 'workers' || row.category === 'design'
           ? ' requirements confirmed'
           : ' test cases passed')
     );
@@ -131,6 +131,7 @@ function studyReason(row) {
 }
 
 export function studyCodeReason(row) {
+  if (row.codeReason) return row.codeReason;
   const c = row.card;
   if (c.generated === false)
     return 'Generation failed or the requested model could not be verified.';

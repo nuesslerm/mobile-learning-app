@@ -77,3 +77,8 @@ test('Given overlapping stages, when the explanation arrives first, then retain 
     []
   );
 });
+
+test('Given a scored test suite, when a mutant survives, then report its specific missed behavior', () => {
+  const row = { ...control, task: 'quote', codeReason: 'Missed carriage returns' };
+  assert.equal(studyCodeReason(row), 'Missed carriage returns');
+});
