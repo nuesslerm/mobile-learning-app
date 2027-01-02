@@ -40,10 +40,10 @@ it.each([
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Given a start word, an end word');
   expect((await screen.findByTestId('ReaderCode-find')).textContent).toContain('return hits');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
-  expectToolbar();
-  await session.tap('ReaderOpenPair');
-  expect(screen.getByTestId('ReaderAddress')).toBeTruthy();
-  await session.tap('ReaderCaptureBack');
+  for (const id of ['OpenPair', 'OptionsSettings', 'OptionsColumns']) {
+    expect(screen.queryByTestId('Reader' + id)).toBeNull();
+  }
+  expect(screen.getByTestId('ReaderOptionsCode')).toBeTruthy();
   await session.tap('ReaderExpandExplanation');
   expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Two paths reach cog');
   await session.tap('ReaderCloseExplanation');

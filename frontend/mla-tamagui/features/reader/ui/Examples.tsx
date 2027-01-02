@@ -1,12 +1,39 @@
-import { PlacedText } from '@lib/skin/ui';
+import { Icon, PlacedText } from '@lib/skin/ui';
 import { useScreen } from './useScreen';
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { createContext, useContext, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewProps, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Formula from './Formula';
 import type { Explanation } from '../domain/answer';
 import { exampleRow, nestingExample, basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
+
+export const OpenDiagram = createContext<(() => void) | undefined>(undefined);
+
+const visualInset = 32;
+
+function Visual({ open, ...props }: ViewProps & { open?: () => void }) {
+  const expand = useContext(OpenDiagram);
+  const onPress = open ?? expand;
+  if (!onPress) return <View {...props} />;
+  return (
+    <Pressable
+      testID={open ? 'ReaderEquation' : 'ReaderOpenDiagram'}
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={open ? 'Shows the formula and symbol meanings' : 'Opens the full explanation'}
+      onPress={onPress}
+      style={({ pressed }) => [styles.visual, pressed && styles.pressed]}
+    >
+      <View pointerEvents="none" style={styles.visualBody}>
+        <View style={styles.visualContent}>
+          <View {...props} accessible={false} />
+        </View>
+        <Icon name="maximize-2" size={14} color="#84e6d1" />
+      </View>
+    </Pressable>
+  );
+}
 
 function Ownership({ owner, field }: { owner: string; field: string }) {
   const name = (id: string) => id.replace(/([a-z0-9])([A-Z])/g, '$1\u200b$2');
@@ -26,7 +53,7 @@ type ExampleContext = { walkthrough?: Explanation['walkthrough'] };
 
 function Diagram({ rows, design, walkthrough }: { rows: string[][]; design?: boolean } & ExampleContext) {
   return (
-    <View testID="ReaderDiagram" style={styles.diagramRows}>
+    <Visual testID="ReaderDiagram" style={styles.diagramRows}>
       {rows.map((row, j) => {
         if (design && row.length === 2) return <Ownership key={j} owner={row[0]} field={row[1]} />;
         const { indexed, result } = exampleRow(row, walkthrough);
@@ -47,7 +74,7 @@ function Diagram({ rows, design, walkthrough }: { rows: string[][]; design?: boo
           </View>
         );
       })}
-    </View>
+    </Visual>
   );
 }
 
@@ -108,18 +135,9 @@ export function EquationButton({ equation, open }: { equation: Equation; open: (
   return (
     <>
       {equation.cue && <Cue text={equation.cue} />}
-      <Pressable
-        testID="ReaderEquation"
-        accessibilityRole="button"
-        accessibilityLabel="Explain this formula"
-        onPress={open}
-        style={styles.formulaButton}
-      >
-        <View pointerEvents="none" style={styles.expression}>
-          <MathBlock equation={equation} />
-        </View>
-        <PlacedText style={styles.help}>?</PlacedText>
-      </Pressable>
+      <Visual open={open} accessibilityLabel={'Explain this formula, ' + notation('$' + equation.expression + '$')}>
+        <MathBlock equation={equation} />
+      </Visual>
       {equation.after && <Cue text={equation.after} />}
     </>
   );
@@ -129,7 +147,7 @@ function DepthChart({ data }: { data: NonNullable<ReturnType<typeof nestingExamp
   const { traces, limit } = data;
   const maximum = Math.max(1, ...traces.flatMap((trace) => trace.depths));
   return (
-    <View testID="ReaderDepthChart" style={styles.depthChart}>
+    <Visual testID="ReaderDepthChart" style={styles.depthChart}>
       <PlacedText style={styles.label}>Open brackets · limit {limit}</PlacedText>
       {traces.map(({ brackets, depths, over }, row) => (
         <View
@@ -161,14 +179,14 @@ function DepthChart({ data }: { data: NonNullable<ReturnType<typeof nestingExamp
           </PlacedText>
         </View>
       ))}
-    </View>
+    </Visual>
   );
 }
 
 function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }) {
   if (lesson.choices) {
     return (
-      <View testID="ReaderChoices" style={styles.choices}>
+      <Visual testID="ReaderChoices" style={styles.choices}>
         {lesson.guide && <PlacedText style={styles.label}>{lesson.guide.heading}</PlacedText>}
         {lesson.choices.map(([choice, effect], i) => (
           <View key={i} style={styles.edge}>
@@ -177,7 +195,7 @@ function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }
             <PlacedText style={[styles.node, styles.choice, styles.result]}>{effect}</PlacedText>
           </View>
         ))}
-      </View>
+      </Visual>
     );
   }
   const nesting = nestingExample(lesson.examples);
@@ -190,7 +208,9 @@ function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }
   return (
     <View style={styles.worked}>
       {!!example.cue && <PlacedText style={styles.example}>{example.cue}</PlacedText>}
-      <MathBlock equation={example} />
+      <Visual accessibilityLabel={notation('$' + example.expression + '$')}>
+        <MathBlock equation={example} />
+      </Visual>
       {!!example.after && <PlacedText style={styles.example}>{example.after}</PlacedText>}
     </View>
   );
@@ -399,7 +419,7 @@ function Prose({ text, walkthrough }: { text: string } & ExampleContext) {
       );
     }
     return (
-      <View key={i} testID="ReaderTable">
+      <Visual key={i} testID="ReaderTable">
         {rows.map((row, index) => (
           <View key={index} style={styles.tableRow}>
             {row.map((cell, column) => (
@@ -409,7 +429,7 @@ function Prose({ text, walkthrough }: { text: string } & ExampleContext) {
             ))}
           </View>
         ))}
-      </View>
+      </Visual>
     );
   });
 }
@@ -422,7 +442,7 @@ function Basin({
   const { heights, level, floor, depth } = data;
   const result = depth + (depth === 1 ? ' unit of water' : ' units of water');
   return (
-    <View
+    <Visual
       testID="ReaderBasin"
       accessible
       accessibilityLabel={
@@ -455,7 +475,7 @@ function Basin({
         </PlacedText>
         <PlacedText style={styles.depth}>{result}</PlacedText>
       </View>
-    </View>
+    </Visual>
   );
 }
 
@@ -465,7 +485,7 @@ export function Examples({
   const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
-  const available = width / 2 - 19 - inset;
+  const available = width / 2 - 19 - inset - (useContext(OpenDiagram) ? visualInset : 0);
   const basin = lines.length === 1 && basinExample(lines[0]);
   if (basin) return <Basin data={basin} />;
   if (grid) {
@@ -476,7 +496,7 @@ export function Examples({
       .join('. Next row: ');
     const outcome = cells.includes('∞') ? '∞ unreachable' : 'Last arrival';
     return (
-      <View
+      <Visual
         testID="ReaderGrid"
         style={styles.edge}
         accessible
@@ -516,7 +536,7 @@ export function Examples({
           )}
           <PlacedText style={[styles.node, styles.result]}>{grid.result}</PlacedText>
         </View>
-      </View>
+      </Visual>
     );
   }
   const chip = 56;
@@ -546,7 +566,7 @@ export function Examples({
       ).join(' ')
     );
   return (
-    <View testID="ReaderPaths" accessible accessibilityLabel={lines.join('. ')} style={styles.diagram}>
+    <Visual testID="ReaderPaths" accessible accessibilityLabel={lines.join('. ')} style={styles.diagram}>
       <Svg width="100%" height={102} style={StyleSheet.absoluteFill} pointerEvents="none">
         <Path d={edges.join(' ')} stroke="#7e98b6" strokeWidth={2} fill="none" />
       </Svg>
@@ -562,7 +582,7 @@ export function Examples({
           ))}
         </View>
       ))}
-    </View>
+    </Visual>
   );
 }
 
@@ -642,17 +662,18 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   equation: { minHeight: 40 },
-  expression: { flex: 1, minWidth: 0 },
-  formulaButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  help: {
-    fontWeight: '700',
-    color: '#98efdc',
-    textAlign: 'center',
-    width: 22,
-    lineHeight: 22,
-    borderRadius: 11,
-    backgroundColor: '#254344',
+  visual: {
+    justifyContent: 'center',
+    minHeight: 44,
+    backgroundColor: '#84e6d109',
+    borderColor: '#84e6d13d',
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 6,
   },
+  visualContent: { flex: 1, minWidth: 0 },
+  visualBody: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pressed: { backgroundColor: '#84e6d126' },
   detail: { ...StyleSheet.absoluteFill, backgroundColor: '#151d2b' },
   body: { flex: 1 },
   worked: { gap: 4, paddingVertical: 4 },

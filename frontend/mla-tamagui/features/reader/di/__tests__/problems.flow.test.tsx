@@ -308,6 +308,9 @@ it('Given an answer I have opened, When a correction finishes, Then I can keep r
   expect(screen.getByTestId('ReaderQuestion').textContent).toContain('Distinct indices');
   expect(screen.getByTestId('ReaderExplanation').textContent).not.toContain('Find all matching');
   expect(screen.getByTestId('ReaderDiagram').textContent).toContain('Match');
+  await session.tap('ReaderOpenDiagram');
+  expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Match');
+  await session.tap('ReaderCloseExplanation');
   await session.tap('ReaderSources');
   const sources = () => screen.getByTestId('ReaderSourceList').textContent;
   await session.tap('ReaderFullProblem');

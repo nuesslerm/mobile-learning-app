@@ -450,7 +450,36 @@ it('Given an indexed example, when a scan stops early, then only the returned in
   expect(fill('3:8')).toBe(fill('0:7'));
   expect(fill('2:4')).not.toBe(fill('0:7'));
   expect(screen.getByTestId('ReaderDiagram').textContent).not.toContain('→');
-  await app.tap('ReaderExpandExplanation');
+  await app.tap('ReaderOpenDiagram');
   expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Return index 2');
   expect(screen.getAllByLabelText('Returned 2:4').length).toBeGreaterThan(0);
+});
+
+it('Given a formula and a worked example, when tapping each visual, then its details open without a separate help target', async () => {
+  const capture = controlledCapture();
+  const app = await isolated.render('/reader', {
+    overrides: { reader: { demos: [{ ...ladders, source: capture.source }] } },
+  });
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  act(() => capture.deliver({
+    explanation: {
+      answer: 'Scan from the right.',
+      formula: { expression: 'x \\bmod 2 = 0', cue: 'Check the remainder.' },
+      exampleFormula: { expression: '8 \\Rightarrow 3', cue: '' },
+      reading: 'An even number leaves no remainder.',
+      examples: [],
+      takeaway: 'The first match wins.',
+      walkthrough: ['Return index 3.'],
+      cost: 'One pass.',
+    },
+  }));
+  expect(screen.getByTestId('ReaderEquation').textContent).not.toContain('?');
+  await app.tap('ReaderEquation');
+  expect(screen.getByTestId('ReaderFormulaDetail').textContent).toContain('An even number');
+  await app.tap('ReaderCloseFormula');
+  await app.tap('ReaderOpenDiagram');
+  expect(screen.getByTestId('ReaderFullExplanation').textContent).toContain('Return index 3.');
+  await app.tap('ReaderCloseExplanation');
+  expect(screen.getByTestId('ReaderEquation')).toBeTruthy();
 });

@@ -7,7 +7,7 @@ import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
 import { Action, type RailProps } from './Action';
 import { Capture, Recovery, Sources } from './Capture';
-import { AnswerCue, DesignAnswer, EquationButton, ExplanationDetail, FormulaDetail } from './Examples';
+import { AnswerCue, DesignAnswer, EquationButton, ExplanationDetail, FormulaDetail, OpenDiagram } from './Examples';
 import { Glass, GlassMenu } from './GlassMenu';
 import { History } from './History';
 import { Rail } from './Rail';
@@ -164,15 +164,17 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
         style={[styles.pane, !expanded && styles.hidden, motion.pane]}
         {...reachable(expanded && !w.panel)}
       >
-        <ExplanationPane
-          explain={() => w.setPanel('formula')}
-          key={active}
-          answer={answer}
-          screen={screen}
-          besideRail={options.side === 'Right'}
-          position={anchor?.explanation ?? 0}
-          remember={(explanation) => reading.remember({ explanation })}
-        />
+        <OpenDiagram.Provider value={() => w.setPanel('explanation')}>
+          <ExplanationPane
+            explain={() => w.setPanel('formula')}
+            key={active}
+            answer={answer}
+            screen={screen}
+            besideRail={options.side === 'Right'}
+            position={anchor?.explanation ?? 0}
+            remember={(explanation) => reading.remember({ explanation })}
+          />
+        </OpenDiagram.Provider>
       </Animated.View>
     </View>
   );
@@ -200,7 +202,7 @@ const formats = {
   Columns: { icon: 'book-open', panel: 'columns' },
 } as const;
 
-function formatControls({ reading, setPanel }: WorkspaceState): RailGroup {
+function formatControls({ reading, setPanel, expanded, answer }: WorkspaceState): RailGroup {
   const items: RailGroup = reading.state.order
     .filter((name): name is keyof typeof formats => name in formats)
     .map((name) => {
@@ -213,6 +215,7 @@ function formatControls({ reading, setPanel }: WorkspaceState): RailGroup {
         press: () => setPanel(panel),
       };
     });
+  if (expanded && answer) return items.filter((item) => item.menu === 'code');
   const settings = items.findIndex((item) => item.id === 'ReaderOptionsSettings');
   items.splice(Math.max(0, settings), 0, {
     id: 'ReaderOpenPair',
@@ -381,10 +384,10 @@ function Controls({ w }: { w: WorkspaceState }) {
 /** How far a settings menu sits above the rail's button that opened it. */
 function settingsOffset(mode: SettingsPanel, w: WorkspaceState) {
   if (mode === 'comments') return 52;
-  const { order } = w.reading.state;
   const lower = w.expanded ? explanationControls(w) : openControls(w);
-  const index = order.indexOf(mode === 'columns' ? 'Columns' : 'Code');
-  return 36 + lower.length * 44 + (2 - index + Number(order.indexOf('Settings') > index)) * 44;
+  const format = formatControls(w);
+  const index = format.findIndex((item) => item.menu === mode);
+  return 36 + (lower.length + format.length - 1 - index) * 44;
 }
 
 function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }) {
