@@ -17,7 +17,7 @@ function math(expression: string, fallback: string) {
   return markup.includes('temml-error') ? safe : `<span>${markup}<template>${safe}</template></span>`;
 }
 
-export function mathDocument({ expression, fallback, symbols, compact, termsOnly }: FormulaContent) {
+export function mathDocument({ expression, fallback, symbols, compact, termsOnly, offset = 0 }: FormulaContent) {
   const heading = termsOnly ? '' : '<header>' + math(expression, fallback) + '</header>';
   const rows = symbols?.map(
     ({ expression, label, meaning }) =>
@@ -26,9 +26,9 @@ export function mathDocument({ expression, fallback, symbols, compact, termsOnly
   return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
-body { margin:0; color:#f1f5fc; font:16px system-ui; overflow-wrap:anywhere; }
+body { margin:0; color:#f1f5fc; font:${16 + offset}px system-ui; overflow-wrap:anywhere; }
 main { padding:5px 0; }
-header { font-size:${compact ? 16 : 18}px; text-align:center; padding-bottom:6px; }
+header { font-size:${(compact ? 16 : 18) + offset}px; text-align:center; padding-bottom:6px; }
 div { display:grid; grid-template-columns:34% 1fr; gap:14px; align-items:center; padding:7px 0; border-top:1px solid #334057; }
 b { color:#98efdc; font-weight:normal; }
 span { display:block; }

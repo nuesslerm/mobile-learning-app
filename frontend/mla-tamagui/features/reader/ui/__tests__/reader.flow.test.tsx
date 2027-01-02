@@ -299,3 +299,26 @@ it('Given two related questions, When inspecting Sources, Then only the current 
   expect(list()).toContain('How many shortest chains');
   expect(list()).not.toContain('Can you show just one');
 });
+
+it('Given an explanation, when raising its font by two points, then sections grow together and code size stays fixed', async () => {
+  const session = await full.render('/reader');
+  await session.tap('ReaderStart');
+  await session.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  function sizes() {
+    return ['ReaderQuestion', 'ReaderWalkthrough', 'ReaderCode-find'].map((id) => {
+      const first = screen.getByTestId(id).querySelector('[dir="auto"]') ?? screen.getByTestId(id).firstElementChild!;
+      return Number.parseFloat(getComputedStyle(first).fontSize);
+    });
+  }
+  const [title, body, code] = sizes();
+  expect([title, body, code]).toEqual([14, 14, 12]);
+  await session.tap('ReaderComments');
+  await session.tap('Option-explanationSize');
+  await session.tap('Value-explanationSize-2');
+  await session.tap('ReaderCloseHistory');
+  expect(sizes()).toEqual([title + 2, body + 2, code]);
+  await session.tap('ReaderHistory');
+  await session.tap('ReaderApproach-parents');
+  expect(sizes()).toEqual([title + 2, body + 2, code]);
+});

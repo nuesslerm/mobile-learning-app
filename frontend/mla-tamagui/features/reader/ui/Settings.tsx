@@ -8,6 +8,7 @@ import { defaults, settings, type Setting, type Options } from '../domain/readin
 export const labels: Record<Setting, string> = {
   language: 'Language',
   size: 'Font size',
+  explanationSize: 'Explanation size',
   indent: 'Indentation',
   density: 'Comment density',
   length: 'Comment length',
@@ -27,8 +28,9 @@ export const labels: Record<Setting, string> = {
   smart: 'Smart wrapping',
 };
 const tabs = ['Code', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar'];
+const code: Setting[] = ['language', 'size', 'indent', 'density', 'length', 'imports'];
 const groups: Setting[][] = [
-  ['language', 'size', 'indent', 'density', 'length', 'imports'],
+  [...code, 'explanationSize'],
   ['columns', 'split', 'map', 'side', 'theme'],
   ['guides', 'scope', 'sticky', 'compact'],
   ['brackets', 'colors', 'numbers', 'smart'],
@@ -49,6 +51,7 @@ type Props = {
 const symbols: Partial<Record<Setting, string>> = {
   language: '</>',
   size: 'Aa',
+  explanationSize: 'Aa',
   indent: '⇥',
   density: '#',
   length: '···',
@@ -60,6 +63,7 @@ const symbols: Partial<Record<Setting, string>> = {
 const names: Partial<Record<Setting, string>> = {
   language: 'Solution language',
   size: 'Code font size',
+  explanationSize: 'Explanation font size',
   indent: 'Indentation width',
   density: 'Frequency of comments',
   length: 'Length of each comment',
@@ -101,6 +105,7 @@ const descriptions: Partial<Record<Setting, Record<string, string>>> = {
 };
 export function valueLabel(key: Setting, value: string) {
   if (key === 'size') return value + ' pt';
+  if (key === 'explanationSize') return value === '0' ? 'Default' : (Number(value) > 0 ? '+' : '') + value + ' pt';
   if (key === 'indent') return value + ' spaces';
   if (key === 'columns' && value !== 'Auto') return value + (value === '1' ? ' column' : ' columns');
   return descriptions[key]?.[value] ?? value;
@@ -116,9 +121,9 @@ export function quickValue(key: Setting, value: string) {
 }
 
 export function controlsFor(mode: 'code' | 'columns' | 'comments'): Setting[] {
-  if (mode === 'comments') return ['density', 'length', 'imports'];
+  if (mode === 'comments') return ['explanationSize', 'density', 'length', 'imports'];
   if (mode === 'columns') return ['columns', 'split', 'map'];
-  return groups[0];
+  return code;
 }
 
 export function choicesFor(field: Setting, counts?: string[]) {

@@ -1,3 +1,5 @@
+import { ExplanationOffset, ExplanationText } from './ExplanationText';
+import { useContext } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PlacedText } from '@lib/skin/ui';
 
@@ -26,24 +28,24 @@ type RailGroup = RailProps['groups'][number];
 function Walkthrough({ explanation, explain }: { explanation: Explanation; explain: () => void }) {
   return (
     <View testID="ReaderWalkthrough" style={styles.walkthrough}>
-      {explanation.guide && <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>}
+      {explanation.guide && <ExplanationText style={styles.takeaway}>{explanation.takeaway}</ExplanationText>}
       {explanation.guide && (
-        <PlacedText style={styles.detail}>{explanation.answer.split('\n').slice(1).join('\n')}</PlacedText>
+        <ExplanationText style={styles.detail}>{explanation.answer.split('\n').slice(1).join('\n')}</ExplanationText>
       )}
       {explanation.guide?.credentials && (
-        <PlacedText style={styles.detail}>{explanation.guide.credentials}</PlacedText>
+        <ExplanationText style={styles.detail}>{explanation.guide.credentials}</ExplanationText>
       )}
       {explanation.guide &&
         explanation.walkthrough.map((step, index) => (
-          <PlacedText key={index} style={styles.detail}>
+          <ExplanationText key={index} style={styles.detail}>
             {step}
-          </PlacedText>
+          </ExplanationText>
         ))}
-      {explanation.diagram && <PlacedText style={styles.detailsHeading}>How it works</PlacedText>}
+      {explanation.diagram && <ExplanationText style={styles.detailsHeading}>How it works</ExplanationText>}
       {explanation.diagram && (
-        <PlacedText style={styles.detail}>{explanation.formula?.cue || explanation.answer}</PlacedText>
+        <ExplanationText style={styles.detail}>{explanation.formula?.cue || explanation.answer}</ExplanationText>
       )}
-      <PlacedText style={styles.detail}>{explanation.cost}</PlacedText>
+      <ExplanationText style={styles.detail}>{explanation.cost}</ExplanationText>
       {explanation.diagram && explanation.formula && (
         <EquationButton equation={{ ...explanation.formula, cue: '' }} open={explain} />
       )}
@@ -69,7 +71,8 @@ function ExplanationPane({
   const { question = '', explanation } = answer;
   const summary = cues(question);
   const { height, fontScale } = screen;
-  const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (18 * fontScale))));
+  const lineHeight = 18 + useContext(ExplanationOffset);
+  const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (lineHeight * fontScale))));
   const inset = besideRail ? 0 : screen.left;
   const clearance = besideRail ? screen.right : 8;
   return (
@@ -88,28 +91,28 @@ function ExplanationPane({
         <View testID="ReaderQuestion">
           {summary.length ? (
             summary.slice(0, lines).map((text, i) => (
-              <PlacedText key={i} style={styles.question}>
+              <ExplanationText key={i} style={styles.question}>
                 • {text}
-              </PlacedText>
+              </ExplanationText>
             ))
           ) : (
-            <PlacedText style={styles.question} numberOfLines={lines}>
+            <ExplanationText style={styles.question} numberOfLines={lines}>
               {question.split(/\n\s*\n/, 1)[0]}
-            </PlacedText>
+            </ExplanationText>
           )}
         </View>
         {explanation && (
           <>
             <AnswerCue open={explain} lesson={explanation} inset={inset + clearance - 12} />
-            {!explanation.guide && <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>}
+            {!explanation.guide && <ExplanationText style={styles.takeaway}>{explanation.takeaway}</ExplanationText>}
             {explanation.guide && <DesignAnswer text={explanation.answer} compact />}
             {!explanation.guide && (
               <View style={explanation.diagram ? styles.illustrated : styles.walkthrough}>
                 {explanation.choices && <DesignAnswer text={explanation.answer} />}
                 {explanation.walkthrough.map((step, index) => (
-                  <PlacedText key={index} style={styles.detail}>
+                  <ExplanationText key={index} style={styles.detail}>
                     {step}
-                  </PlacedText>
+                  </ExplanationText>
                 ))}
               </View>
             )}
@@ -162,7 +165,8 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
         anchor={anchor}
       />
       <Animated.View
-        style={[styles.pane, !expanded && styles.hidden, motion.pane]}
+        style={[styles.pane, motion.pane, !expanded && styles.hiddenPane]}
+        pointerEvents={expanded ? 'auto' : 'none'}
         {...reachable(expanded && !w.panel)}
       >
         <OpenDiagram.Provider value={() => w.setPanel('explanation')}>
@@ -514,28 +518,30 @@ export function Workspace({
   const w = useWorkspace(session);
   const { panel, quick, screen } = w;
   return (
-    <View style={styles.screen} testID="LandscapeReader">
-      <CodeAndExplanation w={w} />
-      {!panel && !quick && <Status w={w} />}
-      {quick && (
-        <Pressable
-          testID="ReaderDismissQuick"
-          accessibilityLabel="Dismiss menu"
-          accessibilityRole="button"
-          onPress={() => w.showQuick()}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-      <Controls w={w} />
-      <OpenPanel w={w} chat={chat} />
-      {w.sheet && panel !== 'defaults' && panel !== 'formula' && panel !== 'explanation' && (
-        <View style={[styles.actions, { right: screen.right, bottom: screen.bottom }]}>
-          <Glass>
-            <Action id="ReaderCloseHistory" icon="x" label="Close" press={w.close} />
-          </Glass>
-        </View>
-      )}
-    </View>
+    <ExplanationOffset.Provider value={Number(w.reading.options.explanationSize)}>
+      <View style={styles.screen} testID="LandscapeReader">
+        <CodeAndExplanation w={w} />
+        {!panel && !quick && <Status w={w} />}
+        {quick && (
+          <Pressable
+            testID="ReaderDismissQuick"
+            accessibilityLabel="Dismiss menu"
+            accessibilityRole="button"
+            onPress={() => w.showQuick()}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <Controls w={w} />
+        <OpenPanel w={w} chat={chat} />
+        {w.sheet && panel !== 'defaults' && panel !== 'formula' && panel !== 'explanation' && (
+          <View style={[styles.actions, { right: screen.right, bottom: screen.bottom }]}>
+            <Glass>
+              <Action id="ReaderCloseHistory" icon="x" label="Close" press={w.close} />
+            </Glass>
+          </View>
+        )}
+      </View>
+    </ExplanationOffset.Provider>
   );
 }
 
@@ -574,6 +580,7 @@ const styles = StyleSheet.create({
   },
   hint: { lineHeight: 44, color: '#b4c3d7', fontSize: 16, fontWeight: '500' },
   hidden: { display: 'none' },
+  hiddenPane: Platform.OS === 'web' ? { display: 'none' } : { position: 'absolute', right: 0, height: '100%', opacity: 0 },
   navigation: { flexDirection: 'row', alignItems: 'center' },
   position: {
     color: '#e3eaf6',

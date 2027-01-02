@@ -37,6 +37,11 @@ function codePage(
   return { plan, left, font, width };
 }
 
+function fontKey(path: Session['path']) {
+  const first = path?.prefix[0]?.turn ?? path?.local[0];
+  return first ? first + '-base' : undefined;
+}
+
 export function useWorkspace(session: Session) {
   const { book, path, cursor, answer } = session;
   const motion = useControlMotion();
@@ -51,7 +56,7 @@ export function useWorkspace(session: Session) {
   const place = progress(book, path, cursor);
   const { steps, replies, unread } = place;
   const active = answer ? answer.id + '-' + (cursor?.option ?? 'base') : undefined;
-  const reading = useReading(active);
+  const reading = useReading(active, fontKey(path));
   const { options } = reading;
   const focused = reading.state.focus;
   const focusable = !!answer && canFocus(answer, options);

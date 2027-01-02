@@ -1,7 +1,7 @@
 import { useLifetime } from '@lib/effects';
 import { Logger } from '@lib/logging';
 import { useRef, useState } from 'react';
-import { preserveDefaults, type Preferences } from '../domain/preferences';
+import { changeOptions, preserveDefaults, readingOptions, type Preferences } from '../domain/preferences';
 import { defaults, type Options } from '../domain/reading';
 import { useReader } from './useCases';
 
@@ -12,7 +12,7 @@ const base: Preferences = {
   focus: false,
   anchors: {},
 };
-export function useReading(id?: string) {
+export function useReading(id?: string, first = id) {
   const { run } = useReader();
   const cache = useRef(base);
   const [, set] = useState(base);
@@ -30,7 +30,7 @@ export function useReading(id?: string) {
     void run({ kind: 'LoadPreferences' })
       .then((saved) => {
         if (live && saved && cache.current === base) {
-          cache.current = saved;
+          cache.current = { ...saved, preset: { ...defaults, ...saved.preset } };
           set(cache.current);
         }
       })
@@ -47,14 +47,14 @@ export function useReading(id?: string) {
     if (render) persist();
     else if (!timer.current) timer.current = setTimeout(persist, 400);
   }
-  const options = (id && state.overrides[id]) || state.preset;
+  const options = readingOptions(state, id, first);
   function preset(next: Options, known: string[]) {
     const overrides = preserveDefaults(cache.current, known);
     update({ preset: next, overrides });
   }
   function change(next: Options) {
     if (!id) return preset(next, []);
-    update({ overrides: { ...cache.current.overrides, [id]: next } });
+    update({ overrides: changeOptions(cache.current, id, first ?? id, next) });
   }
   function remember(patch: Partial<Preferences['anchors'][string]>) {
     if (!id) return;

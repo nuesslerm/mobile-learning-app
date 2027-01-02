@@ -1,3 +1,4 @@
+import { ExplanationOffset, ExplanationText } from './ExplanationText';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useScreen } from './useScreen';
 import { createContext, useContext, useState } from 'react';
@@ -93,6 +94,7 @@ export function MathBlock({
   symbols?: Explanation['symbols'];
   onMeasured?: () => void;
 }) {
+  const offset = useContext(ExplanationOffset);
   const path = labelledPath(equation.expression);
   if (path && !symbols?.length) {
     return (
@@ -117,6 +119,7 @@ export function MathBlock({
   return (
     <View style={styles.equation}>
       <Formula
+        offset={offset}
         onMeasured={onMeasured}
         expression={equation.expression}
         fallback={notation('$' + equation.expression + '$')}
@@ -207,11 +210,11 @@ function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }
     ) : null;
   return (
     <View style={styles.worked}>
-      {!!example.cue && <PlacedText style={styles.example}>{example.cue}</PlacedText>}
+      {!!example.cue && <ExplanationText style={styles.example}>{example.cue}</ExplanationText>}
       <Visual accessibilityLabel={notation('$' + example.expression + '$')}>
         <MathBlock equation={example} />
       </Visual>
-      {!!example.after && <PlacedText style={styles.example}>{example.after}</PlacedText>}
+      {!!example.after && <ExplanationText style={styles.example}>{example.after}</ExplanationText>}
     </View>
   );
 }
@@ -264,7 +267,7 @@ export function DesignAnswer({ text, compact = false }: { text: string; compact?
   if (!/^(?:• )?(?:const \w+ = )?new [\w.]+\(/.test(first)) return <Cue text={text} />;
   return (
     <View style={styles.steps}>
-      <PlacedText style={styles.call}>{first.replace(/^• /, '')}</PlacedText>
+      <ExplanationText style={styles.call}>{first.replace(/^• /, '')}</ExplanationText>
       {!compact && <Cue text={rest.join('\n')} />}
     </View>
   );
@@ -284,11 +287,11 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
   const steps = (
     <View style={styles.steps}>
       {lesson.walkthrough.map((line, i) => (
-        <PlacedText key={i} style={styles.answer}>
+        <ExplanationText key={i} style={styles.answer}>
           {line}
-        </PlacedText>
+        </ExplanationText>
       ))}
-      <PlacedText style={styles.answer}>{lesson.cost}</PlacedText>
+      <ExplanationText style={styles.answer}>{lesson.cost}</ExplanationText>
     </View>
   );
   return (
@@ -300,25 +303,25 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
             {lesson.choices ? <DesignAnswer text={cue} /> : <Cue text={cue} />}
             <WorkedExample lesson={lesson} inset={safe.left + 16} />
             {formula?.after && <Cue text={formula.after} />}
-            {lesson.takeaway !== cue && <PlacedText style={styles.meaning}>{lesson.takeaway}</PlacedText>}
+            {lesson.takeaway !== cue && <ExplanationText style={styles.meaning}>{lesson.takeaway}</ExplanationText>}
             {mathFirst && steps}
           </View>
           <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
             {lesson.guide && (
               <>
-                <PlacedText style={styles.answer}>{lesson.guide.description}</PlacedText>
+                <ExplanationText style={styles.answer}>{lesson.guide.description}</ExplanationText>
                 {lesson.guide.alternative && (
                   <>
                     <PlacedText style={styles.label}>Name string alone → classic script</PlacedText>
-                    <PlacedText style={styles.call}>{lesson.guide.alternative}</PlacedText>
+                    <ExplanationText style={styles.call}>{lesson.guide.alternative}</ExplanationText>
                   </>
                 )}
-                {lesson.guide.module && <PlacedText style={styles.answer}>{lesson.guide.module}</PlacedText>}
-                {lesson.guide.credentials && <PlacedText style={styles.answer}>{lesson.guide.credentials}</PlacedText>}
+                {lesson.guide.module && <ExplanationText style={styles.answer}>{lesson.guide.module}</ExplanationText>}
+                {lesson.guide.credentials && <ExplanationText style={styles.answer}>{lesson.guide.credentials}</ExplanationText>}
               </>
             )}
             {!mathFirst && steps}
-            {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
+            {lesson.reading && lesson.reading !== cue && <ExplanationText style={styles.answer}>{lesson.reading}</ExplanationText>}
             {formula && <MathBlock termsOnly={wide} onMeasured={detail.onMeasured} equation={formula} symbols={formulaKey(formula.expression, lesson.symbols)} />}
           </View>
         </View>
@@ -335,18 +338,18 @@ export function FormulaDetail({ lesson, close }: DetailProps) {
   if (!equation) return null;
   return (
     <DetailFrame id={detail.ready ? 'ReaderFormulaDetail' : undefined} button="ReaderCloseFormula" close={close}>
-      <PlacedText style={styles.headingText}>How to read this formula</PlacedText>
+      <ExplanationText style={styles.headingText}>How to read this formula</ExplanationText>
       <ScrollView testID="ReaderFormulaBody" style={styles.body}>
         {wide && <MathBlock equation={equation} />}
         <View style={styles.lesson}>
           <View style={styles.columnText}>
-            <PlacedText style={styles.meaning}>{lesson.reading || lesson.takeaway || equation.cue}</PlacedText>
+            <ExplanationText style={styles.meaning}>{lesson.reading || lesson.takeaway || equation.cue}</ExplanationText>
             <WorkedExample lesson={lesson} inset={safe.left} />
             {!lesson.reading &&
               lesson.walkthrough.map((line, i) => (
-                <PlacedText key={i} style={styles.answer}>
+                <ExplanationText key={i} style={styles.answer}>
                   {line}
-                </PlacedText>
+                </ExplanationText>
               ))}
           </View>
           <View testID="ReaderFormulaTerms" style={styles.columnText}>
@@ -387,9 +390,9 @@ function Cue({ text }: { text: string }) {
           return <Diagram key={key} rows={[nodes]} />;
         }
         return (
-          <PlacedText key={key} style={styles.answer}>
+          <ExplanationText key={key} style={styles.answer}>
             {line}
-          </PlacedText>
+          </ExplanationText>
         );
       });
   });
@@ -413,9 +416,9 @@ function Prose({ text, walkthrough }: { text: string } & ExampleContext) {
     const rows = paragraph.split('\n').map((line) => line.split('  ·  '));
     if (rows.length < 2 || rows[0].length < 2 || rows.some((row) => row.length !== rows[0].length)) {
       return (
-        <PlacedText key={i} style={styles.example}>
+        <ExplanationText key={i} style={styles.example}>
           {paragraph}
-        </PlacedText>
+        </ExplanationText>
       );
     }
     return (
@@ -423,9 +426,9 @@ function Prose({ text, walkthrough }: { text: string } & ExampleContext) {
         {rows.map((row, index) => (
           <View key={index} style={styles.tableRow}>
             {row.map((cell, column) => (
-              <PlacedText key={column} style={[styles.cell, index === 0 && styles.heading]}>
+              <ExplanationText key={column} style={[styles.cell, index === 0 && styles.heading]}>
                 {cell}
-              </PlacedText>
+              </ExplanationText>
             ))}
           </View>
         ))}
@@ -464,15 +467,15 @@ function Basin({
             {height > 0 && (
               <View style={[styles.earth, { height: height * 16 }]} />
             )}
-            <PlacedText style={styles.answer}>{height}</PlacedText>
+            <ExplanationText style={styles.answer}>{height}</ExplanationText>
           </View>
         ))}
       </View>
       <View style={styles.gridKey}>
         <PlacedText style={styles.label}>Lower wall − middle bar</PlacedText>
-        <PlacedText style={styles.answer}>
+        <ExplanationText style={styles.answer}>
           {level} − {floor} = {depth}
-        </PlacedText>
+        </ExplanationText>
         <PlacedText style={styles.depth}>{result}</PlacedText>
       </View>
     </Visual>

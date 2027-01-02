@@ -57,6 +57,7 @@ const secondary = '#C0CBD9';
 const symbols: Partial<Record<Setting, Row['symbol']>> = {
   language: 'chevron.left.forwardslash.chevron.right',
   size: 'textformat.size',
+  explanationSize: 'textformat.size',
   indent: 'increase.indent',
   density: 'text.bubble',
   length: 'text.alignleft',
@@ -126,7 +127,7 @@ function rows({
 /** The open menu's rows and panel, which scroll once they no longer fit. */
 function menuSize(quick: RailProps['quick'], count: number, scale: number, width: number, available: number) {
   const add = quick?.menu === 'add';
-  const compact = quick?.field === 'size';
+  const compact = quick?.field === 'size' || quick?.field === 'explanationSize';
   const rowHeight = Math.max(44, Math.ceil((add ? 32 : compact ? 44 : 48) * scale));
   const menuInset = compact ? 2 : 8;
   const idealWidth = (add ? 280 : 298) * scale;

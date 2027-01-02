@@ -23,7 +23,7 @@ function wrapRows(host: HTMLDivElement) {
   host.replaceChildren(lines);
 }
 
-function Expression({ expression, fallback, compact }: Pick<Props, 'expression' | 'fallback' | 'compact'>) {
+function Expression({ expression, fallback, compact, offset = 0 }: Pick<Props, 'expression' | 'fallback' | 'compact' | 'offset'>) {
   const block = useCallback(
     (host: HTMLDivElement | null) => {
       if (!host) return;
@@ -31,7 +31,7 @@ function Expression({ expression, fallback, compact }: Pick<Props, 'expression' 
       function fit(node: HTMLDivElement) {
         if (node.clientWidth === width) return;
         width = node.clientWidth;
-        const size = compact ? 16 : 18;
+        const size = (compact ? 16 : 18) + offset;
         node.style.fontSize = size + 'px';
         const options = {
           trust: false,
@@ -54,7 +54,7 @@ function Expression({ expression, fallback, compact }: Pick<Props, 'expression' 
       observer.observe(host);
       return () => observer.disconnect();
     },
-    [compact, expression, fallback]
+    [compact, expression, fallback, offset]
   );
 
   return createElement('div', {
@@ -69,16 +69,16 @@ function Expression({ expression, fallback, compact }: Pick<Props, 'expression' 
   });
 }
 
-export default function Formula({ expression, fallback, symbols, compact, termsOnly }: Props) {
+export default function Formula({ expression, fallback, symbols, compact, termsOnly, offset = 0 }: Props) {
   return createElement(
     'div',
     { style: { color: '#f1f5fc' } },
-    !termsOnly && createElement(Expression, { expression, fallback, compact }),
-    ...staticRows(symbols)
+    !termsOnly && createElement(Expression, { expression, fallback, compact, offset }),
+    ...staticRows(symbols, offset)
   );
 }
 
-function staticRows(symbols: Props['symbols']) {
+function staticRows(symbols: Props['symbols'], offset: number) {
   return (symbols ?? []).map((term, i) =>
     createElement(
       'div',
@@ -90,7 +90,7 @@ function staticRows(symbols: Props['symbols']) {
           gap: 14,
           borderTop: '1px solid #334057',
           padding: '7px 0',
-          font: '16px system-ui',
+          font: 16 + offset + 'px system-ui',
           overflowWrap: 'anywhere',
         },
       },
@@ -101,6 +101,7 @@ function staticRows(symbols: Props['symbols']) {
           expression: term.expression,
           fallback: term.label,
           compact: true,
+          offset,
         })
       ),
       createElement('span', null, term.meaning)

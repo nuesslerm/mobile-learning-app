@@ -2,6 +2,7 @@ import type { CodeSection } from './answer';
 export const settings = {
   language: ['Python 3', 'Pseudocode'],
   size: ['10', '11', '12', '13', '14', '16', '18'],
+  explanationSize: ['-2', '0', '2', '4', '6'],
   indent: ['2', '4'],
   density: ['Hidden', 'Sparse', 'Medium', 'Dense'],
   length: ['Brief', 'Full'],
@@ -25,6 +26,7 @@ export type Options = { [K in Setting]: string };
 export const defaults: Options = {
   language: 'Python 3',
   size: '12',
+  explanationSize: '0',
   indent: '2',
   density: 'Medium',
   length: 'Brief',
