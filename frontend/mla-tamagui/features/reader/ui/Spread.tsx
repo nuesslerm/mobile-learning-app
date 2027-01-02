@@ -319,6 +319,10 @@ function Minimap({
   );
 }
 
+function mapFooter({ split, options }: Props, vertical: boolean, range: number, clearance: number) {
+  return !split && vertical && range && options.map === 'Bottom' ? clearance : 0;
+}
+
 export function Spread(s: Props) {
   const { options: o, plan, width, height, anchor } = s;
   const { pages, lineHeight, wrapped } = plan;
@@ -327,7 +331,7 @@ export function Spread(s: Props) {
   const [position, setPosition] = useState(0);
   const lens = mapViewport(total, shown, stride, clearance, position);
   const { range, at } = lens;
-  const footer = vertical && range && o.map === 'Bottom' ? clearance : 0;
+  const footer = mapFooter(s, vertical, range, clearance);
   function scrollTo(offset: number) {
     scroll.current?.scrollTo({
       x: vertical ? 0 : offset,
