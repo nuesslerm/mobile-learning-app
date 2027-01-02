@@ -4,6 +4,9 @@ import type { Handler, Message } from '@lib/use-case';
 import type { Evidence } from '../../domain/journal';
 import type { ReaderPorts } from '../../domain/ports';
 
+export type CopyText = Message<'CopyText', Promise<boolean>> & { text: string };
+export const copyTextHandler: Handler<CopyText, Pick<ReaderPorts, 'copyText'>> = ({ text }, { copyText }) => copyText(text);
+
 export type ReadClipboard = Message<'ReadClipboard', Promise<string>> & { target: 'address' | 'text'; pasted?: string };
 export const readClipboardHandler: Handler<ReadClipboard, Pick<ReaderPorts, 'clipboard'>> = ({ target, pasted }, { clipboard }) => clipboard(target, pasted);
 

@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { ReaderPorts } from '../../domain/ports';
 import { generateAnswerHandler, inferTaskHandler } from './answers';
 import { pairReaderHandler, restoreReaderHandler, saveJournalHandler } from './connection';
-import { cancelRecordingHandler, collectSourcesHandler, finishRecordingHandler, readClipboardHandler, startRecordingHandler } from './inputs';
+import { cancelRecordingHandler, collectSourcesHandler, copyTextHandler, finishRecordingHandler, readClipboardHandler, startRecordingHandler } from './inputs';
 import { loadPreferencesHandler, savePreferencesHandler } from './preferences';
 import { followProblemsHandler, retryAnswerHandler, retryDeliveryHandler, selectAnswerHandler, submitCaptureHandler, unfollowProblemsHandler } from './problems';
 
@@ -20,6 +20,7 @@ export const readerHandlers = {
   SelectAnswer: selectAnswerHandler,
   RetryAnswer: retryAnswerHandler,
   RetryDelivery: retryDeliveryHandler,
+  CopyText: copyTextHandler,
   ReadClipboard: readClipboardHandler,
   CollectSources: collectSourcesHandler,
   StartRecording: startRecordingHandler,

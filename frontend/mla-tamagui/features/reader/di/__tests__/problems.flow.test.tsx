@@ -369,6 +369,7 @@ it('Given an open demo, When pairing with an empty server, Then the answer stays
 });
 
 it('Given one invitation, when disconnecting and reconnecting, then Reader reuses the saved pairing and waits for a new snapshot', async () => {
+  const copies: string[] = [];
   let opened = 0;
   let closed = 0;
   let invitations = 0;
@@ -383,6 +384,10 @@ it('Given one invitation, when disconnecting and reconnecting, then Reader reuse
     return { close: () => { closed++; }, select() {}, retry() {}, submit: async () => undefined };
   };
   const reader = {
+    copyText: async (text: string) => {
+      copies.push(text);
+      return copies.length !== 2;
+    },
     restore: async () => undefined,
     clipboard: async () => 'https://reader.invalid\none-use',
     connect: async (url: string, code: string) => {
@@ -406,12 +411,19 @@ it('Given one invitation, when disconnecting and reconnecting, then Reader reuse
   expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
   expect(screen.getByTestId('ReaderVersion').textContent).toContain('ab1234567 · Claude Sonnet 5.5 · medium');
   await session.tap('ReaderModelInfo');
-  const details = (await screen.findByTestId('ReaderModelSetup')).textContent;
+  const details = (await screen.findByTestId('ReaderModelSetup-Content')).textContent;
   for (const text of ['claude-sonnet-5-5', 'medium', 'Claude Code', '30 seconds', 'None', 'one response']) {
     expect(details).toContain(text);
   }
-  await session.tap('ReaderCloseModelSetup');
-  expect(screen.queryByTestId('ReaderModelSetup')).toBeNull();
+  await session.tap('ReaderCopyBuild');
+  expect((await screen.findByTestId('ReaderCopyStatus')).textContent).toBe('Copied');
+  await session.tap('ReaderCopyModel');
+  expect((await screen.findByTestId('ReaderCopyStatus')).textContent).toBe('Copy failed');
+  await session.tap('ReaderCopyModel');
+  expect((await screen.findByTestId('ReaderCopyStatus')).textContent).toBe('Copied');
+  expect(copies).toEqual(['ab1234567', 'claude-sonnet-5-5', 'claude-sonnet-5-5']);
+  await session.tap('ReaderModelSetup-Close');
+  expect(screen.queryByTestId('ReaderModelSetup-Content')).toBeNull();
   expect(screen.queryByTestId('ReaderAddress')).toBeNull();
   await session.tap('ReaderDisconnect');
   expect(closed).toBe(1);

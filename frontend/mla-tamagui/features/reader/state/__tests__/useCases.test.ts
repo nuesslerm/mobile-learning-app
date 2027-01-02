@@ -20,6 +20,7 @@ const ports = {
   generate: async () => { throw new Error('offline'); },
   openProblems: () => feed,
   clipboard: async () => 'text',
+  copyText: async () => true,
   photos: async () => [],
   pasteSource: async () => [{ id: 'copied', kind: 'chat', at: 1, text: 'Copied' }],
   record: async () => recording,
@@ -45,6 +46,7 @@ it('Given bound use cases, When each is run, Then each is in the trace under its
   run({ kind: 'RetryAnswer', feed, id: 'a' });
   run({ kind: 'RetryDelivery', feed });
   run({ kind: 'UnfollowProblems', feed });
+  expect(await run({ kind: 'CopyText', text: 'ab1234567' })).toBe(true);
   await run({ kind: 'ReadClipboard', target: 'text' });
   expect(await run({ kind: 'CollectSources', scope: 'test', from: 'camera' })).toEqual([]);
   expect(await run({ kind: 'CollectSources', scope: 'test', from: 'clipboard' })).toMatchObject([{ id: 'copied' }]);

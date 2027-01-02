@@ -5,6 +5,7 @@ import { bindUseCases } from '@lib/use-case';
 import { useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { pasteboard } from '../data/deviceModules';
 import { ladders } from '../data/examples';
 import { inputs } from '../data/inputs';
 import { saved, save, saveImages } from '../data/library';
@@ -50,6 +51,7 @@ function createPorts(overrides: Partial<ReaderPorts>, chat: ReaderPorts['chat'],
     },
     record: media.record,
     pasteButton: !device && Platform.OS === 'ios',
+    copyText: async (text) => (await pasteboard()).setStringAsync(text),
     clipboard: async (kind, pasted) => {
       const value = pasted ?? (await clipboard());
       if (kind !== 'address' || !value.trim()) return value;

@@ -64,6 +64,7 @@ export type ReaderPorts = {
   saved: (pair: Connection) => Promise<Journal | undefined>;
   save: (pair: Connection, book: Journal) => void;
   preferences: PreferencesPort;
+  copyText: (text: string) => Promise<boolean>;
   clipboard: (kind: 'address' | 'text', pasted?: string) => Promise<string>;
   photos: (scope: string, source?: 'camera' | 'photos') => Promise<Evidence[]>;
   pasteSource: (scope: string) => Promise<Evidence[]>;
