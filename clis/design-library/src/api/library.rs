@@ -203,6 +203,22 @@ mod tests {
     }
 
     #[test]
+    fn given_a_label_on_a_line_taller_than_its_inline_box_when_its_script_runs_then_the_boxes_can_grow_with_it() {
+        // Given a bubble whose 22 point line stands 2 points above and below the 18 point span around it
+        let label = json!({ "type": "text", "name": "Why", "x": 10, "y": 10, "width": 80, "height": 18, "characters": "Why", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 400, "lineHeight": 22 } });
+        let span = painted("span", [10.0, 10.0, 80.0, 18.0], json!({ "children": [label] }));
+        let line = painted("box", [10.0, 8.0, 80.0, 22.0], json!({ "children": [span] }));
+        let bubble = painted("bubble", [0.0, 0.0, 100.0, 38.0], json!({ "children": [line] }));
+
+        // When its script runs
+        let ran = drawn_card("inline", painted("ShowcaseSpecimen", [0.0, 0.0, 100.0, 38.0], json!({ "children": [bubble] })));
+
+        // Then no box is left stiff
+        assert_eq!(ran[0]["stiff"], json!([]), "{}", ran[2]);
+    }
+
+    #[test]
     fn given_text_the_page_sets_on_a_taller_line_when_its_script_runs_then_the_text_takes_that_line_and_its_glyphs_stay() {
         // Given a label whose 18 point glyph box stands in the middle of a 24 point line
         let label = json!({ "type": "text", "name": "Go", "x": 10, "y": 8, "width": 80, "height": 18, "characters": "Go", "lines": 1,

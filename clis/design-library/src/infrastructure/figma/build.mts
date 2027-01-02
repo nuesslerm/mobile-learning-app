@@ -212,6 +212,12 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
   for (let at = frames.length - 1; at >= 0 && fits; at -= 1) {
     const [frame, kid] = [frames[at], nodes[at + 1]];
     if (frame.layoutMode === 'NONE') {
+      // An inline box is shorter than the line of text it holds: it takes the line's room, and the text stays put.
+      const over = -kid.y;
+      if (kid.type === 'TEXT' && over > 1 && Math.abs(kid.height - frame.height - 2 * over) <= 1 && frame.parent?.layoutMode === 'NONE') {
+        frame.resize(frame.width, kid.height);
+        [frame.y, kid.y] = [frame.y - over, 0];
+      }
       const [top, left] = [kid.y, kid.x];
       const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
       // A line box a fraction of a point taller than its frame is the canvas rounding the line up.
