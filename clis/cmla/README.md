@@ -34,6 +34,20 @@ wf secret get RCA_READER_PASSWORD | /Applications/CMLA.app/Contents/MacOS/CMLA -
 
 Choose **Hide from Menu Bar** to keep the keyboard shortcuts active without the menu item. Open CMLA again from Applications or Spotlight to restore it. **Quit CMLA** stops the shortcuts. Capture still requires an explicit shortcut and macOS permissions.
 
+## Portable Mac build
+
+Set `RCA_READER_PORT` on the Mac RCA service to enable a separate loopback listener. Set `RCA_READER_ORIGIN` to the exact public HTTPS origin with no trailing slash. Forward only that listener. Keep the general RCA port private. The public socket accepts Reader captures, selection, reads, subscriptions and retries. Workspace commands and deleting problems are excluded.
+
+With the same origin and local port exported in the build shell and `CMLA_SIGN_ID` set, run the following command.
+
+```sh
+clis/cmla/build.sh --paired
+```
+
+The build requests a package credential over loopback using `wf secret get RCA_READER_PASSWORD`. The resulting universal `dist/CMLA.zip` runs on Apple silicon and Intel Macs with macOS 14 or newer. Keep the ZIP private. Each copy can enroll a device with access to the same Reader history. The shared BWS password stays on the build Mac. Only use a trusted destination Mac. A development signature is for testing and does not provide Developer ID notarization.
+
+Unzip, move CMLA to Applications and open it. First launch automatically verifies the connection and saves a device token in Keychain. An existing pairing takes precedence. Choose **Re-pair with RCA** to request a fresh token from the bundled address. **Forget** pauses automatic pairing. Re-pair resumes it. A failed re-pair preserves the last working token. Grant Accessibility and Screen Recording on each Mac for hybrid capture. A normal build omits the package credential.
+
 ## Capture
 
 Each press starts a destination lookup and the requested reads. New problem skips the lookup. Hybrid returns as soon as both inputs resolve. The provisional deadline is one second from the press. A missing input can yield a partial hybrid capture. A missing window, lost target, failed lookup or two unusable inputs drop the attempt. CMLA sends once, with no disk queue or automatic retry. A later press can proceed immediately. The separate `wf rca capture` sender retains its queue.

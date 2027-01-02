@@ -7,6 +7,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recorder: ShortcutRecorderWindowController?
     private var settings: ServerSettingsWindowController?
     private var client: IngestClient?
+    private var pairing = false
+    private var pairingFailed = false
+    private let package: IngestClient.Package? = {
+        guard let url = Bundle.main.url(forResource: "ReaderPairing", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(IngestClient.Package.self, from: data)
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -17,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         statusItem.isVisible = !SettingsStore.hideMenuBar
         client = KeychainStore.load()
+        if client == nil && !SettingsStore.autoPairPaused { repair() }
         HotKeyManager.shared.onPress = { [weak self] in self?.capture($0) }
         for action in Shortcut.allCases {
             if !HotKeyManager.shared.register(action, combo: SettingsStore.shortcut(action)) {
@@ -98,9 +106,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        menu.addItem(item(client == nil ? "Pair with RCA…" : "Pair another RCA…", #selector(pair)))
+        if package != nil {
+            if pairingFailed { menu.addItem(item("Pairing failed. Check your connection.")) }
+            let title = pairing ? "Connecting to RCA…" : "Re-pair with RCA"
+            menu.addItem(item(title, pairing || settings != nil ? nil : #selector(repair)))
+        }
+        menu.addItem(item(client == nil ? "Pair with RCA…" : "Pair another RCA…", pairing ? nil : #selector(pair)))
         if let client {
-            menu.addItem(item("Forget \(client.endpoint.host ?? "RCA")", #selector(forget)))
+            menu.addItem(item("Forget \(client.endpoint.host ?? "RCA")", pairing ? nil : #selector(forget)))
         }
         menu.addItem(AXIsProcessTrusted() ? item("Accessibility granted") : item("Grant Accessibility…", #selector(accessibility)))
         menu.addItem(CGPreflightScreenCaptureAccess() ? item("Screen Recording granted") : item("Grant Screen Recording…", #selector(screenRecording)))
@@ -145,6 +158,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func accessibility() { AXTextExtractor.requestAccess() }
     @objc private func screenRecording() { _ = CGRequestScreenCaptureAccess() }
 
+    @objc private func repair() {
+        guard let package, !pairing, settings == nil else { return }
+        pairing = true
+        pairingFailed = false
+        SettingsStore.autoPairPaused = false
+        Task { @MainActor in
+            defer { pairing = false }
+            do {
+                let paired = try await IngestClient.claim(package)
+                try KeychainStore.save(paired)
+                client = paired
+            } catch {
+                pairingFailed = true
+                #if DEBUG
+                AppLog.write("pairing.failed")
+                #endif
+            }
+        }
+    }
+
     @objc private func pair() {
         guard settings == nil else { return }
         settings = ServerSettingsWindowController { [weak self] in
@@ -158,6 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try KeychainStore.save(nil)
             client = nil
+            pairingFailed = false
+            SettingsStore.autoPairPaused = true
         } catch { Toast.show("Could not remove pairing", isError: true) }
     }
 

@@ -4,6 +4,11 @@ import Foundation
 enum SettingsStore {
     private static let defaults = UserDefaults.standard
 
+    static var autoPairPaused: Bool {
+        get { defaults.bool(forKey: "autoPairPaused") }
+        set { defaults.set(newValue, forKey: "autoPairPaused") }
+    }
+
     static var hideMenuBar: Bool {
         get { defaults.bool(forKey: "hideMenuBar") }
         set { defaults.set(newValue, forKey: "hideMenuBar") }

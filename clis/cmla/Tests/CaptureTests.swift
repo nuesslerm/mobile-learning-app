@@ -149,6 +149,11 @@ struct CaptureTests {
                 fatalError()
             } catch IngestClient.Failure.invalid {}
         }
-        FileHandle.standardOutput.write(Data("11 CMLA behavior groups passed\n".utf8))
+        // Given a package, when its server lacks TLS, then the ticket stays on the device.
+        do {
+            _ = try await IngestClient.claim(.init(origin: "http://127.0.0.1", ticket: "unused"))
+            fatalError()
+        } catch IngestClient.Failure.invalid {}
+        FileHandle.standardOutput.write(Data("12 CMLA behavior groups passed\n".utf8))
     }
 }

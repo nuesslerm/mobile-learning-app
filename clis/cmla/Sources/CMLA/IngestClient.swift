@@ -27,17 +27,33 @@ struct IngestClient: Codable {
     }
 
     static func pair(_ address: String, credential: String, password: Bool) async throws -> Self {
+        try await redeem(address, credential: credential, field: password ? "password" : "code")
+    }
+
+    struct Package: Decodable {
+        let origin: String
+        let ticket: String
+    }
+
+    static func claim(_ package: Package) async throws -> Self {
+        guard package.origin.hasPrefix("https://") else { throw Failure.invalid }
+        let client = try await redeem(package.origin, credential: package.ticket, field: "ticket")
+        _ = try await client.destination()
+        return client
+    }
+
+    private static func redeem(_ address: String, credential: String, field: String) async throws -> Self {
         guard var url = URLComponents(string: address), let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               url.path.isEmpty || url.path == "/",
               url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1", "localhost", "[::1]"].contains(host)),
               !credential.isEmpty else { throw Failure.invalid }
-        url.path = "/agent/v1/pair/redeem"
+        url.path = field == "ticket" ? "/agent/v1/pair/claim" : "/agent/v1/pair/redeem"
         guard let redeem = url.url else { throw Failure.invalid }
         var request = URLRequest(url: redeem, timeoutInterval: 8)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode([password ? "password" : "code": credential])
+        request.httpBody = try JSONEncoder().encode([field: credential])
         let (data, response) = try await session.data(for: request)
         struct Pair: Decodable { let token: String }
         guard let status = response as? HTTPURLResponse, (200..<300).contains(status.statusCode),
