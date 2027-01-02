@@ -58,6 +58,12 @@ body {
   background: #fff;
 }
 
+/* Clip the composited iframe when a nested scroller reaches the bottom corners. */
+.mcp-screen[data-mcp-frame='screen'] iframe {
+  border-radius: inherit;
+  mask-image: linear-gradient(black, black);
+}
+
 .mcp-statusbar,
 .mcp-home-indicator {
   position: absolute;

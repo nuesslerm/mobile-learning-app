@@ -7164,3 +7164,7 @@ Six experiment flow tests passed in 3.95 seconds. Replaying all three pairs thro
 ### 2027-01-02 · Reader live trace feed
 
 One local `wf test publish --reader-log` snapshot of 26 calls took 0.06 seconds wall time and zero model calls. A 34-call snapshot including the bundled Reader renderer took 0.35 seconds. The iPhone 14 Pro browser flow took 2.17 seconds to inspect a saved answer, an executor rejection and the response, context and prompt. Keep the 100-call metadata feed separate from scored runs. Fetch private details only for the selected call.
+
+### 2027-01-02 · Browser device frame on scrolled traces
+
+One iPhone 14 Pro browser journey per variant, with the same saved hybrid trace and zero model calls. At 3×, the scrolled Context screenshot contained 524 black pixels per lower corner beyond the 55-point display radius plus a one-point antialiasing margin. Inheriting the radius alone left all 1,048. Masking the iframe with the inherited radius reduced that count to zero across Request, Context and the header. Keep the mask on full-screen frames only.
