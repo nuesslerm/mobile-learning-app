@@ -3,6 +3,7 @@ import AppKit
 final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate {
     private let endpointField = NSTextField(string: "")
     private let tokenField = NSSecureTextField(string: "")
+    private let method = NSPopUpButton(frame: .zero, pullsDown: false)
     private let errorLabel = NSTextField(labelWithString: "")
     private let onClose: () -> Void
 
@@ -40,13 +41,11 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         endpointField.frame = NSRect(x: 24, y: 146, width: 412, height: 24)
         root.addSubview(endpointField)
 
-        let tokenLabel = NSTextField(labelWithString: "Single-use pairing code from RCA")
-        tokenLabel.font = NSFont.systemFont(ofSize: 12)
-        tokenLabel.textColor = .secondaryLabelColor
-        tokenLabel.frame = NSRect(x: 24, y: 118, width: 412, height: 16)
-        root.addSubview(tokenLabel)
+        method.addItems(withTitles: ["Reader password", "Single-use pairing code"])
+        method.frame = NSRect(x: 21, y: 115, width: 240, height: 26)
+        root.addSubview(method)
 
-        tokenField.placeholderString = "Pairing code"
+        tokenField.placeholderString = "Password or code"
         tokenField.frame = NSRect(x: 24, y: 88, width: 412, height: 24)
         root.addSubview(tokenField)
 
@@ -93,12 +92,12 @@ final class ServerSettingsWindowController: NSWindowController, NSWindowDelegate
         Task { @MainActor in
             defer { sender.isEnabled = true }
             do {
-                let client = try await IngestClient.pair(address, code: code)
+                let client = try await IngestClient.pair(address, credential: code, password: method.indexOfSelectedItem == 0)
                 guard window?.isVisible == true else { return }
                 try KeychainStore.save(client)
                 dismiss()
             } catch {
-                errorLabel.stringValue = "Pairing failed. Check the address and use a fresh code."
+                errorLabel.stringValue = "Pairing failed. Check the address and password or code."
             }
         }
     }

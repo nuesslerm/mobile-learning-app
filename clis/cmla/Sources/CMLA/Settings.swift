@@ -4,6 +4,11 @@ import Foundation
 enum SettingsStore {
     private static let defaults = UserDefaults.standard
 
+    static var hideMenuBar: Bool {
+        get { defaults.bool(forKey: "hideMenuBar") }
+        set { defaults.set(newValue, forKey: "hideMenuBar") }
+    }
+
     static var mode: InputMode {
         get { InputMode(preference: defaults.string(forKey: "captureMode")) }
         set { defaults.set(newValue.rawValue, forKey: "captureMode") }

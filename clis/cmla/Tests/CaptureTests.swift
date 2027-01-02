@@ -142,6 +142,13 @@ struct CaptureTests {
             _ = try await IngestClient.pair("http://example.invalid", code: "unused")
             fatalError()
         } catch IngestClient.Failure.invalid {}
-        FileHandle.standardOutput.write(Data("10 CMLA behavior groups passed\n".utf8))
+        // Given a password, when a URL contains credentials or uses cleartext remotely, then refuse it locally.
+        for url in ["https://user@host.invalid", "http://host.invalid", "https://host.invalid?credential=x"] {
+            do {
+                _ = try await IngestClient.pair(url, credential: "unused", password: true)
+                fatalError()
+            } catch IngestClient.Failure.invalid {}
+        }
+        FileHandle.standardOutput.write(Data("11 CMLA behavior groups passed\n".utf8))
     }
 }

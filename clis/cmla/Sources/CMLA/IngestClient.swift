@@ -23,17 +23,21 @@ struct IngestClient: Codable {
     enum Failure: Error { case invalid, refused, disconnected }
 
     static func pair(_ address: String, code: String) async throws -> Self {
+        try await pair(address, credential: code, password: false)
+    }
+
+    static func pair(_ address: String, credential: String, password: Bool) async throws -> Self {
         guard var url = URLComponents(string: address), let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               url.path.isEmpty || url.path == "/",
               url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1", "localhost", "[::1]"].contains(host)),
-              !code.isEmpty else { throw Failure.invalid }
+              !credential.isEmpty else { throw Failure.invalid }
         url.path = "/agent/v1/pair/redeem"
         guard let redeem = url.url else { throw Failure.invalid }
         var request = URLRequest(url: redeem, timeoutInterval: 8)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["code": code])
+        request.httpBody = try JSONEncoder().encode([password ? "password" : "code": credential])
         let (data, response) = try await session.data(for: request)
         struct Pair: Decodable { let token: String }
         guard let status = response as? HTTPURLResponse, (200..<300).contains(status.statusCode),
@@ -87,7 +91,7 @@ struct IngestClient: Codable {
         return result
     }
 
-    private func destination() async throws -> String? {
+    func destination() async throws -> String? {
         try await call("problem.destination", [String: String]()).selected
     }
 

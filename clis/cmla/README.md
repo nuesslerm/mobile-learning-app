@@ -13,7 +13,7 @@ ditto clis/cmla/dist/CMLA.app /Applications/CMLA.app
 open /Applications/CMLA.app
 ```
 
-Open the CMLA menu or reopen the running app in Finder. Choose **Pair with RCA…** and enter the RCA HTTPS origin and a single-use code from `wf rca pair --service`. Local testing also accepts HTTP on loopback. CMLA stores the issued device token and its endpoint together in the login Keychain. Forgetting the server removes this local credential.
+Open the CMLA menu or reopen the running app in Finder. Choose **Pair with RCA…** and enter the RCA HTTPS origin and the shared Reader password. Private servers also accept a single-use code from `wf rca pair --service`. Local testing also accepts HTTP on loopback. CMLA stores the issued device token and its endpoint together in the login Keychain. Forgetting the server removes this local credential.
 
 Grant Accessibility for document text and Screen Recording for window images in System Settings. Each permission is independent. Capture and New problem default to **Text and screenshot** in supported browsers. CMLA remembers any mode you select in the menu. The menu also lets you record or reset each shortcut separately.
 
@@ -25,6 +25,14 @@ Grant Accessibility for document text and Screen Recording for window images in 
 | ⌃⌥⌘N | Start a new problem with the selected mode |
 
 Chrome and Firefox support all three modes. In other apps Capture and New problem take an image. The text-only and screenshot-only shortcuts override the selection for one press. An unpaired installation sends nothing.
+
+To provision the Mac before launching CMLA, pipe the password directly to the signed application. It verifies the destination before replacing the Keychain entry. Relaunch CMLA to load a changed pairing.
+
+```sh
+wf secret get RCA_READER_PASSWORD | /Applications/CMLA.app/Contents/MacOS/CMLA --pair-stdin "$READER_ORIGIN"
+```
+
+Choose **Hide from Menu Bar** to keep the keyboard shortcuts active without the menu item. Open CMLA again from Applications or Spotlight to restore it. **Quit CMLA** stops the shortcuts. Capture still requires an explicit shortcut and macOS permissions.
 
 ## Capture
 

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         menu.delegate = self
         statusItem.menu = menu
+        statusItem.isVisible = !SettingsStore.hideMenuBar
         client = KeychainStore.load()
         HotKeyManager.shared.onPress = { [weak self] in self?.capture($0) }
         for action in Shortcut.allCases {
@@ -28,6 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if SettingsStore.hideMenuBar {
+            toggleMenuBar()
+            return true
+        }
         if !hasVisibleWindows {
             let point = NSEvent.mouseLocation
             let screen = NSScreen.screens.first { $0.frame.contains(point) }
@@ -103,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let login = item("Start at Login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
+        menu.addItem(item("Hide from Menu Bar", #selector(toggleMenuBar)))
         menu.addItem(item("Quit CMLA", #selector(quit)))
     }
 
@@ -153,6 +159,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try KeychainStore.save(nil)
             client = nil
         } catch { Toast.show("Could not remove pairing", isError: true) }
+    }
+
+    @objc private func toggleMenuBar() {
+        SettingsStore.hideMenuBar.toggle()
+        statusItem.isVisible = !SettingsStore.hideMenuBar
     }
 
     @objc private func toggleLogin() {
