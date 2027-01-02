@@ -2,12 +2,12 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlacedText } from '@lib/skin/ui';
 
-import type { ReaderAnswer } from '../domain/answer';
+import type { Explanation, ReaderAnswer } from '../domain/answer';
 import { cues } from '../domain/presentation';
 import { hasFork } from '../domain/journal';
 import { Action, type RailProps } from './Action';
 import { Capture, Recovery, Sources } from './Capture';
-import { AnswerCue, ExplanationDetail, FormulaDetail } from './Examples';
+import { AnswerCue, DesignAnswer, EquationButton, ExplanationDetail, FormulaDetail } from './Examples';
 import { Glass, GlassMenu } from './GlassMenu';
 import { History } from './History';
 import { Rail } from './Rail';
@@ -23,6 +23,34 @@ import {
 } from './useWorkspace';
 
 type RailGroup = RailProps['groups'][number];
+
+function Walkthrough({ explanation, explain }: { explanation: Explanation; explain: () => void }) {
+  return (
+    <View testID="ReaderWalkthrough" style={styles.walkthrough}>
+      {explanation.guide && <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>}
+      {explanation.guide && (
+        <PlacedText style={styles.detail}>{explanation.answer.split('\n').slice(1).join('\n')}</PlacedText>
+      )}
+      {explanation.guide?.credentials && (
+        <PlacedText style={styles.detail}>{explanation.guide.credentials}</PlacedText>
+      )}
+      {explanation.guide &&
+        explanation.walkthrough.map((step, index) => (
+          <PlacedText key={index} style={styles.detail}>
+            {step}
+          </PlacedText>
+        ))}
+      {explanation.diagram && <PlacedText style={styles.detailsHeading}>How it works</PlacedText>}
+      {explanation.diagram && (
+        <PlacedText style={styles.detail}>{explanation.formula?.cue || explanation.answer}</PlacedText>
+      )}
+      <PlacedText style={styles.detail}>{explanation.cost}</PlacedText>
+      {explanation.diagram && explanation.formula && (
+        <EquationButton equation={{ ...explanation.formula, cue: '' }} open={explain} />
+      )}
+    </View>
+  );
+}
 
 function ExplanationPane({
   explain,
@@ -41,6 +69,7 @@ function ExplanationPane({
 }) {
   const { question = '', explanation } = answer;
   const summary = cues(question);
+  const firstPage = explanation?.guide || explanation?.diagram;
   const { height, fontScale } = screen;
   const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (18 * fontScale))));
   const insets = useSafeAreaInsets();
@@ -48,7 +77,8 @@ function ExplanationPane({
   const clearance = besideRail ? screen.right + 52 : 12;
   return (
     <ScrollView
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator
+      indicatorStyle="white"
       style={besideRail && { marginBottom: screen.bottom + 50 }}
       testID="ReaderExplanation"
       contentOffset={{ x: 0, y: position }}
@@ -56,33 +86,41 @@ function ExplanationPane({
       onScroll={(e) => remember(e.nativeEvent.contentOffset.y)}
       contentContainerStyle={[styles.content, { paddingLeft: 7 + inset, paddingRight: clearance }]}
     >
-      <View testID="ReaderQuestion">
-        {summary.length ? (
-          summary.slice(0, lines).map((text, i) => (
-            <PlacedText key={i} style={styles.question}>
-              • {text}
+      <View
+        style={[styles.walkthrough, firstPage && { minHeight: height - (besideRail ? screen.bottom + 50 : 0) - 12 }]}
+      >
+        <View testID="ReaderQuestion">
+          {summary.length ? (
+            summary.slice(0, lines).map((text, i) => (
+              <PlacedText key={i} style={styles.question}>
+                • {text}
+              </PlacedText>
+            ))
+          ) : (
+            <PlacedText style={styles.question} numberOfLines={lines}>
+              {question.split(/\n\s*\n/, 1)[0]}
             </PlacedText>
-          ))
-        ) : (
-          <PlacedText style={styles.question} numberOfLines={lines}>
-            {question.split(/\n\s*\n/, 1)[0]}
-          </PlacedText>
+          )}
+        </View>
+        {explanation && (
+          <>
+            <AnswerCue open={explain} lesson={explanation} inset={inset + clearance - 12} />
+            {!explanation.guide && <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>}
+            {explanation.guide && <DesignAnswer text={explanation.answer} compact />}
+            {!explanation.guide && (
+              <View style={explanation.diagram ? styles.illustrated : styles.walkthrough}>
+                {explanation.choices && <DesignAnswer text={explanation.answer} />}
+                {explanation.walkthrough.map((step, index) => (
+                  <PlacedText key={index} style={styles.detail}>
+                    {step}
+                  </PlacedText>
+                ))}
+              </View>
+            )}
+          </>
         )}
       </View>
-      {explanation && (
-        <>
-          <AnswerCue open={explain} lesson={explanation} inset={inset + clearance - 12} />
-          <PlacedText style={styles.takeaway}>{explanation.takeaway}</PlacedText>
-          <View testID="ReaderWalkthrough" style={styles.walkthrough}>
-            {explanation.walkthrough.map((step, index) => (
-              <PlacedText key={index} style={styles.detail}>
-                {step}
-              </PlacedText>
-            ))}
-            <PlacedText style={styles.detail}>{explanation.cost}</PlacedText>
-          </View>
-        </>
-      )}
+      {explanation && <Walkthrough explanation={explanation} explain={explain} />}
     </ScrollView>
   );
 }
@@ -488,6 +526,8 @@ const styles = StyleSheet.create({
   },
   takeaway: { color: '#eef3fa', fontSize: 15, fontWeight: '600' },
   walkthrough: { gap: 8 },
+  illustrated: { gap: 4 },
+  detailsHeading: { color: '#84e6d1', fontSize: 14, marginTop: 6 },
   detail: { color: '#d9e3f2', fontSize: 14, lineHeight: 19 },
   actions: {
     position: 'absolute',

@@ -1,3 +1,4 @@
+import type { constructorGuide } from './presentation';
 export type CodeSection = {
   step: string;
   note?: string;
@@ -14,6 +15,9 @@ export type Explanation = {
   symbols?: readonly { expression: string; meaning: string }[];
   exampleFormula?: { expression: string; cue: string; after?: string };
   examples: readonly string[];
+  choices?: string[][];
+  guide?: ReturnType<typeof constructorGuide>;
+  diagram?: boolean;
   takeaway: string;
   walkthrough: readonly string[];
   cost: string;

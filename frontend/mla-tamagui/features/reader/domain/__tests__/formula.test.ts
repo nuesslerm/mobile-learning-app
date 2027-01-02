@@ -288,7 +288,8 @@ Read: Each step takes a minute.`).explanation!;
   const one = view('0 + + / + + . / . + +');
   expect(one.walkthrough).toEqual([
     '• Start at the square marked 0.',
-    '• Spread up, down, left and right each minute. Skip blanks.',
+    '• Move up, down, left or right. Skip blanks.',
+    '• Queue new cells at the back. Earlier minutes leave first, so the first visit is fastest.',
     '• The last square takes 4 minutes to reach.',
   ]);
   expect(one.reading).toBe('Each step takes a minute.');
@@ -360,4 +361,74 @@ it('Given a lower right wall, when stepping into the basin, then both maxima sta
   expect(steps?.[1]).toContain('right pointer');
   expect(steps?.[2]).toContain('right wall');
   expect(steps?.[3]).toContain('Add 1 unit.');
+});
+
+it('Given a labeled wave with extra prose, when opening it, then compute the times and show the queue rule', () => {
+  for (const raw of ['Illustration, two starts:\nWave: 0 + + . / + + + 0 → 2 minutes', 'Wave: 0 + + . / + + + 0 → 4 minutes (Illustration)']) {
+    const lesson = parseStream('## Answer\nSpread.\n## Example\n' + raw).explanation!;
+    expect(gridExample(lesson.examples[0])).toMatchObject({ illustration: true, wave: true, result: '2 minutes' });
+    expect(lesson.walkthrough.join(' ')).toContain('Earlier minutes leave first');
+  }
+});
+
+it('Given two alternative calls, when the Reader draws the choices, then keep the additional detail and retain the original Mermaid', () => {
+  const source = '## Answer\nChoose loading.\n## Cost\nDesign trade-off: Keep old calls.\n## Walkthrough\n- text → classic.\n- options → module.\nKeep the name.\n## Example\n~~~mermaid\nflowchart LR\nOwner --> Options\n~~~';
+  const lesson = parseStream(source).explanation!;
+  expect(lesson.choices).toEqual([['text', 'classic'], ['options', 'module']]);
+  expect(lesson.walkthrough).toEqual(['Keep the name.']);
+  expect(lesson.examples[0]).toContain('Owner --> Options');
+  expect(parseStream(source.replace('text →', 'text')).explanation?.choices).toBeUndefined();
+});
+
+it('Given an overload and an omitted option, when showing the choices, then include the default and preserve later notes', () => {
+  const lesson = parseStream(`## Answer
+Use the options record.
+## Cost
+Design trade-off: Defaults matter.
+## Walkthrough
+- name string → classic.
+- type omitted → classic.
+- type=module → imports and credentials.
+- Same origin only.`).explanation!;
+  expect(lesson.choices?.[2]).toEqual(['type=module', 'imports and credentials']);
+  expect(lesson.walkthrough).toEqual(['• Same origin only.']);
+});
+
+it('Given a JavaScript call and its Python model, when a declaration adds an overload, then explain the alternative only after it appears', () => {
+  const view = (options: string) => parseStream(`## Answer
+- new SharedWorker('a.js', {name:'demo', type:'module'})
+- Allows imports.
+## Code
+~~~python
+class SharedWorker:
+  options: ${options}
+~~~
+## Cost
+Design trade-off: Defaults matter.
+## Walkthrough
+- demo → name.
+- type=module → imports.`).explanation!;
+  expect(view('WorkerOptions').guide?.alternative).toBeUndefined();
+  expect(view('str | WorkerOptions').guide?.alternative).toBe(`new SharedWorker('a.js',\n  "demo")`);
+  expect(view('WorkerOptions').choices?.[0][0]).toBe('name: demo');
+});
+
+it('Given declared module credentials, when scanning the diagram, then explain the cookie default on the diagram itself', () => {
+  const view = (field: string) => parseStream(`## Answer
+- new SharedWorker('a.js', {type:'module'})
+- Allows imports.
+## Code
+~~~python
+class WorkerOptions:
+  ${field}
+class SharedWorker:
+  options: str | WorkerOptions
+~~~
+## Cost
+Design trade-off: Defaults matter.
+## Walkthrough
+- name → classic.
+- type=module → imports and credentials.`).explanation!;
+  expect(view('credentials: str = "same-origin"').choices?.[1][1]).toContain('same-origin cookies');
+  expect(view('credentials: str').choices?.[1][1]).toBe('imports and credentials');
 });

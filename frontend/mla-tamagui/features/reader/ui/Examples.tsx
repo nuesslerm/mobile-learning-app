@@ -93,7 +93,7 @@ export function MathBlock({
   );
 }
 
-function EquationButton({ equation, open }: { equation: Equation; open: () => void }) {
+export function EquationButton({ equation, open }: { equation: Equation; open: () => void }) {
   return (
     <>
       {equation.cue && <Cue text={equation.cue} />}
@@ -115,6 +115,20 @@ function EquationButton({ equation, open }: { equation: Equation; open: () => vo
 }
 
 function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }) {
+  if (lesson.choices) {
+    return (
+      <View testID="ReaderChoices" style={styles.choices}>
+        {lesson.guide && <PlacedText style={styles.label}>{lesson.guide.heading}</PlacedText>}
+        {lesson.choices.map(([choice, effect], i) => (
+          <View key={i} style={styles.edge}>
+            <PlacedText style={[styles.node, styles.choice]}>{choice}</PlacedText>
+            <PlacedText style={styles.arrow}>→</PlacedText>
+            <PlacedText style={[styles.node, styles.choice, styles.result]}>{effect}</PlacedText>
+          </View>
+        ))}
+      </View>
+    );
+  }
   const example = lesson.exampleFormula;
   if (!example)
     return lesson.examples.length ? (
@@ -172,11 +186,23 @@ function useDetailMeasurement(equation?: Equation, terms?: Explanation['symbols'
   return { ready, onMeasured: () => setMeasured(true) };
 }
 
+export function DesignAnswer({ text, compact = false }: { text: string; compact?: boolean }) {
+  const [first, ...rest] = text.split('\n');
+  if (!/^(?:• )?(?:const \w+ = )?new [\w.]+\(/.test(first)) return <Cue text={text} />;
+  return (
+    <View style={styles.steps}>
+      <PlacedText style={styles.call}>{first.replace(/^• /, '')}</PlacedText>
+      {!compact && <Cue text={rest.join('\n')} />}
+    </View>
+  );
+}
+
 export function ExplanationDetail({ lesson, close }: DetailProps) {
   const safe = useSafeAreaInsets();
   const formula = lesson.formula;
   const detail = useDetailMeasurement(formula, lesson.symbols);
   const cue = formula ? formula.cue || lesson.reading || lesson.takeaway : lesson.answer;
+  const mathFirst = formula && !lesson.diagram;
   const steps = (
     <View style={styles.steps}>
       {lesson.walkthrough.map((line, i) => (
@@ -191,16 +217,29 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
     <DetailFrame id={detail.ready ? 'ReaderFullExplanation' : undefined} button="ReaderCloseExplanation" close={close}>
       <ScrollView testID="ReaderFullBody" style={styles.body} contentContainerStyle={styles.lesson}>
         <View style={[styles.columnText, styles.compactColumn]}>
-          <Cue text={cue} />
+          {lesson.choices ? <DesignAnswer text={cue} /> : <Cue text={cue} />}
           <WorkedExample lesson={lesson} inset={safe.left + 16} />
           {formula?.after && <Cue text={formula.after} />}
           {lesson.takeaway !== cue && <PlacedText style={styles.meaning}>{lesson.takeaway}</PlacedText>}
-          {formula && steps}
+          {mathFirst && steps}
         </View>
         <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
+          {lesson.guide && (
+            <>
+              <PlacedText style={styles.answer}>{lesson.guide.description}</PlacedText>
+              {lesson.guide.alternative && (
+                <>
+                  <PlacedText style={styles.label}>Name string alone → classic script</PlacedText>
+                  <PlacedText style={styles.call}>{lesson.guide.alternative}</PlacedText>
+                </>
+              )}
+              {lesson.guide.module && <PlacedText style={styles.answer}>{lesson.guide.module}</PlacedText>}
+              {lesson.guide.credentials && <PlacedText style={styles.answer}>{lesson.guide.credentials}</PlacedText>}
+            </>
+          )}
+          {!mathFirst && steps}
           {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
           {formula && <MathBlock onMeasured={detail.onMeasured} equation={formula} symbols={formulaKey(formula.expression, lesson.symbols)} />}
-          {!formula && steps}
         </View>
       </ScrollView>
     </DetailFrame>
@@ -235,6 +274,9 @@ export function FormulaDetail({ lesson, close }: DetailProps) {
 }
 
 export function AnswerCue({ lesson, inset, open }: { lesson: Explanation; inset: number; open: () => void }) {
+  if (lesson.choices || lesson.diagram) {
+    return <WorkedExample lesson={lesson} inset={inset} />;
+  }
   return (
     <>
       {lesson.formula ? <EquationButton equation={lesson.formula} open={open} /> : <Cue text={lesson.answer} />}
@@ -400,7 +442,8 @@ export function Examples({ lines, inset, design }: { lines: readonly string[]; i
           {grid.illustration && <PlacedText style={styles.label}>Illustration</PlacedText>}
           {grid.wave && (
             <>
-              <PlacedText style={styles.label}>0 start{cells.includes('.') ? ' · blank = blocked' : ''}</PlacedText>
+              <PlacedText style={styles.label}>0 = start{cells.includes('.') ? ' · blank = blocked' : ''}</PlacedText>
+              <PlacedText style={styles.label}>Numbers show minutes</PlacedText>
               <PlacedText style={styles.label}>{outcome}</PlacedText>
             </>
           )}
@@ -478,6 +521,17 @@ const styles = StyleSheet.create({
   },
   depth: { color: '#91d9ff', fontSize: 15, fontWeight: '600' },
   grid: { gap: 2 },
+  call: {
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontSize: 14,
+    lineHeight: 18,
+    backgroundColor: '#101824',
+    color: '#b8eeff',
+    padding: 8,
+    borderRadius: 6,
+  },
+  choices: { gap: 5 },
+  choice: { flex: 1, textAlign: 'center', fontSize: 14 },
   gridKey: { flexShrink: 1, alignItems: 'flex-start', gap: 2 },
   unreachable: { color: '#ffd390', backgroundColor: '#594027' },
   tiles: { flexDirection: 'row', gap: 2 },

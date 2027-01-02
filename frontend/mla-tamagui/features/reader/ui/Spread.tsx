@@ -327,6 +327,7 @@ export function Spread(s: Props) {
   const [position, setPosition] = useState(0);
   const lens = mapViewport(total, shown, stride, clearance, position);
   const { range, at } = lens;
+  const footer = vertical && range && o.map === 'Bottom' ? clearance : 0;
   function scrollTo(offset: number) {
     scroll.current?.scrollTo({
       x: vertical ? 0 : offset,
@@ -372,8 +373,8 @@ export function Spread(s: Props) {
             : pages[Math.round(offset / wide)]?.[0];
           if (row) s.remember({ line: row.line, step: row.step });
         }}
-        style={{ marginLeft: inset }}
-        contentContainerStyle={vertical ? { paddingBottom: 6 + (range ? clearance : 0) } : undefined}
+        style={{ marginLeft: inset, marginBottom: footer }}
+        contentContainerStyle={vertical ? { paddingBottom: 6 + (range ? clearance - footer : 0) } : undefined}
       >
         {vertical ? (
           <Sheet rows={wrapped} settings={s} />

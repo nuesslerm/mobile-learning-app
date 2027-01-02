@@ -201,7 +201,23 @@ function arrivalTimes(rows: string[][]) {
 }
 
 // A numeric wave can describe either the initial cells or their arrival times.
+function waveLine(example: string) {
+  const match = /^(?:(Illustration[^\n]*?)\s+)?(Wave:[^\n]+?)(?:\s*\(Illustration\))?(?:\n[\s\S]*)?$/i.exec(example);
+  if (!match) return example;
+  const line = match[2].trim();
+  return (match[1] || /\(Illustration\)/i.test(example)) && gridExample(line)
+    ? 'Illustration ' + line
+    : line;
+}
+
 export function sourceWave(example: string, source: string) {
+  const line = waveLine(example);
+  if (gridExample(line)?.wave) return line;
+  const result = numericWave(line, source);
+  return result !== line ? result : example;
+}
+
+function numericWave(example: string, source: string) {
   const match = /^Wave:\s*([12. /]+?)\s*(?:→|->)\s*(.{1,24})$/i.exec(example);
   if (!match || !match[1].includes('2') || !match[1].includes('1')) return example;
   const cells = match[1].split('/').map((line) => line.trim().split(/\s+/));
@@ -262,7 +278,12 @@ export function waveSteps(example: string) {
     : grid.result.startsWith('0 ')
       ? 'Nothing needs to spread, so return 0.'
       : `The last square takes ${grid.result} to reach.`;
-  return [`• Start at ${start}.`, '• Spread up, down, left and right each minute. Skip blanks.', `• ${result}`];
+  return [
+    `• Start at ${start}.`,
+    '• Move up, down, left or right. Skip blanks.',
+    '• Queue new cells at the back. Earlier minutes leave first, so the first visit is fastest.',
+    `• ${result}`,
+  ];
 }
 
 export function labelledPath(expression: string) {
@@ -286,6 +307,12 @@ const operations = [
 ] as const;
 
 export function formulaKey(expression: string, terms: readonly { expression: string; meaning: string }[] = []) {
+  if (/L_\{\\max\}/.test(expression) && /R_\{\\max\}/.test(expression) && expression.includes('h_i') && !terms.length) {
+    return [
+      { expression: 'L_{\\max}, R_{\\max}', meaning: 'Tallest bars seen from the left and right.' },
+      { expression: 'h_i', meaning: 'Height at position i. Subtract it from the lower wall.' },
+    ];
+  }
   const missing = operations
     .filter(([op]) => op.test(expression) && !terms.some((term) => op.test(term.expression)))
     .map(([, symbol, meaning]) => ({ expression: symbol, meaning }));
@@ -312,8 +339,54 @@ export function basinSteps(text: string) {
   const side = left <= right ? 'left' : 'right';
   return [
     `• Tallest so far: left ${left}, right ${right}.`,
-    `• Move the ${side} pointer to the middle. Its bar (${middle}) is below ${level}, so neither maximum changes.`,
-    `• Water above the middle fills up to ${level}. Another unit would spill over the ${side} wall.`,
-    `• Add ${depth} ${depth === 1 ? 'unit' : 'units'}. The outer bars hold no water.`,
+    `• Move the ${side} pointer in. Height ${middle} is below ${level}, so both maxima stay put.`,
+    `• Above ${level}, water spills over the ${side} wall.`,
+    `• Add ${depth} ${depth === 1 ? 'unit' : 'units'}. Neither end holds water.`,
   ];
+}
+
+export function decisionRows(steps: readonly string[]) {
+  const rows: string[][] = [];
+  for (const step of steps.slice(0, 3)) {
+    const row = step.replace(/^[•*-]\s*/, '').replace(/\.$/, '').split(/\s+(?:→|->)\s+/);
+    if (row.length !== 2 || row.some((cell) => !cell || cell.length > 36)) break;
+    rows.push(row);
+  }
+  return rows.length >= 2 ? rows : undefined;
+}
+
+export function constructorGuide(answer: string, rows: string[][], code: readonly string[]) {
+  const match = /^(?:• )?(?:const \w+ = )?new (\w+)\((['"][^'"\n]+['"]),\s*\{([^{}\n]+)\}\);?$/.exec(answer.split('\n')[0]);
+  if (!match) return;
+  const [, owner, script, options] = match;
+  const fields = new Map<string, string>();
+  for (const entry of options.split(',')) {
+    const field = /^\s*(\w+)\s*:\s*(['"])([^'"]+)\2\s*$/.exec(entry);
+    if (!field) return;
+    fields.set(field[1], field[3]);
+  }
+  if (!code.some(line => line.trim() === 'class ' + owner + ':')) return;
+  const worker = owner === 'SharedWorker';
+  const overloaded = worker && code.some(line => /^\s*\w+:\s*(?:str\s*\|\s*WorkerOptions|WorkerOptions\s*\|\s*str)\s*$/.test(line));
+  const module = worker && fields.get('type') === 'module' && /\bimports?\b/i.test(answer);
+  const credentials = module && code.some(line => /\bcredentials:.*=\s*['"]same-origin['"]/.test(line));
+  const labels = rows.map(([choice, effect]) => {
+    const key = [...fields].find(([,value]) => value === choice)?.[0];
+    const label = key ? key + ': ' + choice : choice;
+    if (credentials && /\bcredentials\b/i.test(effect) && /\bimports?\b/i.test(effect)) return [label, 'imports + same-origin cookies by default'];
+    return [label, effect];
+  });
+  return {
+    labels,
+    heading: overloaded ? 'Second argument: text or options' : module ? 'Import = reuse code from another file' : 'How the call works',
+    description: 'JavaScript calls ' + owner + '. Python models its inputs.' +
+      (overloaded ? ' The | means “or”.' : module ? ' A sample alone gives no default.' : ''),
+    alternative: overloaded && fields.has('name')
+      ? 'new ' + owner + '(' + script + ',\n  ' + JSON.stringify(fields.get('name')) + ')'
+      : undefined,
+    module: module ? 'Modules can import (reuse) other files’ code.' : undefined,
+    credentials: credentials
+      ? 'Credentials include cookies. “omit” skips them. “include” allows them across origins.'
+      : undefined,
+  };
 }

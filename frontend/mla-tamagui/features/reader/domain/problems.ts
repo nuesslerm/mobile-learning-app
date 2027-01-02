@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { basinSteps, labelledPath, notation, sourceWave, waveSteps } from './presentation';
+import { basinSteps, constructorGuide, decisionRows, gridExample, labelledPath, notation, sourceWave, waveSteps } from './presentation';
 import type { CodeSection } from './answer';
 import {
   append,
@@ -330,6 +330,8 @@ export function parseStream(text: string) {
   const sources = value('sources');
   const example = sourceWave(value('example'), sources);
   const formula = displayFormula(fields.get('answer'));
+  const wave = gridExample(example)?.wave;
+  const diagram = wave || !!basinSteps(example);
   const detail = walkthrough(fields.get('walkthrough'));
   if (detail.walkthrough.every((step) => step.startsWith('• '))) {
     detail.walkthrough = basinSteps(example) ?? waveSteps(example) ?? detail.walkthrough;
@@ -339,15 +341,20 @@ export function parseStream(text: string) {
     formula.cue = cue;
     detail.walkthrough.push(...extra.filter(Boolean));
   }
+  const cost = value('cost');
+  const choices = cost.startsWith('Design trade-off:') && decisionRows(detail.walkthrough);
+  const guide = choices ? constructorGuide(value('answer'), choices, blocks.get('python') ?? []) : undefined;
   const explanation = value('answer')
     ? {
         answer: value('answer'),
         formula,
+        diagram,
         examples: example ? [example] : [],
         takeaway: value('takeaway'),
         ...detail,
-        exampleFormula: fareDiagram(displayFormula(fields.get('example')), sources) ?? directFare(example, sources),
-        cost: value('cost'),
+        exampleFormula: diagram ? undefined : fareDiagram(displayFormula(fields.get('example')), sources) ?? directFare(example, sources),
+        cost,
+        ...(choices ? { choices: guide?.labels ?? choices, guide, walkthrough: detail.walkthrough.slice(choices.length) } : {}),
       }
     : undefined;
   return {
