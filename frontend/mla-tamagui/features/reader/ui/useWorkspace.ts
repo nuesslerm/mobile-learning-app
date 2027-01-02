@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { equalShare } from '../domain/paneSplit';
 import { progress } from '../domain/journal';
 import { layout, rowsFor, type Options } from '../domain/reading';
 import type { useJournal } from '../state/useJournal';
@@ -20,17 +21,17 @@ function canFocus(answer: Answer, options: Options) {
   return options.language !== 'Pseudocode' || !answer.code?.some((part) => !part.pseudo?.length);
 }
 
-/** The code gets half the screen while the explanation is open. */
 function codePage(
   answer: Answer | undefined,
   options: Options,
   focus: readonly string[] | undefined,
   expanded: boolean,
-  screen: ReturnType<typeof useScreen>
+  screen: ReturnType<typeof useScreen>,
+  share: number
 ) {
   const left = expanded && options.side === 'Left' ? 4 : screen.left;
   const font = Number(options.size) * screen.fontScale;
-  const width = expanded ? screen.width / 2 : screen.width;
+  const width = expanded ? screen.width * share / 100 : screen.width;
   const columns = expanded ? '1' : options.columns;
   const rows = rowsFor(answer?.code ?? [], options, focus);
   const plan = layout(rows, { ...options, columns }, width, screen.height, font, left);
@@ -58,6 +59,8 @@ export function useWorkspace(session: Session) {
   const active = answer ? answer.id + '-' + (cursor?.option ?? 'base') : undefined;
   const reading = useReading(active, fontKey(path));
   const { options } = reading;
+  const [preview, resize] = useState<number>();
+  const share = preview ?? reading.state.codeShare ?? equalShare;
   const focused = reading.state.focus;
   const focusable = !!answer && canFocus(answer, options);
   const page = codePage(
@@ -65,7 +68,8 @@ export function useWorkspace(session: Session) {
     options,
     focused && focusable ? answer?.focusSteps : undefined,
     expanded,
-    screen
+    screen,
+    share
   );
   const sheet =
     panel === 'explanation' ||
@@ -84,6 +88,12 @@ export function useWorkspace(session: Session) {
     motion,
     screen,
     page,
+    share,
+    resize,
+    saveShare(codeShare: number) {
+      resize(undefined);
+      reading.update({ codeShare });
+    },
     place,
     reading,
     active,

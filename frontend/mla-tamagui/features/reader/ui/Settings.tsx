@@ -4,6 +4,7 @@ import { GlassMenu } from './GlassMenu';
 import { Icon, PlacedText } from '@lib/skin/ui';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { equalShare } from '../domain/paneSplit';
 import { defaults, settings, type Setting, type Options } from '../domain/reading';
 export const labels: Record<Setting, string> = {
   language: 'Language',
@@ -27,18 +28,23 @@ export const labels: Record<Setting, string> = {
   sticky: 'Scope labels',
   smart: 'Smart wrapping',
 };
-const tabs = ['Code', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar'];
+const explanationTab = 5;
+const tabs = ['Code', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar', 'Explanation'];
+const tabOrder = [0, explanationTab, 1, 2, 3, 4];
 const code: Setting[] = ['language', 'size', 'indent', 'density', 'length', 'imports'];
 const groups: Setting[][] = [
-  [...code, 'explanationSize'],
+  code,
   ['columns', 'split', 'map', 'side', 'theme'],
   ['guides', 'scope', 'sticky', 'compact'],
   ['brackets', 'colors', 'numbers', 'smart'],
   [],
+  ['explanationSize'],
 ];
 export const initialOrder = ['Settings', 'Code', 'Columns'];
 type Props = {
   mode: 'defaults' | 'code' | 'columns' | 'comments';
+  share: number;
+  saveShare: (share: number) => void;
   close: () => void;
   bottom: number;
   right: number;
@@ -114,6 +120,11 @@ export function quickLabel(key: Setting) {
   return names[key] ?? labels[key];
 }
 
+function defaultLabel(key: Setting) {
+  if (key === 'explanationSize') return 'Font for new problems';
+  return key === 'language' ? labels[key] : quickLabel(key);
+}
+
 export function quickValue(key: Setting, value: string) {
   if (key === 'density') return densitySummaries[value] ?? value;
   if (key === 'indent') return value + ' spaces per nesting level';
@@ -132,8 +143,32 @@ export function choicesFor(field: Setting, counts?: string[]) {
   );
 }
 
-const headings = ['Code formatting', 'Layout', 'Indentation & scope', 'Syntax & reading aids', 'Toolbar'];
-export function Settings({ mode, options, counts, change, order, reorder, close, right, bottom }: Props) {
+function PaneSettings({ share, saveShare }: Pick<Props, 'share' | 'saveShare'>) {
+  const equal = share === equalShare;
+  return (
+    <View style={styles.split}>
+      <View style={styles.ratio}>
+        <PlacedText style={styles.label}>Code {share}%</PlacedText>
+        <PlacedText style={styles.label}>Explanation {100 - share}%</PlacedText>
+      </View>
+      <View style={styles.meter}>
+        <View style={[styles.portion, { flex: share }]} />
+        <View style={{ flex: 100 - share }} />
+      </View>
+      <PlacedText style={styles.value}>Hold the divider and drag to resize both panes.</PlacedText>
+      <Pressable
+        testID="ReaderResetSplit"
+        accessibilityRole="button"
+        disabled={equal}
+        style={styles.equal}
+        onPress={() => saveShare(equalShare)}
+      >
+        <PlacedText style={equal ? styles.value : styles.reset}>{equal ? 'Equal widths · 50/50' : 'Reset split to 50/50'}</PlacedText>
+      </Pressable>
+    </View>
+  );
+}
+export function Settings({ mode, options, counts, change, order, reorder, close, right, bottom, share, saveShare }: Props) {
   const personal = mode === 'defaults';
   const [page, setPage] = useState(mode === 'columns' ? 1 : 0);
   const [confirm, setConfirm] = useState(false);
@@ -144,6 +179,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
   const bounds = useRef<{ x: number; width: number }[]>([]);
   const controls = personal ? groups[page] : controlsFor(mode);
   function reset() {
+    if (page === explanationTab) saveShare(equalShare);
     if (page === 4) reorder(initialOrder);
     else
       change({
@@ -162,7 +198,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
       showsVerticalScrollIndicator={false}
     >
       {(field ? [field] : controls).map((k, i) => {
-        const title = personal && k === 'language' ? labels[k] : quickLabel(k);
+        const title = personal ? defaultLabel(k) : quickLabel(k);
         const description = personal
           ? k === 'language'
             ? options[k]
@@ -216,6 +252,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
             </PlacedText>
           </Pressable>
         ))}
+      {page === explanationTab && !field && <PaneSettings share={share} saveShare={saveShare} />}
       {page === 4 && <ToolbarOrder order={order} reorder={reorder} />}
     </ScrollView>
   );
@@ -232,7 +269,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
       <View style={styles.handle} />
       <View style={styles.header}>
         <PlacedText style={styles.accent}>
-          {confirm ? 'Reset this tab?' : headings[page].toUpperCase()}
+          {confirm ? 'Reset this tab?' : (page === 0 ? 'Code formatting' : tabs[page]).toUpperCase()}
         </PlacedText>
         {confirm && (
           <Pressable style={styles.action} accessibilityRole="button" onPress={() => setConfirm(false)}>
@@ -276,9 +313,9 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
             offset.current = e.nativeEvent.contentOffset.x;
           }}
         >
-          {tabs.map((name, i) => (
+          {tabOrder.map((i) => (
             <Pressable
-              key={name}
+              key={tabs[i]}
               testID={'ReaderTab-' + i}
               style={styles.tab}
               onLayout={(e) => {
@@ -298,7 +335,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
               }}
             >
               <View style={[styles.pill, page === i && styles.selected]}>
-                <PlacedText style={[styles.label, page === i && styles.selectedLabel]}>{name}</PlacedText>
+                <PlacedText style={[styles.label, page === i && styles.selectedLabel]}>{tabs[i]}</PlacedText>
               </View>
             </Pressable>
           ))}
@@ -351,6 +388,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#202836',
     marginBottom: 12,
   },
+  split: { marginHorizontal: 14, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ffffff30', gap: 9 },
+  ratio: { flexDirection: 'row', justifyContent: 'space-between' },
+  meter: { height: 6, flexDirection: 'row', backgroundColor: '#687a93', overflow: 'hidden', borderRadius: 3 },
+  portion: { backgroundColor: '#84e6d1' },
+  equal: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   pressed: { backgroundColor: '#ffffff14' },
   roomy: { minHeight: 48, paddingLeft: 14 },

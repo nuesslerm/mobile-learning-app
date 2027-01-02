@@ -14,6 +14,7 @@ import { Glass, GlassMenu } from './GlassMenu';
 import { History } from './History';
 import { Rail } from './Rail';
 import { Settings } from './Settings';
+import { PaneDivider } from './PaneDivider';
 import { Spread } from './Spread';
 import { Sending, StatusButton } from './Status';
 import {
@@ -137,6 +138,7 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
   if (!answer) return null;
   const { options, anchor } = reading;
   const free = !w.sheet && !w.quick;
+  const width = screen.width * (100 - w.share) / 100;
   return (
     <View
       testID={`ReaderRevision-${answer.revision}`}
@@ -164,23 +166,34 @@ function CodeAndExplanation({ w }: { w: WorkspaceState }) {
         remember={reading.remember}
         anchor={anchor}
       />
-      <Animated.View
-        style={[styles.pane, motion.pane, !expanded && styles.hiddenPane]}
+      <View
+        style={[styles.pane, { width }, !expanded && styles.hiddenPane]}
         pointerEvents={expanded ? 'auto' : 'none'}
         {...reachable(expanded && !w.panel)}
       >
-        <OpenDiagram.Provider value={() => w.setPanel('explanation')}>
-          <ExplanationPane
-            explain={() => w.setPanel('formula')}
-            key={active}
-            answer={answer}
-            screen={screen}
-            besideRail={options.side === 'Right'}
-            position={anchor?.explanation ?? 0}
-            remember={(explanation) => reading.remember({ explanation })}
-          />
-        </OpenDiagram.Provider>
-      </Animated.View>
+        <Animated.View style={[styles.paneBody, motion.pane]}>
+          <OpenDiagram.Provider value={{ open: () => w.setPanel('explanation'), width }}>
+            <ExplanationPane
+              explain={() => w.setPanel('formula')}
+              key={active}
+              answer={answer}
+              screen={screen}
+              besideRail={options.side === 'Right'}
+              position={anchor?.explanation ?? 0}
+              remember={(explanation) => reading.remember({ explanation })}
+            />
+          </OpenDiagram.Provider>
+        </Animated.View>
+      </View>
+      {expanded && free && !w.panel && (
+        <PaneDivider
+          width={screen.width}
+          share={w.share}
+          side={options.side}
+          resize={w.resize}
+          save={w.saveShare}
+        />
+      )}
     </View>
   );
 }
@@ -407,6 +420,8 @@ function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }
   return (
     <Settings
       mode={mode}
+      share={w.share}
+      saveShare={w.saveShare}
       right={screen.right}
       bottom={screen.bottom + settingsOffset(mode, w)}
       close={w.close}
@@ -551,7 +566,9 @@ const styles = StyleSheet.create({
   pane: {
     flexGrow: 0,
     flexShrink: 0,
-    width: '50%',
+  },
+  paneBody: {
+    flex: 1,
     backgroundColor: '#191f2b',
   },
   content: {

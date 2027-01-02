@@ -9,13 +9,13 @@ import type { Explanation } from '../domain/answer';
 import { exampleRow, nestingExample, basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
-export const OpenDiagram = createContext<(() => void) | undefined>(undefined);
+export const OpenDiagram = createContext<{ open: () => void; width: number } | undefined>(undefined);
 
 const visualInset = 32;
 
 function Visual({ open, ...props }: ViewProps & { open?: () => void }) {
   const expand = useContext(OpenDiagram);
-  const onPress = open ?? expand;
+  const onPress = open ?? expand?.open;
   if (!onPress) return <View {...props} />;
   return (
     <Pressable
@@ -488,7 +488,8 @@ export function Examples({
   const grid = lines.length === 1 && gridExample(lines[0]);
   const columns = branchingExample(lines);
   const { width, fontScale } = useWindowDimensions();
-  const available = width / 2 - 19 - inset - (useContext(OpenDiagram) ? visualInset : 0);
+  const pane = useContext(OpenDiagram);
+  const available = (pane?.width ?? width / 2) - 19 - inset - (pane ? visualInset : 0);
   const basin = lines.length === 1 && basinExample(lines[0]);
   if (basin) return <Basin data={basin} />;
   if (grid) {

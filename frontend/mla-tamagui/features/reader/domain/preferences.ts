@@ -5,6 +5,7 @@ export type Preferences = {
   order: string[];
   overrides: Record<string, Options>;
   focus: boolean;
+  codeShare?: number;
   anchors: Record<string, { step: string; line: number; explanation: number }>;
 };
 export type PreferencesPort = {

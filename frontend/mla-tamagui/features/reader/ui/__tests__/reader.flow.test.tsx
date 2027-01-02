@@ -322,3 +322,23 @@ it('Given an explanation, when raising its font by two points, then sections gro
   await session.tap('ReaderApproach-parents');
   expect(sizes()).toEqual([title + 2, body + 2, code]);
 });
+
+it('Given the Explanation settings tab, when selecting a font preset, then the divider is only available in split view and existing answers keep their size', async () => {
+  const app = await isolated.render('/reader');
+  await app.tap('ReaderStart');
+  await app.tap('ReaderDemo');
+  await screen.findByTestId('ReaderCode-find');
+  expect(screen.getByTestId('ReaderDivider').getAttribute('aria-valuenow')).toBe('50');
+  await app.tap('ReaderToggle');
+  expect(screen.queryByTestId('ReaderDivider')).toBeNull();
+  await app.tap('ReaderOptionsSettings');
+  await app.tap('ReaderTab-5');
+  await app.tap('Option-explanationSize');
+  await app.tap('Value-explanationSize-4');
+  expect(screen.getByTestId('Option-explanationSize').textContent).toContain('+4 pt');
+  expect(screen.getByTestId('ReaderResetSplit').textContent).toContain('50/50');
+  await app.tap('ReaderCloseHistory');
+  await app.tap('ReaderToggle');
+  await app.tap('ReaderComments');
+  expect(screen.getByTestId('Option-explanationSize').textContent).toContain('Default');
+});
