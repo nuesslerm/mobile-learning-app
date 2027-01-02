@@ -10,6 +10,6 @@ it('Given two known solutions, When defaults change, Then existing custom and in
   const overrides = preserveDefaults(old, ['original', 'fork']);
   const size = (id: string) => (overrides[id] ?? next).size;
 
-  expect(['original', 'fork', 'future'].map(size)).toEqual(['16', '11', '14']);
+  expect(['original', 'fork', 'future'].map(size)).toEqual(['16', '12', '14']);
   expect(old.overrides).toEqual({ original: custom });
 });

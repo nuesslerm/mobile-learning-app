@@ -24,7 +24,7 @@ export type Setting = keyof typeof settings;
 export type Options = { [K in Setting]: string };
 export const defaults: Options = {
   language: 'Python 3',
-  size: '11',
+  size: '12',
   indent: '2',
   density: 'Medium',
   length: 'Brief',
