@@ -479,28 +479,39 @@ it('Given a public Reader with no stored device, when connecting, then offer a p
   const session = await app.render('/reader', { overrides: { reader } });
   await session.tap('ReaderOpenPair');
   await session.tap('ReaderEnterPassword');
-  expect((screen.getByTestId('ReaderHostInput') as HTMLInputElement).value).toBe(reader.defaultServer);
+  expect(screen.queryByTestId('ReaderHostInput')).toBeNull();
   expect(screen.getByTestId('ReaderPasswordInput')).toBeTruthy();
   expect(attempts).toBe(0);
 });
 
-it('Given a connected public Reader, when editing its pairing, then prefill the host and leave the password blank', async () => {
+it('Given a configured public Reader, when launching, pausing and reconnecting, then reuse the saved device without asking for credentials', async () => {
   const url = 'https://reader.example.org';
+  const tokens: string[] = [];
   const reader = {
     defaultServer: url,
     restore: async () => ({ url, token: 'stored', scope: 'device' }),
     saved: async () => undefined,
-    openProblems: ((_, receive) => {
-      receive({ seq: 1, selected: null, answers: [] });
+    openProblems: ((pair, receive) => {
+      tokens.push(pair.token);
+      receive({ seq: tokens.length, selected: null, answers: [] });
       return { close() {}, select() {}, retry() {}, submit: async () => undefined };
     }) satisfies OpenProblems,
   };
   const session = await app.render('/reader', { overrides: { reader } });
   await session.tap('ReaderOpenPair');
   await waitFor(() => expect(screen.getByTestId('ReaderDisconnect')).toBeTruthy());
-  await session.tap('ReaderEnterPassword');
-  expect((screen.getByTestId('ReaderHostInput') as HTMLInputElement).value).toBe(url);
-  expect((screen.getByTestId('ReaderPasswordInput') as HTMLInputElement).value).toBe('');
-  await session.tap('ReaderCancelEntry');
-  expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
+  function checkStatus(status: string) {
+    expect(screen.getByTestId('ReaderServer').textContent).toContain(status + ' · ' + url);
+    expect(screen.queryByTestId('ReaderEnterPassword')).toBeNull();
+    expect(screen.queryByTestId('ReaderHostInput')).toBeNull();
+    expect(screen.queryByTestId('ReaderPasswordInput')).toBeNull();
+  }
+  checkStatus('Connected');
+  await session.tap('ReaderReconnect');
+  checkStatus('Connected');
+  await session.tap('ReaderDisconnect');
+  checkStatus('Disconnected');
+  await session.tap('ReaderReconnect');
+  checkStatus('Connected');
+  expect(tokens).toEqual(['stored', 'stored', 'stored']);
 });

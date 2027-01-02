@@ -78,7 +78,8 @@ function OpenJobs({ session: s, close }: { session: Session; close: () => void }
 }
 
 function usePairing(s: Session, done: () => void) {
-  const [host, setHost] = useState('');
+  const [address, setHost] = useState('');
+  const host = s.defaultServer || address;
   const [credential, setCredential] = useState('');
   const [manual, setManual] = useState<PairMethod>();
   const [pending, setPending] = useState(false);
@@ -96,7 +97,7 @@ function usePairing(s: Session, done: () => void) {
   }
 
   function enter(method: PairMethod) {
-    setHost(host || s.server || s.defaultServer || '');
+    setHost(address || s.server || '');
     setCredential('');
     setManual(method);
     s.dismissMessage();
@@ -112,7 +113,7 @@ function usePairing(s: Session, done: () => void) {
     s.dismissMessage();
   }
 
-  return { host, setHost, credential, setCredential, manual, ready, pending, connect, enter, cancel };
+  return { host, setHost, fixedHost: !!s.defaultServer, credential, setCredential, manual, ready, pending, connect, enter, cancel };
 }
 
 function ManualEntry({ form, compact }: { form: ReturnType<typeof usePairing>; compact: boolean }) {
@@ -128,24 +129,28 @@ function ManualEntry({ form, compact }: { form: ReturnType<typeof usePairing>; c
         </PlacedText>
       )}
       <View style={[styles.pair, compact && styles.entryFields]}>
-        <PlacedInput
-          testID="ReaderHostInput"
-          accessibilityLabel="RCA server address"
-          placeholder="https://reader.example.com"
-          placeholderTextColor="#aab9cf"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          returnKeyType="next"
-          onSubmitEditing={() => codeInput.current?.focus()}
-          value={host}
-          editable={!pending}
-          onChangeText={(address) => {
-            setHost(address);
-            setCredential('');
-          }}
-          style={styles.input}
-        />
+        {form.fixedHost ? (
+          <PlacedText style={styles.hint}>{host}</PlacedText>
+        ) : (
+          <PlacedInput
+            testID="ReaderHostInput"
+            accessibilityLabel="RCA server address"
+            placeholder="https://reader.example.com"
+            placeholderTextColor="#aab9cf"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            returnKeyType="next"
+            onSubmitEditing={() => codeInput.current?.focus()}
+            value={host}
+            editable={!pending}
+            onChangeText={(address) => {
+              setHost(address);
+              setCredential('');
+            }}
+            style={styles.input}
+          />
+        )}
         <PlacedInput
           ref={codeInput}
           testID={password ? 'ReaderPasswordInput' : 'ReaderCodeInput'}
@@ -224,14 +229,13 @@ function SavedStatus({ session: s, info }: StatusProps) {
 }
 
 function ConfiguredServer({ session: s, info, password }: StatusProps & { password: () => void }) {
-  if (isTailnet(s.defaultServer) || s.connecting) {
+  if (s.server || isTailnet(s.defaultServer) || s.connecting) {
     return <SavedStatus session={s} info={info} />;
   }
   return (
     <View style={styles.pair}>
-      {s.server && <SavedStatus session={s} info={info} />}
-      {!s.server && <PlacedText style={styles.hint}>{s.defaultServer}</PlacedText>}
-      <Item id="ReaderEnterPassword" label={s.server ? 'Change address or password' : 'Connect with Reader password'} press={password} />
+      <PlacedText style={styles.hint}>{s.defaultServer}</PlacedText>
+      <Item id="ReaderEnterPassword" label="Connect with Reader password" press={password} />
     </View>
   );
 }
@@ -239,7 +243,7 @@ function ConfiguredServer({ session: s, info, password }: StatusProps & { passwo
 function PairForm({ session: s, compact, done, info }: StatusProps & { compact: boolean; done: () => void }) {
   const form = usePairing(s, done);
   const Paste = s.pasteButton ? PasteField : PasteAction;
-  if (form.manual) return <ManualEntry form={form} compact={compact} />;
+  if (form.manual && !(s.defaultServer && s.server)) return <ManualEntry form={form} compact={compact} />;
   if (s.defaultServer) return <ConfiguredServer session={s} info={info} password={() => form.enter('password')} />;
   if (s.paired) return <ConnectionStatus session={s} info={info} />;
   const { host, setHost, credential, setCredential, ready, pending, connect, enter } = form;
