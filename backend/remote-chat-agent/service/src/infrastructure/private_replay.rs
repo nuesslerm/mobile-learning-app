@@ -47,7 +47,12 @@ fn save(root: &Path, id: &str, mut body: Value) -> io::Result<()> {
     if !root.is_absolute() || !info.is_dir() || info.permissions().mode() & 0o077 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
+    // A numeric UUID prefix can look like a phone number. Only preserve the verified file ID.
+    let verified = body["invocation"].as_str() == Some(id.to_string().as_str());
     scrub(&mut body, &Redactor::from_env([]));
+    if verified {
+        body["invocation"] = Value::String(id.to_string());
+    }
     let mut file = tempfile::NamedTempFile::new_in(root)?;
     serde_json::to_writer(&mut file, &body)?;
     file.persist_noclobber(root.join(format!("{id}.json")))
@@ -85,6 +90,28 @@ impl Linker for RecordingLinker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn given_a_numeric_uuid_when_saving_then_only_the_matching_root_id_survives() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let id = "10034104-1631-4327-893f-111111111111";
+        let other = uuid::Uuid::new_v4().to_string();
+        for file in [id, &other] {
+            save(
+                root,
+                file,
+                serde_json::json!({"invocation":id,"data":{"invocation":id}}),
+            )
+            .unwrap();
+            let saved: Value =
+                serde_json::from_slice(&std::fs::read(root.join(format!("{file}.json"))).unwrap())
+                    .unwrap();
+            assert_eq!(saved["invocation"] == id, file == id);
+            assert_ne!(saved["data"]["invocation"], id);
+        }
+    }
+
     #[test]
     fn given_nested_credentials_when_inspected_then_keep_only_the_attachment_and_safe_text() {
         let image = "data:image/png;base64,MTIzNDU2Nzg5";
