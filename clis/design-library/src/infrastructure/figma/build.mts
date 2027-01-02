@@ -70,6 +70,8 @@ const SET_GAP = 64;
 const SKINS = 'Skin';
 const SCHEMES = 'Scheme';
 const SET_WIDTH = 1248;
+// The test id a showcase state gives the box that takes an instance's own content.
+const SLOT = 'DsSlot';
 
 // A pair's variable in the Scheme collection, `<skin>/<name>`, holds its dark colour in the Dark mode and its light one
 // in the Light mode, alpha included: what is painted with it follows the mode it stands in.
@@ -241,7 +243,7 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
     frame.strokesIncludedInLayout = inked[at];
     [frame.primaryAxisSizingMode, frame.counterAxisSizingMode] = sizes[at];
   });
-  text.textAutoResize = resizing;
+  if (resizing) text.textAutoResize = resizing;
   nodes.forEach((node, at) => {
     const was = spots[at];
     const under = at > 0 && modes[at - 1] !== 'NONE' ? across[at] : undefined;
@@ -255,15 +257,15 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
 // A label whose boxes cannot follow its words is spread across the outermost, so other words stay in its middle.
 function centre(nodes: CanvasNode[]): void {
   const text = nodes[nodes.length - 1] as Text;
-  const { width } = nodes[0];
   text.textAutoResize = 'HEIGHT';
   text.textAlignHorizontal = 'CENTER';
   nodes.slice(1).forEach((node, at) => {
-    if ((nodes[at] as Frame).layoutMode !== 'NONE') {
+    const parent = nodes[at] as Frame;
+    if (parent.layoutMode !== 'NONE') {
       node.layoutSizingHorizontal = 'FILL';
       return;
     }
-    (node as Frame).resize(width, node.height);
+    (node as Frame).resize(parent.width, node.height);
     node.x = 0;
   });
 }
@@ -273,11 +275,12 @@ function centre(nodes: CanvasNode[]): void {
 function flow(root: Frame, run: Run): boolean {
   const chain = (node: CanvasNode): CanvasNode[] | undefined => {
     if (node.type === 'TEXT') return [node];
-    const kids = node.children ?? [];
+    const kids = node.type === 'SLOT' ? [] : (node.children ?? []);
     const below = kids.length === 1 ? chain(kids[0]) : undefined;
     return below && [node, ...below];
   };
   const chains = (node: CanvasNode): CanvasNode[][] => {
+    if (node.type === 'SLOT') return [];
     const found = chain(node);
     return found ? (found.length > 1 ? [found] : []) : (node.children ?? []).flatMap(chains);
   };
@@ -300,6 +303,38 @@ function flow(root: Frame, run: Run): boolean {
   return grown;
 }
 
+// The box the showcase marked becomes a slot, and every box around it grows with what an instance puts in it.
+function openSlots(component: Frame, run: Run): boolean {
+  let grown = true;
+  for (const box of component.findAll((node) => node.name === SLOT && node.type === 'FRAME') as Frame[]) {
+    const parent = box.parent as unknown as Frame;
+    const slot = component.createSlot('Content');
+    slot.name = 'Content';
+    slot.fills = [];
+    slot.resize(box.width, box.height);
+    slot.layoutMode = 'VERTICAL';
+    slot.itemSpacing = 8;
+    for (const child of [...(box.children ?? [])]) slot.appendChild(child);
+    parent.appendChild(slot);
+    [slot.x, slot.y] = [box.x, box.y];
+    if (parent.layoutMode !== 'NONE') slot.layoutSizingHorizontal = 'FILL';
+    slot.primaryAxisSizingMode = 'AUTO';
+    box.remove();
+    const chain: CanvasNode[] = [slot];
+    while (chain[0] !== component) chain.unshift(chain[0].parent as unknown as CanvasNode);
+    if (!grow(chain, true, run)) grown = false;
+  }
+  return grown;
+}
+
+// One slot property for the whole set, the first it was given, so that a redraw keeps what instances put in the slot.
+function slotProperty(set: Frame): void {
+  const [kept, ...others] = Object.entries(set.componentPropertyDefinitions).filter(([, property]) => property.type === 'SLOT').map(([id]) => id);
+  if (!kept) return;
+  for (const slot of set.findAll((node) => node.type === 'SLOT') as Frame[]) slot.componentPropertyReferences = { slotContentId: kept };
+  for (const id of others) set.deleteComponentProperty(id);
+}
+
 // A text property for each text the showcase set, shared by every variant that shows it, in capitals or not: an instance
 // keeps what was typed into it when it is swapped to another skin or state.
 function textProperties(set: Frame): void {
@@ -311,7 +346,9 @@ function textProperties(set: Frame): void {
     if (!ids.has(shows.toLowerCase())) ids.set(shows.toLowerCase(), { id, shows });
   }
   const used = new Set<string>();
-  for (const text of set.findAll((node) => node.type === 'TEXT') as Text[]) {
+  // What a slot holds is an instance's to replace, not to retype.
+  const slotted = new Set((set.findAll((node) => node.type === 'SLOT') as Frame[]).flatMap((slot) => slot.findAll((node) => node.type === 'TEXT')));
+  for (const text of set.findAll((node) => node.type === 'TEXT' && !slotted.has(node)) as Text[]) {
     const words = text.characters;
     if (!words) continue;
     let own = ids.get(words.toLowerCase());
@@ -413,7 +450,8 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     paintFrame(component, variant.tree, pens);
     for (const child of variant.tree.k ?? []) draw(child, component, variant.tree.b[0], variant.tree.b[1], path);
     arrange(component, variant.tree, path, run(component));
-    if (!flow(component, run(component))) built.stiff.push(path);
+    const opened = openSlots(component, run(component));
+    if (!flow(component, run(component)) || !opened) built.stiff.push(path);
     return component;
   }
   function layOut(set: Frame, colour: Ink | null): void {
@@ -453,7 +491,10 @@ export async function buildLibrary(data: LibraryData): Promise<Built> {
     }
     built.sets.push({ name: spec.name, id: set.id, created: !found, variants: report });
     if (spec.variants.every((variant) => variant.arrange)) continue;
-    if (spec.variants.some((variant) => !variant.bind && !variant.arrange)) textProperties(set);
+    if (spec.variants.some((variant) => !variant.bind && !variant.arrange)) {
+      textProperties(set);
+      slotProperty(set);
+    }
     layOut(set, spec.backdrop);
   }
   let top = 0;

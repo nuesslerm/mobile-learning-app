@@ -99,7 +99,7 @@ export const SHOWCASE_CATALOG: ShowcaseItemMeta[] = [
   { id: 'compact-header', group: 'navigation', title: 'CompactHeader', states: ['title', 'back-with-actions'] },
   { id: 'compact-icon-button', group: 'navigation', title: 'CompactIconButton', states: ['default', 'filled', 'emphasis', 'disabled'] },
   { id: 'dense-action-row', group: 'navigation', title: 'DenseActionRow', states: ['compact', 'comfortable', 'problem'] },
-  { id: 'floating-surface', group: 'navigation', title: 'FloatingSurface', states: ['regular', 'subtle', 'overlay'] },
+  { id: 'floating-surface', group: 'navigation', title: 'FloatingSurface', states: ['regular', 'subtle', 'overlay', 'card'] },
   { id: 'floating-bar', group: 'navigation', title: 'FloatingBar', states: ['default'] },
   { id: 'search-pill', group: 'navigation', title: 'SearchPill', states: ['empty', 'filled', 'with-cancel'] },
   { id: 'marquee-label', group: 'navigation', title: 'MarqueeLabel', states: ['fits', 'overflows'] },

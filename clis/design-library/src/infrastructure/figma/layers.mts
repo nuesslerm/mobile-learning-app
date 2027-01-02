@@ -132,6 +132,9 @@ export interface Frame extends Omit<CanvasNode, 'children'>, Parent {
   minWidth?: number | null;
   minHeight?: number | null;
   resize(width: number, height: number): void;
+  // A component's own: a box an instance can be given content of its own in, and the property of the set it belongs to.
+  createSlot(name: string): Frame;
+  componentPropertyReferences?: { characters?: string; slotContentId?: string } | null;
   findAll(wanted: (node: CanvasNode) => boolean): CanvasNode[];
   // A component set's own: the properties its variants' layers take their values from.
   componentPropertyDefinitions: Record<string, { type: string; defaultValue: unknown }>;

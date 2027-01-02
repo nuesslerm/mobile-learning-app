@@ -250,10 +250,24 @@ function FloatingSurfaceOverlay() {
   return <Surface tone="overlay" />;
 }
 
+/** A card of content; `DsSlot` marks where a design file takes the content of its own. */
+function FloatingSurfaceCard() {
+  const skin = useSkin();
+  const { compact } = useSkinTheme();
+  return (
+    <skin.FloatingSurface glass={false} style={{ borderRadius: 9, paddingHorizontal: 14, paddingVertical: 13 }}>
+      <View testID="DsSlot">
+        <skin.PlacedText style={{ color: compact.muted, fontSize: 13 }}>Content</skin.PlacedText>
+      </View>
+    </skin.FloatingSurface>
+  );
+}
+
 export const FloatingSurfaceItem = stateItem({ id: 'floating-surface', group: 'navigation', title: 'FloatingSurface' }, [
   { id: 'regular', Component: FloatingSurfaceRegular },
   { id: 'subtle', Component: FloatingSurfaceSubtle },
   { id: 'overlay', Component: FloatingSurfaceOverlay },
+  { id: 'card', Component: FloatingSurfaceCard, width: 'fill' },
 ]);
 
 function FloatingBarDefault() {

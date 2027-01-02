@@ -64,9 +64,10 @@ interface DoubleNode {
   setReactionsAsync(reactions: unknown[]): Promise<void>;
   reactions?: unknown[];
   componentPropertyDefinitions?: Record<string, { type: string; defaultValue: unknown }>;
-  componentPropertyReferences?: { characters?: string };
+  componentPropertyReferences?: { characters?: string; slotContentId?: string };
   addComponentProperty?(name: string, type: string, value: string): string;
   deleteComponentProperty?(id: string): void;
+  createSlot(name: string): DoubleNode;
   setSharedPluginData(namespace: string, key: string, value: string): void;
   pluginData?: Record<string, string>;
 }
@@ -114,7 +115,7 @@ function hug(frame: DoubleNode, main: 'width' | 'height', at: 'x' | 'y', content
 // Auto-layout as the canvas does it, as far as the builder uses it: boxes in a line with a gap inside the padding, a
 // box that fills taking the room left, a frame that hugs taking its content's size.
 function settle(frame: DoubleNode): void {
-  if (frame.layoutMode === 'NONE' || !['FRAME', 'COMPONENT'].includes(frame.type)) return;
+  if (frame.layoutMode === 'NONE' || !['FRAME', 'COMPONENT', 'SLOT'].includes(frame.type)) return;
   const kids = frame.children.filter((kid) => kid.layoutPositioning !== 'ABSOLUTE');
   if (!kids.length) return;
   const row = frame.layoutMode === 'HORIZONTAL';
@@ -220,6 +221,16 @@ function node(type: string): DoubleNode {
       self.type = 'FRAME';
       return self;
     },
+    createSlot(name) {
+      const slot = node('SLOT');
+      slot.name = name;
+      self.appendChild(slot);
+      const owner = self.parent?.type === 'COMPONENT_SET' ? self.parent : self;
+      const id = `Slot#${made}:0`;
+      owner.componentPropertyDefinitions = { ...owner.componentPropertyDefinitions, [id]: { type: 'SLOT', defaultValue: null } };
+      slot.componentPropertyReferences = { slotContentId: id };
+      return slot;
+    },
     findAll(wanted) {
       return self.children.flatMap((child) => [...(wanted(child) ? [child] : []), ...child.findAll(wanted)]);
     },
@@ -287,7 +298,7 @@ function text(): DoubleNode {
 }
 
 function drawn(from: DoubleNode): unknown {
-  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, addComponentProperty: _add, deleteComponentProperty: _drop, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
+  const { parent: _parent, appendChild: _append, remove: _remove, resize: _resize, resizeWithoutConstraints: _free, rescale: _rescale, createInstance: _instance, clone: _clone, setReactionsAsync: _react, setSharedPluginData: _data, detachInstance: _detach, createSlot: _slot, findAll: _find, setExplicitVariableModeForCollection: _mode, setBoundVariable: _bind, getMainComponentAsync: _main, addComponentProperty: _add, deleteComponentProperty: _drop, swapComponent: _swap, loadAsync: _load, absoluteBoundingBox: _box, children, ...own } = from;
   return { ...own, width: from.width, height: from.height, children: children.map(drawn) };
 }
 
@@ -427,7 +438,10 @@ export function canvasDouble() {
       set.deleteComponentProperty = (id) => {
         delete set.componentPropertyDefinitions?.[id];
       };
-      for (const variant of nodes) set.appendChild(variant);
+      for (const variant of nodes) {
+        set.componentPropertyDefinitions = { ...variant.componentPropertyDefinitions, ...set.componentPropertyDefinitions };
+        set.appendChild(variant);
+      }
       parent.appendChild(set);
       return set;
     },

@@ -221,16 +221,46 @@ mod tests {
         let segment = |x: f64| {
             let label = json!({ "type": "text", "name": "Go", "x": x + 40.0, "y": 8, "width": 20, "height": 18, "characters": "Go", "lines": 1,
                 "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 16, "weight": 600 } });
-            painted("segment", [x, 0.0, 100.0, 34.0], json!({ "children": [painted("span", [x + 40.0, 10.0, 20.0, 14.0], json!({ "children": [label] }))] }))
+            let mut held = json!({ "children": [painted("span", [x + 40.0, 10.0, 20.0, 14.0], json!({ "children": [label] }))] });
+            // The second is a flex row that keeps 10 points free on either side
+            if x > 0.0 {
+                held["layout"] = json!({ "direction": "row", "gap": 0, "padding": [0, 10, 0, 10], "justify": "center", "align": "center", "wrap": false });
+            }
+            painted("segment", [x, 0.0, 100.0, 34.0], held)
         };
 
         // When its script runs
         let ran = drawn_card("centred", painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 34.0], json!({ "children": [segment(0.0), segment(100.0)] })));
 
-        // Then each label and its line box span their segment, the words in the middle
+        // Then each label and its line box span what their segment keeps for them, the words in the middle
         let line = &ran[2][0]["children"][0]["children"][0]["children"][1]["children"][0];
         let text = &line["children"][0];
-        assert_eq!((&line["x"], &line["width"], &text["x"], &text["width"], &text["textAlignHorizontal"]), (&json!(0), &json!(100), &json!(0), &json!(100), &json!("CENTER")), "{line}");
+        assert_eq!((&line["x"], &line["width"], &text["x"], &text["width"], &text["textAlignHorizontal"]), (&json!(10), &json!(80), &json!(0), &json!(80), &json!("CENTER")), "{line}");
+    }
+
+    #[test]
+    fn given_a_card_with_a_marked_box_when_its_script_runs_then_the_box_is_a_slot_the_card_grows_with() {
+        // Given a card whose content stands in a box the showcase marked
+        crate::register_help();
+        let dir = std::env::temp_dir().join(format!("wf-design-slot-{}", std::process::id()));
+        let label = json!({ "type": "text", "name": "Content", "x": 14, "y": 13, "width": 60, "height": 18, "characters": "Content", "lines": 1,
+            "fill": { "hex": "#f5f5f7", "alpha": 1 }, "font": { "size": 13, "weight": 400 } });
+        let marked = painted("DsSlot", [14.0, 13.0, 172.0, 18.0], json!({ "children": [label] }));
+        let surface = painted("surface", [0.0, 0.0, 200.0, 44.0], json!({ "fill": { "hex": "#1c1c1e", "alpha": 1 }, "children": [marked] }));
+        let mut args = card(&dir, painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 44.0], json!({ "children": [surface] })));
+        args.extend(["--out".to_string(), dir.join("out").display().to_string()]);
+        script(&parse_spec(&args, &SPEC).unwrap()).map_err(|f| f.error).unwrap();
+        let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
+
+        // When the script runs, and content 40 points tall is put in the slot
+        let ran = run_then(&draw, &dir, "const component = canvas.figma.root.children[0].children[0].children[0]; const slot = component.findAll((node) => node.type === 'SLOT')[0]; const row = canvas.figma.createRectangle(); slot.appendChild(row); row.resize(100, 40); then = [component.height, slot.children.length];");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // Then the card grew by it and the gap above it, and the set has one slot that the box belongs to
+        assert_eq!(ran[0]["stiff"], json!([]), "{}", ran[0]);
+        assert_eq!(ran[1], json!([92, 2]), "{}", ran[2]);
+        let properties = ran[2][0]["children"][0]["componentPropertyDefinitions"].as_object().unwrap();
+        assert_eq!(properties.values().map(|one| &one["type"]).collect::<Vec<_>>(), [&json!("SLOT")], "{properties:?}");
     }
 
     #[test]
