@@ -187,12 +187,14 @@ mod tests {
         let draw = std::fs::read_to_string(dir.join("out").join("orca-01.js")).unwrap();
 
         // When the script runs, and the label is then given six characters for its two
-        let ran = run_then(&draw, &dir, "const component = canvas.figma.root.children[0].children[0].children[0]; const chain = [component]; while (chain.at(-1).type !== 'TEXT') chain.push(chain.at(-1).children[0]); chain.at(-1).characters = 'Go now'; for (const frame of chain.slice(0, -1).reverse()) frame.itemSpacing = 0; then = chain.map((node) => node.width);");
+        let ran = run_then(&draw, &dir, "const component = canvas.figma.root.children[0].children[0].children[0]; const chain = [component]; while (chain.at(-1).type !== 'TEXT') chain.push(chain.at(-1).children[0]); chain.at(-1).characters = 'Go now'; for (const frame of chain.slice(0, -1).reverse()) frame.itemSpacing = 0; const hugged = chain.map((node) => node.width); component.counterAxisSizingMode = 'FIXED'; component.resize(300, component.height); then = [hugged, chain[1].width];");
         std::fs::remove_dir_all(&dir).unwrap();
 
         // Then no variant is left unable to grow, and every box around the label took the 32 it gained
         assert_eq!(ran[0]["stiff"], json!([]), "{}", ran[0]);
-        assert_eq!(ran[1], json!([132, 132, 112, 48]), "{}", ran[2]);
+        assert_eq!(ran[1][0], json!([132, 132, 112, 48]), "{}", ran[2]);
+        // And the pill of a variant made full width is as wide as it
+        assert_eq!(ran[1][1], json!(300), "{}", ran[2]);
         // And the set offers the label as a text property that the label takes its text from
         let set = &ran[2][0]["children"][0];
         let (id, property) = set["componentPropertyDefinitions"].as_object().unwrap().iter().next().unwrap();
@@ -275,6 +277,21 @@ mod tests {
         // Then the box is a slot as large as it was drawn, where it stood, holding the icon
         let slot = &ran[2][0]["children"][0]["children"][0]["children"][0];
         assert_eq!((&slot["type"], &slot["width"], &slot["height"], &slot["children"][0]["name"]), (&json!("SLOT"), &json!(18), &json!(18), &json!("glyph")), "{slot}");
+    }
+
+    #[test]
+    fn given_a_button_that_draws_one_unmarked_icon_when_its_script_runs_then_the_icon_can_be_swapped_and_two_icons_cannot() {
+        // Given a button a skin draws with one icon, and a bar that draws two
+        let icon = |x: f64| painted("icon", [x, 8.0, 18.0, 18.0], json!({ "children": [painted("glyph", [x, 8.0, 18.0, 18.0], json!({}))] }));
+        let button = painted("button", [0.0, 0.0, 44.0, 34.0], json!({ "children": [icon(13.0)] }));
+        let bar = painted("bar", [50.0, 0.0, 100.0, 34.0], json!({ "children": [icon(60.0), icon(100.0)] }));
+        let types = |root: Value| drawn_card("one-icon", root)[2][0]["children"][0]["children"][0]["children"][0]["children"].as_array().unwrap().iter().map(|one| one["type"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+
+        // When their scripts run
+        let (alone, both) = (types(painted("ShowcaseSpecimen", [0.0, 0.0, 44.0, 34.0], json!({ "children": [button] }))), types(painted("ShowcaseSpecimen", [0.0, 0.0, 200.0, 34.0], json!({ "children": [bar] }))));
+
+        // Then only the button's icon is a slot
+        assert_eq!((alone, both), (vec!["SLOT".to_string()], vec!["FRAME".to_string(), "FRAME".to_string()]));
     }
 
     #[test]

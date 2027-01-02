@@ -107,6 +107,10 @@ function insets(frame: DoubleNode) {
   return { before, pads };
 }
 
+// Whether a frame takes this side from its content, and whether its parent sets it instead.
+const grows = (frame: DoubleNode, side: 'width' | 'height') => frame.layoutMode !== 'NONE' && (side === (frame.layoutMode === 'HORIZONTAL' ? 'width' : 'height') ? frame.primaryAxisSizingMode : frame.counterAxisSizingMode) === 'AUTO';
+const stretched = (frame: DoubleNode, side: 'width' | 'height') => fills(frame, side) && !!frame.parent && frame.parent.layoutMode !== 'NONE' && !grows(frame.parent, side);
+
 // Sets the size of a frame that hugs along its line. One placed by pins keeps its middle where it was, as the canvas does.
 function hug(frame: DoubleNode, main: 'width' | 'height', at: 'x' | 'y', content: number): void {
   if (frame.parent?.layoutMode === 'NONE') frame[at] += (frame[main] - content) / 2;
@@ -124,12 +128,13 @@ function settle(frame: DoubleNode): void {
   const { before, pads } = insets(frame);
   const between = frame.primaryAxisAlignItems === 'SPACE_BETWEEN' && kids.length > 1;
   const gaps = between ? 0 : frame.itemSpacing * (kids.length - 1);
-  const stiff = kids.filter((kid) => !fills(kid, main));
+  // A box that fills a hugging one and hugs itself holds it at its content's size.
+  const stiff = kids.filter((kid) => !fills(kid, main) || (grows(frame, main) && grows(kid, main)));
   const taken = stiff.reduce((sum, kid) => sum + kid[main], 0);
-  if (frame.primaryAxisSizingMode === 'AUTO' && stiff.length === kids.length) hug(frame, main, at, taken + gaps + pads[main]);
-  if (frame.counterAxisSizingMode === 'AUTO' && kids.every((kid) => !fills(kid, cross))) frame[cross] = Math.max(...kids.map((kid) => kid[cross])) + pads[cross];
+  if (grows(frame, main) && !stretched(frame, main) && stiff.length === kids.length) hug(frame, main, at, taken + gaps + pads[main]);
+  if (grows(frame, cross) && !stretched(frame, cross) && kids.every((kid) => !fills(kid, cross) || grows(kid, cross))) frame[cross] = Math.max(...kids.map((kid) => kid[cross])) + pads[cross];
   for (const kid of kids) {
-    if (fills(kid, main)) kid[main] = (frame[main] - pads[main] - taken - gaps) / (kids.length - stiff.length);
+    if (!stiff.includes(kid)) kid[main] = (frame[main] - pads[main] - taken - gaps) / (kids.length - stiff.length);
     if (fills(kid, cross)) kid[cross] = frame[cross] - pads[cross];
     if (fills(kid, main) || fills(kid, cross)) settle(kid);
   }

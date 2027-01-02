@@ -234,7 +234,8 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
     if (frame.height < height - 0.01) frame.minHeight = height;
     // A box that still fills a hugging one would hold it at its drawn width.
     if (filled && kid.type === 'TEXT') text.textAutoResize = 'HEIGHT';
-    kid.layoutSizingHorizontal = filled ? 'FILL' : 'HUG';
+    // A pill as wide as its box stretches with it, so an instance made full width keeps its label in the middle.
+    kid.layoutSizingHorizontal = filled || (kid.type === 'FRAME' && width - kid.width < 0.4) ? 'FILL' : 'HUG';
   }
   // A point is let go: a hugging box takes whole paddings, and the canvas makes a text box whole points.
   if (fits && seen().every((edge, at) => Math.abs(edge - before[at]) <= run.dpr)) return true;
@@ -310,12 +311,16 @@ function flow(root: Frame, run: Run): boolean {
 // The box the showcase marked becomes a slot, and every box around it grows with what an instance puts in it.
 function openSlots(component: Frame, run: Run): boolean {
   let grown = true;
-  for (const box of component.findAll((node) => (node.name === SLOT || node.name === ICON_SLOT) && node.type === 'FRAME') as Frame[]) {
+  const marked = component.findAll((node) => (node.name === SLOT || node.name === ICON_SLOT) && node.type === 'FRAME') as Frame[];
+  // The one icon a variant draws is a slot too, marked or not: a button a skin draws has no box the showcase could mark.
+  const icons = component.findAll((node) => node.name === 'icon' && node.type === 'FRAME') as Frame[];
+  for (const box of !marked.length && icons.length === 1 ? icons : marked) {
     const parent = box.parent as unknown as Frame;
-    const icon = box.name === ICON_SLOT;
+    const icon = box.name !== SLOT;
     const slot = component.createSlot(icon ? 'Icon' : 'Content');
     slot.name = icon ? 'Icon' : 'Content';
-    slot.fills = [];
+    // An icon's slot stands in for its frame: the fill the canvas switched off and its pins stay.
+    slot.fills = icon ? box.fills : [];
     slot.resize(box.width, box.height);
     if (!icon) {
       slot.layoutMode = 'VERTICAL';
@@ -324,6 +329,7 @@ function openSlots(component: Frame, run: Run): boolean {
     for (const child of [...(box.children ?? [])]) slot.appendChild(child);
     parent.insertChild((parent.children ?? []).indexOf(box), slot);
     [slot.x, slot.y] = [box.x, box.y];
+    if (icon) slot.constraints = box.constraints;
     box.remove();
     if (icon) continue;
     if (parent.layoutMode !== 'NONE') slot.layoutSizingHorizontal = 'FILL';

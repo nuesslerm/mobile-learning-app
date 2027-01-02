@@ -241,7 +241,8 @@ fn given_two_nodes_when_they_are_filmed_then_the_browser_shows_each_in_turn_and_
     let dir = tempfile::tempdir().unwrap();
     let (video, ffmpeg) = (dir.path().join("film.mp4"), dir.path().join("ffmpeg"));
     create_sh_stub(&ffmpeg, "for last; do :; done; cat > \"$last\"");
-    let opts = browser(dir.path(), json!([]), false).env("FFMPEG_PATH", ffmpeg.to_str().unwrap());
+    // Each node is held on screen for 6 s, so two of them run past the 15 s a run is given by default.
+    let opts = RunOpts { timeout: Some(Duration::from_secs(60)), ..browser(dir.path(), json!([]), false).env("FFMPEG_PATH", ffmpeg.to_str().unwrap()) };
 
     // When two nodes of a file are filmed
     let filmed = line(&run_wf(&["design", "film", "--file", "FILEKEY", "--nodes", "23:1030,34:944", "--record", video.to_str().unwrap()], &opts));
