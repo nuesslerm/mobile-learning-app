@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   studyPairs,
+  fieldChoices,
+  studyFields,
   studyChanges,
   pairedResult,
   studyCodeReason,
@@ -84,4 +86,42 @@ test('Given passing vectors but a missing judge interface, when inspecting code,
     /imports/
   );
   assert.match(studyCodeReason(base), /passed/);
+});
+
+test('Given mixed trials, when changing just effort, then choose a recorded run with matching input and preserve the other settings', () => {
+  const groups = new Map([
+    ['before', [base]],
+    ['after', [revision]],
+    ['off-topic', [{ ...revision, effort: 'high', match: 'oranges' }]],
+    ['paired', [{ ...revision, effort: 'high', fast: true }]],
+  ]);
+  assert.equal(studyFields(revision).Prompt, '1.1.0');
+  assert.equal(studyFields(revision).Revision, 'next');
+  const choices = fieldChoices(groups, 'after', 'before', 'Effort');
+  assert.equal(choices.get('medium').name, 'after');
+  assert.equal(choices.get('high').name, 'paired');
+});
+
+test('Given a revised Reader, when scoring the rerender, then preserve both original failures and the new pass', () => {
+  const left = { ...revision, phase: 'diagram', rerender: { pass: false } };
+  const right = {
+    ...left,
+    prompt: 'answer@1.3.0 · bars',
+    rerender: { pass: true },
+  };
+  const [change] = studyChanges(
+    new Map([
+      ['bars', [right]],
+      ['old', [left]],
+    ])
+  );
+  assert.equal(change.baseline, 'old');
+  assert.deepEqual(pairedResult(change.pairs, 'beginner'), {
+    counts: [0, 0],
+    n: 1,
+  });
+  assert.deepEqual(pairedResult(change.pairs, 'rerender'), {
+    counts: [0, 1],
+    n: 1,
+  });
 });

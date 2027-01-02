@@ -6,6 +6,27 @@ Start with a change, then choose **Before** or **After** for a case. In the repl
 
 The [comparison](teaching.lua) and [failure](failures.lua) checks use the private catalog from the [runbook](command.md). Use the iPhone 14 Pro browser preset with the document frame and set the harness URL to the experiment history. The tests use saved results without generating new answers.
 
+The [Water comparison](refinement.md) keeps the first review and the new
+Reader review separate. Use **Change settings** to compare model, effort,
+prompt, speed, input, step and study. Each choice resolves to a recorded
+configuration. Check the highlighted differences and matched count before
+attributing a change to the prompt. The [mobile review journey](reader-review.lua)
+opens the comparison and checks expanded evidence and Back on the same phone preset.
+
+Share the current page address after selecting a run, opening a review or
+seeking the recording. The replay parameter `t` is milliseconds from the
+waterfall origin. An experiment clip uses milliseconds from the start of its
+trimmed video. Links contain navigation state only.
+
+For an unmasked archived replay, a private `answers.json` next to the video
+can provide the answer. Set `run` to the replay ID and `steps` to a map keyed by
+submission number. Each entry accepts `answer` from the experiment export
+(`code` and `explanation`) and an optional `review` with `identity`, `pass`,
+`reason`, `diagram` and `glanceable`. Supply only the checked answer for that
+step. Keep source captures and credentials out. Without this file the replay
+shows the recorded check counts and marks unavailable evidence explicitly.
+
+
 [Follow-up on Sonnet explanations and Sol Fast](teaching.md) · Two matched problems, eight code passes and no full beginner passes.
 
 [Runbook](command.md) · [Machine-readable handoff](delivery.json) · [Terminal verification](F2.cast) · [Issue 145](https://github.com/nuesslerm/mobile-learning-app/issues/145)

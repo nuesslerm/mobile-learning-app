@@ -56,9 +56,11 @@ export function studyPairs(left, right) {
 
 export function pairedResult(pairs, field) {
   const score = (r) =>
-    ['diagram', 'glanceable'].includes(field)
-      ? r.reviews?.[0]?.[field]
-      : r.card[field];
+    field === 'rerender'
+      ? r.rerender?.pass
+      : ['diagram', 'glanceable'].includes(field)
+        ? r.reviews?.[0]?.[field]
+        : r.card[field];
   const measured = pairs.filter((pair) =>
     pair.every((r) => typeof score(r) === 'boolean')
   );
@@ -99,6 +101,18 @@ function studyChange(a, b, finalists) {
       'Same prompt and reasoning effort. Only the requested speed tier changes.',
     ];
   if (!!a.fast !== !!b.fast || studyPrompt(a) === studyPrompt(b)) return null;
+  if (studyPrompt(a) === '1.1.0' && studyPrompt(b) === '1.2.0')
+    return [
+      'Prompt',
+      'Draw the water with colored squares',
+      'Compare a text example with a small pictogram and a shorter explanation.',
+    ];
+  if (studyPrompt(a) === '1.1.0' && studyPrompt(b) === '1.3.0')
+    return [
+      'Prompt',
+      'Draw labeled bars and trace the water level',
+      'Compare prose with a diagram drawn from three heights. Open either answer to compare Reader versions.',
+    ];
   if (studyPrompt(a) !== '1.0.0') return null;
   if (studyPrompt(b) === '1.1.0')
     return [
@@ -208,7 +222,14 @@ function changeCard(parent, entry) {
     l > r ? 'good' : l < r ? 'bad' : ''
   );
   pairedScore(link, pairs, 'correctness', 'Code');
-  pairedScore(link, pairs, 'beginner', 'Explanation');
+  const revised = pairs.filter((pair) => pair.every((row) => row.rerender));
+  pairedScore(
+    link,
+    pairs,
+    'beginner',
+    revised.length ? 'Original Reader' : 'Explanation'
+  );
+  if (revised.length) pairedScore(link, revised, 'rerender', 'Updated Reader');
   const foot = el('div', link, null, 'change-foot');
   el('span', foot, studyTime({ startedNs: entry.started }) + ' Berlin');
   el('strong', foot, 'Compare →');
@@ -259,7 +280,12 @@ function failureView(rows, study, changes) {
       list,
       '',
       'experiments',
-      { call: row.id, baseline: pair?.baseline, candidate: pair?.candidate },
+      {
+        call: row.id,
+        baseline: pair?.baseline,
+        candidate: pair?.candidate,
+        reader: row.rerender ? 'original' : null,
+      },
       'panel change-card'
     );
     el('span', link, studyLabel(row), 'change-top');
@@ -269,6 +295,8 @@ function failureView(rows, study, changes) {
         ? studyCodeReason(row)
         : row.reviews?.[0]?.reason || row.review;
     el('p', link, reason || 'Reviewer comment unavailable.');
+    if (row.rerender?.pass && metric === 'beginner')
+      el('strong', link, 'Passed on the updated Reader', 'good');
     const foot = el('div', link, null, 'change-foot');
     el('span', foot, studyTime(row) + ' Berlin');
     el('strong', foot, 'Inspect →');
@@ -386,125 +414,38 @@ export function studyCodeReason(row) {
   return 'No code verdict was recorded.';
 }
 
-function studyVerdict(value) {
-  return value === true
-    ? 'Passed'
-    : value === false
-      ? 'Failed'
-      : 'Not reviewed';
-}
-
-function reviewBlock(parent, name, val) {
-  const box = el('section', parent, null, 'answer-block panel');
-  const top = el('div', box, null, 'change-top');
-  el('h2', top, name);
-  el(
-    'strong',
-    top,
-    studyVerdict(val),
-    val === true ? 'good' : val === false ? 'bad' : ''
-  );
-  return box;
-}
-
-function readerExplanation(parent, row) {
-  const box = reviewBlock(parent, 'Explanation', row.card.beginner);
-  const parts = row.answer?.explanation;
-  const preview = parts?.Answer?.split('$$')[0].trim();
-  if (preview) el('p', box, preview, 'answer-copy');
-  if (!parts) el('p', box, 'Explanation text unavailable for this recording.');
-  const more = Object.entries(parts || {}).filter(
-    ([key, text]) => key !== 'Answer' || text !== preview
-  );
-  if (more.length) {
-    const full = el('details', box);
-    el('summary', full, 'Full explanation and example');
-    for (const [key, text] of more) {
-      el('h3', full, key);
-      el('p', full, text, 'answer-copy');
-    }
-  }
-  for (const judge of row.reviews || []) {
-    const verdict = el('div', box, null, 'answer-verdict');
-    el(
-      'strong',
-      verdict,
-      'Vision review · ' + studyModel({ model: judge.identity })
-    );
-    el('p', verdict, judge.reason || 'No reviewer comment recorded.');
-    for (const [name, value] of [
-      ['Visual example', judge.diagram],
-      ['Readable at a glance', judge.glanceable],
-    ]) {
-      const line = el('div', verdict, null, 'change-top');
-      el('span', line, name);
-      el('strong', line, studyVerdict(value), value ? 'good' : 'bad');
-    }
-  }
-  if (!row.reviews?.length)
-    el(
-      'p',
-      box,
-      row.review ||
-        (row.card.beginner == null
-          ? 'No independent visual review was run.'
-          : 'Reviewer comment unavailable.'),
-      'answer-verdict'
-    );
-}
-
-function readerCode(parent, row) {
-  const box = reviewBlock(parent, 'Code', row.card.correctness);
-  const checks = row.checks || [];
-  if (row.answer?.code) el('pre', box, row.answer.code, 'answer-source');
-  else el('p', box, 'Submitted code unavailable.');
-  const verdict = el('div', box, null, 'answer-verdict');
-  if (checks.length)
-    el(
-      'strong',
-      verdict,
-      checks.filter((v) => v === true).length +
-        ' / ' +
-        checks.length +
-        (row.task === 'workers'
-          ? ' requirements confirmed'
-          : ' test cases passed')
-    );
-  el('p', verdict, studyCodeReason(row));
-  const failed = checks.flatMap((v, i) => (v === false ? [i + 1] : []));
-  if (failed.length)
-    el('p', verdict, 'Failed test numbers: ' + failed.join(', '));
-}
-
-function readerMedia(panel, row) {
+function readerMedia(panel, row, updated) {
   if (!/^[a-f0-9-]{36}$/.test(row.receipt)) return;
+  const path = 'clips/' + row.receipt + (updated ? '-updated' : '');
   if (row.clip) {
     const video = el('video', panel, null, 'reader-clip');
     video.controls = true;
     video.playsInline = true;
     video.preload = 'metadata';
     video.setAttribute('aria-label', studyTask(row) + ' Reader replay');
-    if (row.frames) video.poster = 'clips/' + row.receipt + '-compact.png';
+    if (row.frames) video.poster = path + '-compact.png';
     video.onerror = () =>
       video.replaceWith(document.createTextNode('Recording unavailable.'));
-    video.src = 'clips/' + row.receipt + '.mp4';
+    video.src = path + '.mp4';
   }
   if (row.frames) {
     const frames = el('details', panel, null, 'judge-frames');
     el('summary', frames, 'Screens reviewed by the judge');
     for (const mode of ['compact', 'expanded']) {
-      const src = 'clips/' + row.receipt + '-' + mode + '.png';
+      const src = path + '-' + mode + '.png';
       const link = el('a', frames, cap(mode) + ' view ↗');
       link.href = src;
       const image = el('img', link);
       image.loading = 'lazy';
+      image.style.aspectRatio = '2 / 1';
+      image.style.objectFit = 'contain';
       image.alt = cap(mode) + ' Reader image used in the review';
       image.src = src;
     }
   }
 }
 
-function studyDetails(opened, pairs) {
+function studyDetails(opened, pairs, changes) {
   const pair = pairs.find((p) => p.includes(opened));
   const actions = heading(
     studyTask(opened),
@@ -518,18 +459,75 @@ function studyDetails(opened, pairs) {
     pair.forEach((row, i) => {
       const link = go(
         actions,
-        i ? 'After' : 'Before',
+        row.rerender ? 'Prompt ' + studyPrompt(row) : i ? 'After' : 'Before',
         'experiments',
-        { call: row.id },
+        { call: row.id, reader: params.get('reader') },
         row === opened ? 'primary' : 'secondary'
       );
       if (row === opened) link.setAttribute('aria-current', 'page');
     });
   const panel = el('section', main, null, 'study-detail');
-  readerMedia(panel, opened);
+  const updated = !!opened.rerender && params.get('reader') !== 'original';
+  if (opened.rerender) {
+    const versions = el('div', panel, null, 'actions reader-versions');
+    for (const [label, original] of [
+      ['Original Reader', true],
+      ['Updated Reader', false],
+    ]) {
+      const current = original !== updated;
+      const link = go(
+        versions,
+        label,
+        'experiments',
+        { reader: original ? 'original' : 'updated' },
+        current ? 'primary' : 'secondary'
+      );
+      if (current) link.setAttribute('aria-current', 'page');
+    }
+    el(
+      'p',
+      panel,
+      'Same model answer. Each Reader version was reviewed separately.'
+    );
+  } else {
+    const fix = changes
+      .flatMap((c) => c.pairs)
+      .map((pair) => pair[1])
+      .find(
+        (r) =>
+          r.rerender &&
+          r.model === opened.model &&
+          r.task === opened.task &&
+          r.inputHash === opened.inputHash &&
+          !!r.fast === !!opened.fast &&
+          r.effort === opened.effort
+      );
+    if (fix)
+      go(
+        panel,
+        'See the revised explanation →',
+        'experiments',
+        {
+          call: fix.id,
+          baseline: null,
+          candidate: null,
+          study: null,
+          reader: 'updated',
+        },
+        'more'
+      );
+  }
+  if (updated)
+    opened = {
+      ...opened,
+      ...opened.rerender,
+      reviews: [opened.rerender],
+      card: { ...opened.card, beginner: opened.rerender.pass },
+    };
+  readerMedia(panel, opened, updated);
   const answers = el('div', panel, null, 'answer-grid');
   readerExplanation(answers, opened);
-  readerCode(answers, opened);
+  readerCode(answers, opened, studyCodeReason(opened));
   const meta = el('details', panel, null, 'run-meta panel');
   el('summary', meta, 'Timing and request details');
   studyMetadata(meta, opened);
@@ -682,11 +680,20 @@ function studyRoute(rows, groups, changes) {
   const names = [...groups.keys()];
   const chosen = (key, fallback) =>
     groups.has(params.get(key)) ? params.get(key) : fallback;
-  const before = chosen('baseline', names[0]);
+  const preset =
+    changes.find((x) =>
+      x.pairs.some((pair) => pair.some((row) => row.id === params.get('call')))
+    ) || changes[0];
+  const before = chosen('baseline', preset?.baseline || names[0]);
   const selectedGroup = names.find((name) =>
     groups.get(name).some((r) => r.id === params.get('call'))
   );
-  const after = chosen('candidate', selectedGroup || names[1] || names[0]);
+  const after = chosen(
+    'candidate',
+    (preset && preset.baseline === before ? preset.candidate : selectedGroup) ||
+      names[1] ||
+      names[0]
+  );
   const selected = changes.find(
     (x) => x.baseline === before && x.candidate === after
   );
@@ -702,7 +709,7 @@ function studyRoute(rows, groups, changes) {
   const pairs = studyPairs(left, right);
   if (params.has('call')) {
     const picked = rows.find((r) => r.id === params.get('call'));
-    if (picked) return studyDetails(picked, pairs);
+    if (picked) return studyDetails(picked, pairs, changes);
     heading(
       'Answer unavailable',
       'This invocation is missing from this report.'
@@ -710,28 +717,107 @@ function studyRoute(rows, groups, changes) {
     return;
   }
   comparisonHeader(selected?.change, left[0], right[0]);
-  studySelectors(names, before, after, !!selected);
+  studySelectors(groups, before, after, !!selected && !manual);
   studyComparison(groups, left, right, pairs, before, after);
 }
 
-function studySelectors(names, before, after, folded) {
+export function studyFields(r) {
+  return {
+    Model: studyModel(r),
+    Effort: r.effort,
+    Prompt: studyPrompt(r),
+    Speed: r.fast ? 'Fast' : r.fast === false ? 'Standard' : 'Default',
+    Input: r.variant,
+    Step: r.card.step === 2 ? 'Follow-up' : 'Initial',
+    Study: r.phase || 'Archive',
+    Pipeline: r.pipeline,
+    Revision: r.prompt.split(' · ')[1] || 'Unknown',
+  };
+}
+
+export function fieldChoices(groups, current, other, field) {
+  const values = studyFields(groups.get(current)[0]);
+  const options = new Map();
+  for (const [name, rows] of groups) {
+    const fields = studyFields(rows[0]);
+    const changes = Object.keys(fields).filter(
+      (key) => fields[key] !== values[key]
+    ).length;
+    const cost =
+      name === current
+        ? -1
+        : changes +
+          (studyPairs(rows, groups.get(other)).length ? 0 : 20) +
+          (name === other ? 10 : 0);
+    const value = fields[field];
+    if (!options.has(value) || options.get(value).cost > cost)
+      options.set(value, { name, cost });
+  }
+  return options;
+}
+
+function studySelectors(groups, before, after, folded) {
   const panel = folded ? el('details', main, null, 'study-options') : main;
   if (folded) el('summary', panel, 'Change settings');
-  const strip = el('div', panel, null, 'compare-strip study');
-  for (const [key, label, value] of [
-    ['baseline', 'Baseline', before],
-    ['candidate', 'Candidate', after],
-  ]) {
-    const wrapper = el('label', strip, label);
-    const select = el('select', wrapper);
-    select.id = 'study-' + key;
-    for (const name of names) {
-      const option = el('option', select, name);
-      option.selected = name === value;
-    }
-    select.onchange = () =>
-      visit(urlFor('experiments', { [key]: select.value, call: null }));
+  const strip = el('div', panel, null, 'study-filters');
+  el('span', strip, 'Setting');
+  el('strong', strip, 'Baseline');
+  el('strong', strip, 'Candidate');
+  const left = studyFields(groups.get(before)[0]),
+    right = studyFields(groups.get(after)[0]);
+  for (const field of Object.keys(left)) {
+    const sides = [
+      ['baseline', before, after],
+      ['candidate', after, before],
+    ];
+    const choices = sides.map(([, value, other]) =>
+      fieldChoices(groups, value, other, field)
+    );
+    if (choices[0].size < 2) continue;
+    if (
+      field === 'Revision' &&
+      ![left, right].some((side) =>
+        [...groups.values()].some(
+          ([row]) =>
+            studyPrompt(row) === side.Prompt &&
+            studyFields(row).Revision !== side.Revision
+        )
+      )
+    )
+      continue;
+    const changed = left[field] !== right[field];
+    el('span', strip, field, changed ? 'changed' : '');
+    sides.forEach(([key, value], i) => {
+      const select = el('select', strip, null, changed ? 'changed' : '');
+      select.id = 'study-' + key + '-' + field.toLowerCase();
+      select.setAttribute(
+        'aria-label',
+        (i ? 'Candidate' : 'Baseline') + ' ' + field.toLowerCase()
+      );
+      for (const [label, option] of choices[i]) {
+        const entry = el('option', select, label);
+        entry.value = option.name;
+        entry.selected = option.name === value;
+      }
+      select.onchange = () =>
+        visit(
+          urlFor('experiments', {
+            study: 'custom',
+            baseline: before,
+            candidate: after,
+            [key]: select.value,
+            call: null,
+            y: Math.round(scrollY),
+          })
+        );
+    });
   }
+  el(
+    'p',
+    panel,
+    'Only recorded combinations are available. Changing one setting selects the closest matching run. Differences are highlighted.',
+    'filter-note'
+  );
 }
 
 function pairedScore(parent, pairs, field, label) {
@@ -817,6 +903,20 @@ function studySummary(left, right, pairs) {
 
 function studyComparison(groups, left, right, pairs, before, after) {
   const matched = new Map(pairs.map(([a, b]) => [b.id, a]));
+  const updated = pairs.filter(([a, b]) => a.rerender && b.rerender);
+  if (updated.length) {
+    const note = el('div', main, null, 'reader-change panel');
+    el('strong', note, 'Updated Reader · Explanation');
+    pairedScore(note, updated, 'rerender', 'Passed');
+    go(
+      note,
+      'Review updated answer →',
+      'experiments',
+      { call: updated[0][1].id, reader: 'updated' },
+      'more'
+    );
+    el('p', note, 'Original Reader scores are shown below.');
+  }
   studySummary(left, right, pairs);
   el('h2', main, 'Review answers');
   el(
@@ -850,11 +950,13 @@ function studyComparison(groups, left, right, pairs, before, after) {
     if (a)
       go(links, 'Before', 'experiments', {
         call: a.id,
+        reader: a.rerender ? 'original' : null,
         baseline: before,
         candidate: after,
       });
     go(links, 'After →', 'experiments', {
       call: r.id,
+      reader: r.rerender ? 'original' : null,
       baseline: before,
       candidate: after,
     });
@@ -912,6 +1014,7 @@ function studyOverview(groups) {
       r.effort,
       step(r.card),
       r.phase === 'exploration' ? null : r.prompt.split(' · ')[0],
+      r.phase,
       r.fast ? 'Fast' : null,
     ]
       .filter(Boolean)

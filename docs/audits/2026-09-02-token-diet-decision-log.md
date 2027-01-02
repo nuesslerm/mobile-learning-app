@@ -7105,3 +7105,11 @@ Six matched generations and four independent paired reviews reported 338,753 tok
 Both pictograms failed. The labeled bar example passed after rerendering the two
 Sol Fast answers with an explicit trace. Reusing the exact answers for the last
 review saved two fresh generations. Keep rerender separate from generation scores.
+
+### 2027-01-02 · Reader dashboard on a phone
+
+The iPhone 14 Pro browser journey opened the Water comparison, expanded settings
+and review screenshots and returned to the comparison in 5.0 s. The direct
+failure-to-revision journey took 8.0 s and the archived Words replay took 8.2 s.
+All three used saved evidence with zero inference. Keep the saved comparisons
+for testing navigation independently from live model runs.

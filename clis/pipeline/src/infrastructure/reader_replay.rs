@@ -10,6 +10,7 @@ const JS: &str = include_str!("../../data/rca/replay.mts");
 fn page(runs: &[Value]) -> String {
     let data = json!(runs).to_string().replace('<', "\\u003c");
     PAGE.replace("/* FONT */", FONT).replace("/* CSS */", CSS)
+        .replace("/* ANSWERS */", include_str!("../../data/rca/answers.mts"))
         .replace("/* IDENTITY */", IDENTITY)
         .replace("/* JS */", JS)
         .replace("/* RUNS */", &data)
@@ -273,6 +274,7 @@ fn performance(root: &Path, runs: &[Value]) -> Result<(), String> {
         .replace("/* VIEWS */", include_str!("../../data/rca/dashboard.mts"))
         .replace("/* CSS */", include_str!("../../data/rca/trends.css"))
         .replace("/* CORE */", include_str!("../../data/rca/distribution.mts"))
+        .replace("/* ANSWERS */", include_str!("../../data/rca/answers.mts"))
         .replace("/* IDENTITY */", IDENTITY)
         .replace("/* JS */", include_str!("../../data/rca/trends.mts"))
         .replace("/* RUNS */", &json!(history).to_string().replace('<', "\\u003c"));

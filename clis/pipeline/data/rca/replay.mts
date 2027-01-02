@@ -182,6 +182,53 @@ function runLink(parent, item) {
   return link;
 }
 
+const replayKeys = ['press', 'at', 't', 'event', 'zoom', 'speed', 'open', 'y', 'inspect'];
+let routing = false;
+function recordReplay(push = false) {
+  if (routing) return;
+  if (!run) {
+    if (!$('events').hidden) recordTrace(push);
+    return;
+  }
+  const url = new URL(location.href);
+  const fields = url.searchParams;
+  for (const key of replayKeys) fields.delete(key);
+  fields.set('t', String(Math.round(cursor - origin)));
+  if (selection != null) fields.set('event', String(selection));
+  if (zoom !== 1) fields.set('zoom', String(zoom));
+  if (video.playbackRate !== 1) fields.set('speed', String(video.playbackRate));
+  if (dialog.open) fields.set('inspect', '1');
+  fields.set(
+    'open',
+    [...document.querySelectorAll('details[open]')]
+      .map((node) => node.id)
+      .filter(Boolean)
+      .join(',') || 'none'
+  );
+  if (scrollY) fields.set('y', String(Math.round(scrollY)));
+  if (url.href !== location.href)
+    history[push ? 'pushState' : 'replaceState']({ inside: push || history.state?.inside }, '', url);
+}
+
+function restorePanels() {
+  const fields = new URLSearchParams(location.search);
+  if (!fields.has('open')) return;
+  const ids = fields.get('open').split(',');
+  for (const node of document.querySelectorAll('details[id]')) node.open = ids.includes(node.id);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('summary')) setTimeout(() => recordReplay(true), 0);
+});
+let scrollTimer;
+window.addEventListener(
+  'scroll',
+  () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => recordReplay(), 120);
+  },
+  { passive: true }
+);
+
 function navigate(hash) {
   if (location.hash.slice(1) !== hash) {
     history.replaceState(
@@ -200,14 +247,38 @@ function navigate(hash) {
       ''
     );
     const next = new URL(location.href);
-    next.searchParams.delete('press');
+    for (const key of replayKeys) next.searchParams.delete(key);
     next.hash = hash;
     history.pushState({ inside: true }, '', next);
   }
   renderRoute();
 }
 
+function restoreCursor(fields) {
+  if (fields.has('t') && Number.isFinite(+fields.get('t'))) {
+    cursor = clamp(origin + Number(fields.get('t')), limit);
+    const index = Number(fields.get('event'));
+    selection = fields.has('event') && spans[index] ? index : undefined;
+  }
+  zoom = clamp(Number(fields.get('zoom')), 16) || 1;
+  zoom = Math.max(1, zoom);
+}
 function renderRoute(saved) {
+  routing = true;
+  if (dialog.open) dialog.close();
+  const fields = new URLSearchParams(location.search);
+  const rate = Number(fields.get('speed')) || 1;
+  $('speed').value = [0.25, 0.5, 1, 2, 4].includes(rate) ? rate + '×' : '1×';
+  restoreRun(saved);
+  restoreCursor(fields);
+  chart();
+  seek(cursor, selection, false);
+  restorePanels();
+  if (fields.has('inspect') && !$('inspect').hidden) $('inspect').click();
+  scrollTo(0, Number(fields.get('y')) || saved?.y || 0);
+  routing = false;
+}
+function restoreRun(saved) {
   const hash = location.hash.slice(1);
   const group = [...experiments].find(
     ([name, entries]) => hash === 'compare=' + encodeURIComponent(name) || entries.some((r) => r.id === hash)
@@ -225,10 +296,8 @@ function renderRoute(saved) {
     $('cases').parentElement.scrollTop = saved.casesTop;
     $('cases').parentElement.scrollLeft = saved.casesLeft;
     cursor = clamp(saved.cursor ?? cursor, limit);
-    selection = saved.selection;
-    seek(cursor, selection);
+    selection = saved.selection ?? selection;
   }
-  scrollTo(0, saved?.y || 0);
 }
 
 function selectGroup(name, id) {
@@ -392,7 +461,12 @@ const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const validId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const dialog = $('context');
 let selectedCall;
-dialog.onclose = () => $('parts').replaceChildren();
+dialog.onclose = () => {
+  if (!dialog.open) {
+    $('parts').replaceChildren();
+    recordReplay();
+  }
+};
 $('inspect').onclick = async () => {
   const call = selectedCall;
   if (run.masked || !local || !validId.test(call?.requestId)) return;
@@ -401,6 +475,7 @@ $('inspect').onclick = async () => {
   box.textContent = 'Loading request…';
   $('source').textContent = call.detail;
   dialog.showModal();
+  recordReplay(true);
   await loadBody(call, box, () => dialog.open && call === selectedCall);
 };
 async function loadBody(call, box, visible) {
@@ -456,7 +531,66 @@ function inspect(index) {
     : 'Select a row for its timing and details.';
 }
 
+export const el = (tag, parent, text, cls) => {
+  const node = make(tag, parent, text ?? '');
+  if (cls) node.className = cls;
+  return node;
+};
+let currentSample, available;
+function answerEvidence() {
+  const sample = run.firstSample && cursor < run.secondOriginMs ? run.firstSample : run.sample;
+  if (currentSample === sample) return;
+  currentSample = sample;
+  const target = $('answers');
+  target.replaceChildren();
+  if (!sample) return;
+  const saved = available?.steps?.[sample.step];
+  const checks = sample.checks;
+  const verdict = checks?.total ? checks.passed === checks.total : undefined;
+  const row = {
+    card: { correctness: verdict, beginner: saved?.review?.pass },
+    answer: saved?.answer,
+    reviews: saved?.review ? [saved.review] : [],
+    review: 'No independent visual review was recorded for this submission.',
+  };
+  readerExplanation(target, row);
+  const details = target.querySelector('details');
+  if (details) details.id = 'explanation';
+  readerCode(target, row, checkReason(sample));
+  if (!routing && details)
+    details.open = new URLSearchParams(location.search).get('open')?.split(',').includes(details.id) || false;
+}
+function checkReason(sample) {
+  const checks = sample.checks;
+  const score = checks?.total
+    ? checks.passed + ' / ' + checks.total + ' checks passed. '
+    : 'No code checks recorded. ';
+  const missing = sample.missing?.length ? 'Missing ' + sample.missing.join(', ') + '.' : '';
+  return score + (sample.finding || missing);
+}
+
+async function loadAnswers(item) {
+  available = undefined;
+  currentSample = undefined;
+  $('answers').replaceChildren();
+  if (item.masked || !item.video || !item.sample) return;
+  const url = new URL('answers.json', new URL(item.video, location.href));
+  if (url.origin !== location.origin) return;
+  try {
+    const response = await fetch(url, { mode: 'same-origin', cache: 'no-store', redirect: 'error' });
+    if (!response.ok) return;
+    const evidence = await response.json();
+    if (item !== run || evidence.run !== item.id) return;
+    available = evidence;
+    currentSample = undefined;
+    answerEvidence();
+  } catch {
+    // Older reports have only the embedded checks.
+  }
+}
+
 function draw() {
+  answerEvidence();
   $('time').textContent = secondsLabel(cursor - origin);
   $('position').textContent = 'Cursor   ' + secondsLabel(cursor - origin);
   for (const btn of $('presses').children)
@@ -486,18 +620,20 @@ function pause() {
   cancelAnimationFrame(request);
   $('play').textContent = '▶ Play';
 }
-function seek(t, selected) {
+function seek(t, selected, push = true) {
   pause();
   selection = selected;
   cursor = clamp(t, limit);
   if (video.readyState) video.currentTime = seconds(cursor);
   draw();
+  recordReplay(push);
 }
 function play() {
   if (!video.paused) {
     pause();
     cursor = clamp(video.currentTime * 1000 + offset, limit);
     draw();
+    recordReplay();
     return;
   }
   if (video.ended || cursor >= playbackEnd) seek(Math.max(origin, offset));
@@ -756,6 +892,7 @@ function describeRun(index) {
 function selectRun(index) {
   pause();
   run = runs[index];
+  void loadAnswers(run);
   describeRun(index);
   $('missing').hidden = true;
   $('play').disabled = true;
@@ -783,9 +920,7 @@ function selectRun(index) {
   renderEvidence();
   const at = new URLSearchParams(location.search).get('at');
   if (archive.length === 1 && at !== null) {
-    const index = spans.findIndex(
-      (s) => s.kind === 'model' && s.startMs === Number(at)
-    );
+    const index = spans.findIndex((s) => s.kind === 'model' && s.startMs === Number(at));
     if (index >= 0) {
       cursor = clamp(spans[index].startMs, limit);
       selection = index;
@@ -826,6 +961,7 @@ video.onended = () => {
   cursor = clamp(video.currentTime * 1000 + offset, limit);
   pause();
   draw();
+  recordReplay();
 };
 video.onerror = () => {
   $('missing').hidden = false;
@@ -835,22 +971,29 @@ video.onerror = () => {
 $('play').onclick = play;
 $('speed').onchange = () => {
   video.playbackRate = parseFloat($('speed').value);
+  recordReplay(true);
 };
-$('seek').oninput = (e) => seek(Number(e.target.value));
+video.ontimeupdate = () => {
+  if (!video.paused) recordReplay();
+};
+$('seek').oninput = (e) => seek(Number(e.target.value), undefined, false);
 $('prev').onclick = () => navigate(runs[$('runs').selectedIndex - 1].id);
 $('next').onclick = () => navigate(runs[$('runs').selectedIndex + 1].id);
 $('runs').onchange = (e) => navigate(runs[e.target.selectedIndex].id);
 $('zoomIn').onclick = () => {
   zoom = Math.min(16, zoom * 2);
   chart();
+  recordReplay(true);
 };
 $('zoomOut').onclick = () => {
   zoom = Math.max(1, zoom / 2);
   chart();
+  recordReplay(true);
 };
 $('fit').onclick = () => {
   zoom = 1;
   chart();
+  recordReplay(true);
 };
 window.addEventListener('keydown', (e) => {
   if (
@@ -877,7 +1020,7 @@ for (const zone of document.querySelectorAll('.scrub')) {
       e.preventDefault();
       let delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (e.deltaMode) delta *= e.deltaMode === 1 ? 16 : zone.clientWidth;
-      seek(cursor + (delta * limit) / (zoom * Math.max(400, width())));
+      seek(cursor + (delta * limit) / (zoom * Math.max(400, width())), undefined, false);
     },
     { passive: false }
   );
@@ -910,14 +1053,31 @@ for (const zone of document.querySelectorAll('.scrub')) {
       pointer.dragging = true;
       const ratio =
         zone.id === 'strip' ? -limit / Math.max(1, $('film').offsetWidth) : limit / (zone.clientWidth * zoom);
-      seek(pointer.at + (e.clientX - pointer.x) * ratio);
+      seek(pointer.at + (e.clientX - pointer.x) * ratio, undefined, false);
     }
   };
   zone.onlostpointercapture = () => {
     pointer = undefined;
   };
 }
-async function traceList() {
+function recordTrace(push) {
+  const url = new URL(location.href);
+  url.searchParams.set(
+    'open',
+    [...$('entries').children].flatMap((node, i) => (node.open ? [i] : [])).join(',') || 'none'
+  );
+  url.searchParams.set('y', String(Math.round(scrollY)));
+  if (url.href !== location.href) history[push ? 'pushState' : 'replaceState']({}, '', url);
+}
+function restoreTrace() {
+  const fields = new URLSearchParams(location.search);
+  const open = (fields.get('open') || '').split(',');
+  [...$('entries').children].forEach((node, i) => {
+    node.open = open.includes(String(i));
+  });
+  scrollTo(0, Number(fields.get('y')) || 0);
+}
+function traceList() {
   document.querySelector('main').hidden = true;
   $('events').hidden = false;
   const item = archive[0];
@@ -949,8 +1109,11 @@ async function traceList() {
   }
 }
 
-if (new URLSearchParams(location.search).has('trace') && archive.length === 1) void traceList();
-else {
+if (new URLSearchParams(location.search).has('trace') && archive.length === 1) {
+  traceList();
+  restoreTrace();
+  window.addEventListener('popstate', restoreTrace);
+} else {
   startArchive();
   new ResizeObserver(orient).observe($('frame'));
   new ResizeObserver(chart).observe($('track'));

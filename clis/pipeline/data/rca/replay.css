@@ -844,3 +844,19 @@ footer {
     font-size: 12px;
   }
 }
+#answers .answer-block {
+  margin: 12px 0;
+  padding: 14px 16px;
+  background: var(--panel);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#answers .change-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#answers h2 { margin: 0; font-size: 16px; }
+#answers h3 { font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+#answers .good, #answers summary { color: var(--accent); }
+#answers .bad { color: #ff998d; }
+#answers summary { cursor:pointer; padding: 10px 0; }
+#answers pre { max-width:100%; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--base); padding:12px; font:13px/1.5 var(--mono); border-radius:8px; }
+#answers p { margin: 8px 0; white-space: pre-wrap; }
+#answers .answer-verdict { padding-top:10px; border-top:1px solid var(--border); color:var(--muted); }

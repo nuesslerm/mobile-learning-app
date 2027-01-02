@@ -38,6 +38,11 @@ function urlFor(route, changes = {}) {
   for (const [key, value] of Object.entries({
     page: null,
     row: null,
+    y: null,
+    open: null,
+    t: null,
+    rate: null,
+    reader: null,
     ...changes,
   })) {
     if (value == null || value === '') url.searchParams.delete(key);
@@ -229,7 +234,7 @@ function route() {
     modes: outcomeView,
     sequences: outcomeView,
   };
-  if (Object.hasOwn(routes, view)) routes[view]();
+  if (Object.hasOwn(routes, view)) return routes[view]();
   else historyView();
 }
 function savePosition() {
@@ -242,9 +247,29 @@ function savePosition() {
     ''
   );
 }
-function resume() {
-  route();
-  if (view === 'answers' && history.state?.y == null)
+let generation = 0,
+  restoring = false;
+async function resume() {
+  const token = ++generation;
+  restoring = true;
+  await route();
+  if (token !== generation) return;
+  if (params.has('open')) {
+    const open = params.get('open').split(',');
+    dashboard.querySelectorAll('details').forEach((item, i) => {
+      item.open = open.includes(String(i));
+    });
+  }
+  const media = dashboard.querySelector('video');
+  if (media) {
+    const time = Number(params.get('t')) / 1000;
+    const rate = Number(params.get('rate'));
+    if (rate >= 0.25 && rate <= 4) media.playbackRate = rate;
+    if (time > 0 && Number.isFinite(time)) media.currentTime = time;
+  }
+  restoring = false;
+  if (params.has('y')) scrollTo(0, Number(params.get('y')) || 0);
+  else if (view === 'answers' && history.state?.y == null)
     main.querySelector('.detail-grid:last-of-type')?.scrollIntoView();
   else if (['sequences', 'modes'].includes(view) && history.state?.y == null)
     main.querySelector('.outcome-grid section:last-child')?.scrollIntoView();
@@ -253,13 +278,57 @@ function resume() {
     .querySelectorAll('.overflow')
     .forEach((a, i) => a.scrollTo(...(history.state?.offsets?.[i] || [0, 0])));
 }
+function syncLocation(push = false) {
+  if (restoring) return;
+  const url = new URL(location.href);
+  const fields = url.searchParams;
+  const panels = [...dashboard.querySelectorAll('details')];
+  if (panels.length)
+    fields.set('open', panels.flatMap((item, i) => (item.open ? [i] : [])).join(',') || 'none');
+  const media = dashboard.querySelector('video');
+  if (media) {
+    fields.set('t', String(Math.round(media.currentTime * 1000)));
+    fields.set('rate', String(media.playbackRate));
+  }
+  if (scrollY) fields.set('y', String(Math.round(scrollY)));
+  else fields.delete('y');
+  if (url.href !== location.href)
+    history[push ? 'pushState' : 'replaceState']({ ...history.state, y: scrollY }, '', url);
+}
+dashboard.addEventListener('click', (e) => {
+  const summary = e.target.closest('summary');
+  if (summary)
+    setTimeout(() => {
+      if (summary.isConnected) syncLocation(true);
+    }, 0);
+});
+for (const event of ['timeupdate', 'seeked', 'pause', 'ratechange'])
+  dashboard.addEventListener(
+    event,
+    (e) => {
+      if (e.target.tagName === 'VIDEO') syncLocation();
+    },
+    true
+  );
+let scrolling;
+window.addEventListener(
+  'scroll',
+  () => {
+    clearTimeout(scrolling);
+    const token = generation;
+    scrolling = setTimeout(() => {
+      if (token === generation) syncLocation();
+    }, 120);
+  },
+  { passive: true }
+);
 history.scrollRestoration = 'manual';
 dashboard.addEventListener('click', (event) => {
   const a = event.target.closest('a');
   if (!a || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
     return;
   savePosition();
-  if (a.pathname !== location.pathname) return;
+  if (a.origin !== location.origin || a.pathname !== location.pathname) return;
   event.preventDefault();
   visit(a.href);
 });
@@ -267,11 +336,11 @@ function visit(url) {
   savePosition();
   const keep = view === 'regressions' && new URL(url).searchParams.has('row');
   history.pushState({ ...(keep ? history.state : {}), inside: true }, '', url);
-  resume();
+  void resume();
   main?.querySelector('h1')?.focus({ preventScroll: true });
 }
 window.addEventListener('pagehide', savePosition);
-window.addEventListener('popstate', resume);
+window.addEventListener('popstate', () => void resume());
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) resume();
+  if (event.persisted) void resume();
 });
