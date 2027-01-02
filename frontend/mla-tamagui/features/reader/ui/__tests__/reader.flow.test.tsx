@@ -160,12 +160,14 @@ it('Given a complete solution, When adjusting the rendering, Then language, mini
   await app.tap('ReaderCloseHistory');
   expect(screen.queryByTestId('ReaderMap')).toBeNull();
   await app.tap('ReaderOptionsSettings');
+  expect(screen.getByTestId('Option-size').textContent).toContain('12 pt');
   await app.tap('Option-size');
   await app.tap('Value-size-18');
+  expect(screen.getByTestId('Option-size').textContent).toContain('18 pt');
   await app.tap('ReaderReset');
   expect(screen.getByText('Reset this tab?')).toBeTruthy();
   await app.tap('ReaderReset');
-  expect(screen.getByTestId('Option-size').textContent).toContain('11');
+  expect(screen.getByTestId('Option-size').textContent).toContain('12 pt');
   await app.tap('ReaderCloseHistory');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('END ALGORITHM');
 });
