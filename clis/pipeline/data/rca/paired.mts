@@ -86,12 +86,14 @@ function pairHref(opt) {
   const url = new URL('rca.html', location.href);
   url.searchParams.set('call', opt.row.id);
   url.searchParams.set('reader', opt.layout);
+  if(query.has('return')) url.searchParams.set('return',query.get('return'));
   return url;
 }
 
 function pairChoice(opt) {
   const url = new URL(location.href);
   url.hash = '';
+  for(const key of ['details','y','open','finding','event','t'])url.searchParams.delete(key);
   url.searchParams.set('beside', opt.row.id);
   url.searchParams.set('layout', opt.layout);
   url.searchParams.delete('clip');
@@ -263,6 +265,7 @@ export function displayPair(rows, pin) {
   const sides = [pairCard(grid, a, 'A'), pairCard(grid, b, 'B')];
   pairedMedia(clockBar, sides.map((side) => side.video).filter(Boolean));
   pairedWaterfalls(root, sides);
+  pairNavigation(root);
 }
 
 function pairCard(parent, opt, letter) {
@@ -715,4 +718,44 @@ async function gradedFrame(gallery, review, mode) {
   } catch {
     label.textContent += ' · frame unavailable or changed';
   }
+}
+
+function pairNavigation(root){
+  const sections=[...root.querySelectorAll('details')];
+  const restore=()=>{
+    const fields=new URLSearchParams(location.search);
+    const open=fields.get('details')?.split(',')||[];
+    sections.forEach((section,i)=>section.open=open.includes(String(i)));
+    const anchor=['#side-A','#side-B'].includes(location.hash)?root.querySelector(location.hash):null;
+    if(fields.has('y'))scrollTo(0,Number(fields.get('y'))||0);
+    else if(anchor)anchor.scrollIntoView();
+  };
+  const save=(push)=>{
+    const url=new URL(location.href);
+    const visible=sections.flatMap((section,i)=>section.open?[i]:[]);
+    if(visible.length)url.searchParams.set('details',visible.join(','));
+    else url.searchParams.delete('details');
+    if(scrollY)url.searchParams.set('y',String(Math.round(scrollY)));
+    else url.searchParams.delete('y');
+    if(url.href!==location.href)history[push?'pushState':'replaceState']({},'',url);
+  };
+  root.addEventListener('click',event=>{
+    if(event.target.closest('summary'))setTimeout(()=>save(true),0);
+    const jump=event.target.closest('.pair-nav a');
+    if(!jump||event.metaKey||event.ctrlKey)return;
+    event.preventDefault();
+    const url=new URL(location.href);
+    url.hash=jump.hash;
+    url.searchParams.delete('y');
+    history.pushState({},'',url);
+    restore();
+  });
+  let timer;
+  window.addEventListener('scroll',()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>save(false),120);
+  },{passive:true});
+  history.scrollRestoration='manual';
+  window.addEventListener('popstate',restore);
+  restore();
 }

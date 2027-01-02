@@ -225,6 +225,7 @@ function recordReplay(push = false) {
   if (zoom !== 1) fields.set('zoom', String(zoom));
   if (video.playbackRate !== 1) fields.set('speed', String(video.playbackRate));
   if (dialog.open) fields.set('inspect', '1');
+  saveClip(fields);
   fields.set(
     'open',
     [...document.querySelectorAll('details[open]')]
@@ -237,6 +238,10 @@ function recordReplay(push = false) {
     history[push ? 'pushState' : 'replaceState']({ inside: push || history.state?.inside }, '', url);
 }
 
+function saveClip(fields) {
+  const review=$('review-media').querySelector('video');
+  if (review?.readyState && !review.seeking) fields.set('clip',review.currentTime.toFixed(3));
+}
 function restorePanels() {
   const fields = new URLSearchParams(location.search);
   if (!fields.has('open')) return;
@@ -912,11 +917,12 @@ function describeRun(index) {
   parent.searchParams.set('after', groupName(run));
   parent.hash = 'tests';
   if (!run.sample?.experiment) parent.searchParams.set('journeys', '1');
-  $('back').href = catalog ? parent.href : run.report || 'report.html';
+  const destination=query.get('return');
+  const shared=destination && /^[?#]/.test(destination)?new URL('trends.html'+destination,location.href):null;
+  $('back').href = shared?.href || (catalog ? parent.href : run.report || 'report.html');
   $('back').onclick = (e) => {
     if (
-      history.state?.inside ||
-      (history.length > 1 && document.referrer.split('?')[0].endsWith('/trends.html'))
+      !history.state?.inside && (history.length > 1 && document.referrer.split('?')[0].endsWith('/trends.html'))
     ) {
       e.preventDefault();
       history.back();
@@ -1190,7 +1196,7 @@ function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
   const panel=$('trial');
   panel.replaceChildren();
   panel.hidden=false;
-  $('back').href='trends.html#history';
+  if(!query.has('return'))$('back').href='trends.html#history';
   $('status').className='';
   $('status').textContent=row.reused?'Reused result':'Experiment';
   $('eventsCount').textContent=spans.length+' events';
@@ -1251,7 +1257,8 @@ function showRendering(row,version){
     player.setAttribute('aria-label','Recorded Reader rendering');
     if(row.frames)player.poster=base+'-compact.png';
     player.onerror=()=>player.replaceWith(document.createTextNode('Reader recording unavailable.'));
-    const clip=Number(query.get('clip'));
+    const clip=Number(new URL(location.href).searchParams.get('clip'));
+    player.onpause=player.onseeked=()=>{if(player.isConnected&&!routing)recordReplay()};
     if(clip>0)player.onloadedmetadata=()=>{player.currentTime=Math.min(clip,player.duration)};
     player.src=base+'.mp4';
   }

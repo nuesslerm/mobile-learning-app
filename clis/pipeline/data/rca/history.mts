@@ -182,14 +182,19 @@ function benchHistoryRow(row, group) {
     benchmark: group.id,
     after: source === 'archive' ? groupName(tests[0].last) : null,
     before: null,
-    journeys: null,
+    journeys: params.get('journeys'),
     call: null,
     study: null,
     cause: null,
     scope: null,
   });
 }
+function otherJourneys(){
+  const journeys=recordings.filter(r=>!r.sample?.experiment).map(r=>({...r,sample:{...r.sample,experiment:'Reader journeys',task:r.sample?.task||r.title}}));
+  return benchmarkIndex(journeys,[],observations);
+}
 export async function loadBenchmarks() {
+  if(params.has('journeys') && ['history','tests'].includes(view))return {index:otherJourneys()};
   let studies = [];
   try {
     studies = await readStudies();
@@ -224,7 +229,7 @@ function historyHeader(index, items) {
     ? day.format(Math.min(...days)) + ' – ' + day.format(Math.max(...days))
     : '';
   const actions = heading(
-    'Benchmark history',
+    params.has('journeys')?'Other Reader journeys':'Benchmark history',
     [
       plural(items.length, 'benchmark'),
       plural(tests.length, 'test'),
@@ -247,7 +252,7 @@ function historyHeader(index, items) {
   filterBar(index);
 }
 export async function historyView() {
-  if (params.has('journeys')) return journeyView();
+
   const token = generation;
   const { index, error } = await loadBenchmarks();
   if (token !== generation) return;
@@ -282,8 +287,9 @@ export async function historyView() {
   );
   const nav = el('div', main, null, 'bench-related');
   if (named.length) go(nav, 'Benchmark results', 'revisions');
-  if (benchmarkNames.length > named.length)
+  if (!params.has('journeys') && benchmarkNames.length > named.length)
     go(nav, 'Other Reader journeys', 'history', { journeys: 1 });
+  if(params.has('journeys'))go(nav,'Benchmark history','history',{journeys:null,benchmark:null});
   if (index.some((g) => g.source === 'study')) {
     go(nav, 'Compare settings', 'experiments', { study: 'custom', call: null });
     go(nav, 'Investigations', 'experiments', {
@@ -355,13 +361,13 @@ export async function testView() {
   const { index, error } = await loadBenchmarks();
   if (token !== generation) return;
   const id = params.get('benchmark');
-  const g = index.find((item) =>
+  const g = (id ? index : [...index,...otherJourneys()]).find((item) =>
     id
       ? item.id === id
       : item.source === 'archive' && groupName(item.tests[0].last) === selected
   );
   if (!g) {
-    if (!id && testsByGroup.has(selected)) return journeyTests();
+
     shell('Reader benchmarks');
     heading(
       'Benchmark unavailable',
