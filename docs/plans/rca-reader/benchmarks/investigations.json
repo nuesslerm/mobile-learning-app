@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "03aadf87f306e0f2fdc6e68185d733a3bc7de13d454425fe81b35d20821e349c",
+      "receipt": "b006eda3-83dc-476e-99dd-b70991fdb699",
+      "outputHash": "54b47cbe20d24b72f9c0652b964347aaa5638e74e26b34b83e215c7d8f49fd6e",
+      "frames": {
+        "compact": "bf0d4bfccf1b5f06b9e2272f68a61d35bf0fc604afe47db1baedb7ac79143282",
+        "expanded": "f28404b987c4ce9c3df7f1d42328bc2d54af681e68e461ba36b7a5babfe6e3f4"
+      },
+      "layout": "original",
+      "check": "Explanation",
+      "point": 0,
+      "claim": "The diagram leaves out the default when type is omitted.",
+      "assessment": "Confirmed in the compact frame. Its two paths cover a name string and a module, leaving the object with no type unexplained.",
+      "diagnosis": "The example uses a Python data model to teach a JavaScript call. The learner needs the actual call and the omitted-type case.",
+      "change": "Show the JavaScript constructor call and add a third diagram row for omitted type.",
+      "after": {
+        "id": "067831dd3e005c77005cee1e3688191729b1437c29fe32546439849adcfc5351",
+        "receipt": "bb33322a-d6c2-4a5d-b67e-7a8b7282f0c0",
+        "outputHash": "e35062bb7d6e00d3a16d1607b6a237826f4c460432d2c781ca7388acada622d2",
+        "frames": {
+          "compact": "64bbc0ee893c8b98b6d2aca866509f392471fe2cc7ca0e6b74c3d89fbc5a884f",
+          "expanded": "52405259beae1a34ab621939713622b32554715c8d9cfc753feb111edd3af9db"
+        },
+        "layout": "original"
+      },
+      "evidence": "The later compact view shows all three paths and an actual constructor call. The code still meets all nine requirements. The reviewer still wanted more detail on credential modes.",
+      "disposition": "Fixed for this input",
+      "reviewer": "Independent frame review · Codex"
+    },
+    {
+      "id": "7d5739dadd98d3232f24bd2747991c90ec82d3d64d611dc9f30a7da2a98d4858",
+      "receipt": "10034104-1631-4327-893f-6c4ab4d20ca7",
+      "outputHash": "ebff82ae8d48f4bb31857dc15afad81f468706e82b3f114898f33292700e8e82",
+      "frames": {
+        "compact": "7acf59a25526054f47b8419d47850ce0d347daa5bff18a93e2a80e8538de4a18",
+        "expanded": "25acebf2ebb88de53024ebb9c17dab3b0f4b5a67ad242b4b59f53b2ad0c2e391"
+      },
+      "layout": "original",
+      "check": "Explanation",
+      "point": 0,
+      "claim": "Does the name string in the diagram contradict the name field in the code?",
+      "assessment": "The two forms are compatible. The submitted model accepts a string or an options record. Only the record in this example supplies a module type.",
+      "diagnosis": "The diagram does show the omitted type default. The credentials label has no meaning in the compact frame and the last bullet is partially hidden.",
+      "evidence": "Compare the three rows in compact view with the cookie and origin explanation in expanded view. The recorded rejection combines a disputed contradiction with a real readability issue.",
+      "disposition": "Unresolved · compact explanation",
+      "reviewer": "Independent frame review · Codex"
+    },
+    {
+      "id": "review-control",
+      "layout": "original",
+      "outputHash": "synthetic-sum-mismatch",
+      "check": "Consistency",
+      "reviewer": "Independent arithmetic check · synthetic control",
+      "claim": "The explanation describes addition but the function multiplies.",
+      "assessment": "Confirmed. For 2 and 3, addition gives 5. The submitted function returns 6.",
+      "diagnosis": "The example agrees with the wrong operator and contradicts the stated operation.",
+      "evidence": "Compare the first sentence with the return statement and the failed second test.",
+      "disposition": "Unresolved · synthetic contradiction"
+    }
+  ]
+}

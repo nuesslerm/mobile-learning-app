@@ -497,3 +497,222 @@ function pairedWaterfalls(root, sides) {
     }
   }
 }
+export function investigationMatches(record, row, layout) {
+  return (
+    !!record &&
+    record.id === row.id &&
+    record.layout === layout &&
+    record.receipt === row.receipt &&
+    !!record.outputHash &&
+    record.outputHash === row.outputHash
+  );
+}
+
+export function checkedRepair(finding, row, rows) {
+  const follow = rows.find((candidate) => candidate.id === finding.after?.id);
+  if (
+    !follow ||
+    !investigationMatches(finding.after, follow, 'original') ||
+    !sameSubmission(row, follow)
+  )
+    return;
+  return follow;
+}
+
+export function checkRegression(before, after) {
+  const describe = (a, b) =>
+    a == null || b == null
+      ? 'Unknown'
+      : a === b
+        ? a
+          ? 'Still passing'
+          : 'Still failing'
+        : b
+          ? 'Recovered'
+          : 'Regressed';
+  return ['correctness', 'beginner', 'consistency']
+    .map(
+      (key, i) =>
+        ['Code', 'Explanation', 'Agreement'][i] +
+        ' · ' +
+        describe(before.card[key], after.card[key])
+    )
+    .join('  /  ');
+}
+
+export async function reviewFile() {
+  try {
+    const response = await fetch('investigations.json', {
+      cache: 'no-store',
+      redirect: 'error',
+      mode: 'same-origin',
+    });
+    if (!response.ok) return [];
+    const file = await response.json();
+    return file.version === 1 && Array.isArray(file.items) ? file.items : [];
+  } catch {
+    return [];
+  }
+}
+
+export function evidencePanel(row, layout, notes, rows) {
+  const box = $('investigation');
+  box.replaceChildren();
+  const failed = Object.entries(benchmarkChecks(row))
+    .filter(([, value]) => value === false)
+    .map(([name]) => name);
+  const items = notes.filter((n) => investigationMatches(n, row, layout));
+  const sources = notes.filter((n) =>
+    investigationMatches(n.after, row, layout)
+  );
+  box.hidden = !(failed.length || items.length || sources.length);
+  if (box.hidden) return;
+  el(
+    'summary',
+    box,
+    failed.length
+      ? 'Investigate · ' + failed.join(' and ')
+      : 'Investigation history'
+  );
+  const requested = query.get('finding');
+  if (requested && !query.has('open')) box.open = true;
+  const grid = el('div', box, null, 'review-grid');
+  const content = el('div', grid);
+  if (failed.length > 1) findingLinks(content, failed);
+  showFindings(content, failed, requested, items, row, rows);
+  const review = items.find((n) => n.frames);
+  if (row.frames && review && validId.test(row.receipt)) {
+    const gallery = el('div', grid, null, 'proof-frames');
+    for (const mode of ['compact', 'expanded'])
+      void gradedFrame(gallery, review, mode);
+  }
+  for (const source of sources) {
+    const before = rows.find((r) =>
+      investigationMatches(source, r, 'original')
+    );
+    if (!before || !sameSubmission(before, row)) continue;
+    el('p', box, source.change);
+    el('a', box, 'Review the original finding').href =
+      pairHref({ row: before, layout: 'original' }) +
+      '&finding=' +
+      encodeURIComponent(source.check);
+  }
+}
+
+function renderDiagnosis(box, row, note, rows) {
+  el('strong', box, note.disposition || 'Unresolved');
+  for (const [label, text] of [
+    ['Disputed claim', note.claim],
+    [note.reviewer, note.assessment],
+    ['Diagnosis', note.diagnosis],
+    ['Evidence', note.evidence],
+    ['Change', note.change],
+  ]) {
+    if (!text) continue;
+    el('h3', box, label);
+    el('p', box, text);
+  }
+  if (note.after) {
+    const after = checkedRepair(note, row, rows);
+    if (after) {
+      el('p', box, checkRegression(row, after), 'regression');
+      const links = el('nav', box);
+      const next = pairHref({ row: after, layout: 'original' });
+      el('a', links, 'After replay').href = next;
+      const both = pairHref({ row, layout: 'original' });
+      both.searchParams.set('beside', after.id);
+      both.searchParams.set('layout', 'original');
+      el('a', links, 'Before and after').href = both;
+    } else el('p', box, 'Matched repair unavailable in this report.');
+  }
+  const jump = el('nav', box);
+  if (note.point != null && row.clip) {
+    const link = el('a', jump, 'Review clip · ' + note.point + ' s');
+    const url = new URL(location.href);
+    url.searchParams.set('clip', note.point);
+    url.searchParams.delete('y');
+    url.hash = 'review-media';
+    link.href = url;
+    link.onclick = (e) => {
+      if (e.metaKey || e.ctrlKey) return;
+      const media = $('review-media').querySelector('video');
+      if (!media) return;
+      e.preventDefault();
+      media.pause();
+      media.currentTime = note.point;
+      history.pushState({ inside: true }, '', url);
+      media.scrollIntoView({ block: 'center' });
+    };
+  }
+  const answer = el('a', jump, 'Inspect answer');
+  answer.href = '#answers';
+  if (row.frames) {
+    const link = el('a', jump, 'Graded frames');
+    link.href = '#review-frames';
+  }
+}
+
+function showFindings(box, failed, requested, items, row, rows) {
+  for (const name of failed) {
+    if (requested && failed.includes(requested) && name !== requested) continue;
+    const finding = items.find((n) => n.check === name);
+    const original =
+      name === 'Explanation'
+        ? row.reviews?.[0]?.reason || row.review
+        : name === 'Code'
+          ? studyCodeReason(row)
+          : row.agreementReason;
+    el('h3', box, name + ' · original assessment');
+    el('p', box, original || 'No assessment text recorded.');
+    if (finding) renderDiagnosis(box, row, finding, rows);
+    else el('p', box, 'Unresolved · No independent investigation recorded.');
+  }
+}
+
+function findingLinks(box, failed) {
+  const links = el('nav', box);
+  for (const name of failed) {
+    const link = el('a', links, name + ' evidence');
+    const url = new URL(location.href);
+    url.searchParams.set('finding', name);
+    url.searchParams.delete('y');
+    url.searchParams.delete('open');
+    link.href = url;
+  }
+}
+async function gradedFrame(gallery, review, mode) {
+  const figure = el('figure', gallery);
+  const label = el(
+    'figcaption',
+    figure,
+    mode === 'compact' ? 'Compact' : 'Expanded'
+  );
+  const src = 'clips/' + review.receipt + '-' + mode + '.png';
+  try {
+    const response = await fetch(src, {
+      mode: 'same-origin',
+      redirect: 'error',
+    });
+    if (!response.ok) throw Error('Missing frame');
+    const blob = await response.blob();
+    const digest = new Uint8Array(
+      await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+    );
+    if (
+      Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') !==
+      review.frames[mode]
+    )
+      throw Error('Changed frame');
+    const link = el('a', figure);
+    link.href = src;
+    const image = el('img', link);
+    image.alt = 'Reviewed ' + mode + ' frame';
+    const url = URL.createObjectURL(blob);
+    image.onload = image.onerror = () => URL.revokeObjectURL(url);
+    image.src = url;
+    await image.decode();
+    label.textContent += ' · verified frame';
+  } catch {
+    label.textContent += ' · frame unavailable or changed';
+  }
+}

@@ -3,6 +3,8 @@
   "rows": [{
     "id": "review-control",
     "phase": "control",
+    "agreementReason": "Synthetic control. The answer says add but the function multiplies.",
+    "outputHash": "synthetic-sum-mismatch",
     "task": "sum",
     "model": "Test solver",
     "effort": "low",
@@ -12,7 +14,7 @@
     "state": "complete",
     "first": 240,
     "codeAvailableMs": 650,
-    "card": {"step": 2, "completionMs": 1200, "correctness": false, "beginner": false},
+    "card": {"step": 2, "completionMs": 1200, "consistency": false, "correctness": false, "beginner": false},
     "checks": [true, false],
     "answer": {
       "explanation": {"Answer": "Add the numbers.", "Example": "2 + 3 = 6"},

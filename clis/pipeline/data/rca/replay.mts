@@ -2,13 +2,14 @@
 const $ = (id) => document.getElementById(id);
 const archive = JSON.parse($('data').textContent);
 const query = new URLSearchParams(location.search);
-let pairedRows;
+let pairedRows, findings;
 if (query.has('call')) {
   try {
     const response = await fetch('experiments.json', {cache:'no-store',redirect:'error',mode:'same-origin'});
     if (!response.ok) throw Error('Experiment export unavailable.');
     const { rows } = await response.json();
     pairedRows = rows;
+    findings = await reviewFile();
     const item = rows.find(row=>row.id === query.get('call'));
     if (!item) throw Error('Invocation unavailable in this report.');
     if (item.run && !item.clip && archive.some(r=>r.id===item.run)) {
@@ -302,7 +303,11 @@ function renderRoute(saved) {
   seek(cursor, selection, false);
   restorePanels();
   if (fields.has('inspect') && !$('inspect').hidden) $('inspect').click();
-  scrollTo(0, Number(fields.get('y')) || saved?.y || 0);
+  const target=fields.has('call') && ['#review-media','#review-frames','#answers'].includes(location.hash) ? $(location.hash.slice(1)) : null;
+  if (target?.tagName==='DETAILS') target.open=true;
+  if (target) target.scrollIntoView();
+  else if (fields.has('finding')&&!fields.has('y')&&$('investigation').open) $('investigation').scrollIntoView();
+  else scrollTo(0, Number(fields.get('y')) || saved?.y || 0);
   routing = false;
 }
 function restoreRun(saved) {
@@ -1226,6 +1231,7 @@ function renderTrial({row,version,meta,model,hasUpdated,hasPreview}) {
   link.searchParams.set('beside','nearest');
   aside.href=link;
   showRendering(row,version);
+  evidencePanel(row,version,findings,pairedRows);
 }
 
 function showRendering(row,version){
@@ -1245,6 +1251,8 @@ function showRendering(row,version){
     player.setAttribute('aria-label','Recorded Reader rendering');
     if(row.frames)player.poster=base+'-compact.png';
     player.onerror=()=>player.replaceWith(document.createTextNode('Reader recording unavailable.'));
+    const clip=Number(query.get('clip'));
+    if(clip>0)player.onloadedmetadata=()=>{player.currentTime=Math.min(clip,player.duration)};
     player.src=base+'.mp4';
   }
   make('p',area,'Recorded after generation. The waterfall measures the model call separately.');

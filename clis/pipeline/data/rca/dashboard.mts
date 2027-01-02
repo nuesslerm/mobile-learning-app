@@ -54,7 +54,7 @@ function urlFor(route, changes = {}) {
 }
 function experimentLink(url) {
   const target = new URL('rca.html', url);
-  for (const key of ['call','reader','t','rate','y','open']) {
+  for (const key of ['call','reader','t','rate','y','open','finding']) {
     if(url.searchParams.has(key)) target.searchParams.set(key,url.searchParams.get(key));
   }
   return target.href;

@@ -255,7 +255,7 @@ function reviewResult(row, { group, test }, check) {
     reasons.push(studyCodeReason(r));
   const cell = benchCell(row, label, reasons.join(' '), cls);
   cell.classList.add('review-reason');
-  testReplay(el('td', row), test, r);
+  testReplay(el('td', row), test, r, check==='all'?undefined:check);
 }
 function orderedResults(groups) {
   return groups

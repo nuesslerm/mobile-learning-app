@@ -292,7 +292,7 @@ export async function historyView() {
     });
   }
 }
-export function testReplay(td, t, s) {
+export function testReplay(td, t, s, check) {
   const title = t.steps.length > 1 ? step(s.sample || s.card) : 'Replay';
   if (s.sample) {
     if (!s.available && s !== t.last) return;
@@ -305,6 +305,7 @@ export function testReplay(td, t, s) {
       'experiments',
       {
         call: s.id,
+        finding: check || Object.keys(benchmarkChecks(s)).find(k=>benchmarkChecks(s)[k]===false),
         reader: 'original',
         study: null,
         candidate: null,

@@ -56,3 +56,57 @@ test('Given linked settings, when changing model and then reasoning, then minimi
   assert.equal(nearestPair(options, next, 'Layout', 'preview').row.id, 'b');
   assert.equal(nearestPair(options, next, 'Speed', 'Fast'), undefined);
 });
+import {
+  checkRegression,
+  checkedRepair,
+  investigationMatches,
+} from './paired.mts';
+
+test('Given a disputed frame, when changing rendering, receipt or content, then never transfer the assessment', () => {
+  const record = {
+    id: 'a',
+    layout: 'original',
+    receipt: 'r',
+    outputHash: 'hash',
+  };
+  assert.equal(investigationMatches(record, record, 'original'), true);
+  assert.equal(investigationMatches(record, record, 'preview'), false);
+  assert.equal(
+    investigationMatches(record, { ...record, receipt: 'other' }, 'original'),
+    false
+  );
+  assert.equal(
+    investigationMatches(
+      record,
+      { ...record, outputHash: 'other' },
+      'original'
+    ),
+    false
+  );
+});
+
+test('Given a repair, when checking regression, then require a matched submission and show losses and unknown outcomes', () => {
+  const before = {
+    ...pinned,
+    card: { step: 2, beginner: false, correctness: true },
+  };
+  const after = {
+    ...before,
+    id: 'next',
+    receipt: 'r',
+    outputHash: 'hash',
+    layout: 'original',
+    card: { step: 2, beginner: true, correctness: false },
+  };
+  assert.equal(checkedRepair({ after }, before, [after]), after);
+  assert.equal(
+    checkedRepair({ after }, before, [
+      { ...after, history: ['wrong', 'second'] },
+    ]),
+    undefined
+  );
+  assert.equal(
+    checkRegression(before, after),
+    'Code · Regressed  /  Explanation · Recovered  /  Agreement · Unknown'
+  );
+});
