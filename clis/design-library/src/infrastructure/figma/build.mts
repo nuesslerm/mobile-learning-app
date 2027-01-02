@@ -192,6 +192,26 @@ function arrange(node: CanvasNode, tree: Tree, path: string, run: Run): void {
   run.report.placed.push(`${path} ${off}`);
 }
 
+// A placed box holding one thing becomes a column around it, its room as padding. False where it stands outside.
+function stand(frame: Frame, kid: CanvasNode, filled: boolean): boolean {
+  // An inline box is shorter than the line of text it holds: it takes the line's room, and the text stays put.
+  const over = -kid.y;
+  if (kid.type === 'TEXT' && over > 1 && Math.abs(kid.height - frame.height - 2 * over) <= 1 && frame.parent?.layoutMode === 'NONE') {
+    frame.resize(frame.width, kid.height);
+    [frame.y, kid.y] = [frame.y - over, 0];
+  }
+  const [top, left] = [kid.y, kid.x];
+  const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
+  // A line box a fraction of a point taller than its frame is the canvas rounding the line up.
+  if (Math.min(top, left, bottom) < -1) return false;
+  frame.layoutMode = 'VERTICAL';
+  frame.itemSpacing = 0;
+  [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = [top, right, bottom, left].map((side) => Math.max(0, side));
+  // Centred only where both sides are the same, so that centring moves nothing.
+  frame.counterAxisAlignItems = !filled && Math.abs(left - right) < 0.4 ? 'CENTER' : 'MIN';
+  return true;
+}
+
 // Sizes a chain of boxes, innermost first, to the one text they hold: every box hugs it both ways, or, filled, keeps its
 // width and grows down. False, with all put back, where that moves the text off the device pixels it was drawn on.
 function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
@@ -209,26 +229,10 @@ function grow(nodes: CanvasNode[], filled: boolean, run: Run): boolean {
   };
   const before = seen();
   let fits = true;
-  for (let at = frames.length - 1; at >= 0 && fits; at -= 1) {
+  for (let at = frames.length - 1; at >= 0; at -= 1) {
     const [frame, kid] = [frames[at], nodes[at + 1]];
-    if (frame.layoutMode === 'NONE') {
-      // An inline box is shorter than the line of text it holds: it takes the line's room, and the text stays put.
-      const over = -kid.y;
-      if (kid.type === 'TEXT' && over > 1 && Math.abs(kid.height - frame.height - 2 * over) <= 1 && frame.parent?.layoutMode === 'NONE') {
-        frame.resize(frame.width, kid.height);
-        [frame.y, kid.y] = [frame.y - over, 0];
-      }
-      const [top, left] = [kid.y, kid.x];
-      const [bottom, right] = [frame.height - top - kid.height, frame.width - left - kid.width];
-      // A line box a fraction of a point taller than its frame is the canvas rounding the line up.
-      fits = Math.min(top, left, bottom) >= -1;
-      if (!fits) break;
-      frame.layoutMode = 'VERTICAL';
-      frame.itemSpacing = 0;
-      [frame.paddingTop, frame.paddingRight, frame.paddingBottom, frame.paddingLeft] = [top, right, bottom, left].map((side) => Math.max(0, side));
-      // Centred only where both sides are the same, so that centring moves nothing.
-      frame.counterAxisAlignItems = !filled && Math.abs(left - right) < 0.4 ? 'CENTER' : 'MIN';
-    }
+    fits = frame.layoutMode !== 'NONE' || stand(frame, kid, filled);
+    if (!fits) break;
     const down = frame.layoutMode === 'VERTICAL';
     const { width, height } = frame;
     // The paddings hold the border already, so a hugging box that counted the stroke too would be wider than drawn.
