@@ -4,7 +4,7 @@ import { Icon, PlacedText } from '@lib/skin/ui';
 
 import { useReader } from '../state/useCases';
 import { useJournal } from '../state/useJournal';
-import { Capture } from './Capture';
+import { Capture, PairButton } from './Capture';
 import { Glass } from './GlassMenu';
 import { Sending } from './Status';
 import { useScreen } from './useScreen';
@@ -14,7 +14,7 @@ export function ReaderScreen() {
   const { chat } = useReader();
   const session = useJournal();
   const { right, bottom } = useScreen();
-  const [capture, show] = useState(false);
+  const [capture, show] = useState<'new' | 'pair'>();
   if (session.answer) return <Workspace session={session} answer={session.answer} chat={chat} />;
   return (
     <View style={styles.screen} testID="LandscapeReader">
@@ -26,27 +26,31 @@ export function ReaderScreen() {
           session={session}
           close={() => {
             session.dismissMessage();
-            show(false);
+            show(undefined);
           }}
-          reset={() => show(false)}
+          reset={() => show(undefined)}
           chat={chat}
           mode="new"
+          startPairing={capture === 'pair'}
         />
       ) : (
-        <Pressable
-          testID="ReaderStart"
-          accessibilityRole="button"
-          accessibilityLabel="New problem"
-          onPress={() => show(true)}
-          style={[styles.actions, { bottom, right }]}
-        >
-          <PlacedText style={styles.hint}>Tap + to start a new problem →</PlacedText>
-          <Glass>
-            <View style={styles.button}>
-              <Icon name="plus" color="#84e6d1" size={25} />
-            </View>
-          </Glass>
-        </Pressable>
+        <View style={[styles.actions, { bottom, right }]}>
+          <PairButton paired={session.paired} open={() => show('pair')} />
+          <Pressable
+            testID="ReaderStart"
+            accessibilityRole="button"
+            accessibilityLabel="New problem"
+            onPress={() => show('new')}
+            style={styles.start}
+          >
+            {session.paired && <PlacedText style={styles.hint}>Tap + to start a new problem →</PlacedText>}
+            <Glass>
+              <View style={styles.button}>
+                <Icon name="plus" color="#84e6d1" size={25} />
+              </View>
+            </Glass>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -60,6 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
   },
+  start: { flexDirection: 'row', alignItems: 'center' },
   hint: { lineHeight: 44, color: '#b4c3d7', fontSize: 16, fontWeight: '500', marginRight: 12 },
   button: {
     width: 44,

@@ -2,6 +2,7 @@ import { audioFormat, cacheImage, discard, readBytes, saveMedia } from './media'
 import { readerSocket } from './socket';
 import type { OpenProblems } from '../domain/ports';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { tracedFetchInternal } from '@lib/tracing';
 import { Logger } from '@lib/logging';
 import { applyEvent, snapshot, type Submission, type Snapshot } from '../domain/problems';
 
@@ -29,7 +30,20 @@ async function prepare(input: Submission) {
   return { ...input, sources };
 }
 
-export const openProblems: OpenProblems = (pair, receive, warning, progress) => {
+async function serverVersion(url: string) {
+  try {
+    const response = await tracedFetchInternal(url + '/health', { method: 'GET' });
+    if (!response.ok) return '';
+    const { commit, reader } = await response.json();
+    const version = /^[a-f0-9]{7,40}$/.test(commit) ? commit.slice(0, 9) : 'unversioned';
+    return ['RCA ' + version, reader?.model, reader?.effort].filter(Boolean).join(' · ');
+  } catch (error) {
+    Logger.withError(error).warn('reader.version_unavailable');
+    return '';
+  }
+}
+
+export const openProblems: OpenProblems = (pair, receive, warning, progress, offline, deployment) => {
   const key = 'reader.outbox.v2.' + pair.scope;
   let live = true;
   let state: Snapshot | undefined;
@@ -187,6 +201,11 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
     let subscription: number;
     current.onopen = () => {
       subscription = send('problem.subscribe', {});
+      if (deployment) {
+        void serverVersion(pair.url).then((label) => {
+          if (live && current === socket && current.readyState === 1) deployment(label);
+        });
+      }
     };
     current.onmessage = ({ data }) => {
       if (!live || current !== socket) return;
@@ -218,6 +237,7 @@ export const openProblems: OpenProblems = (pair, receive, warning, progress) => 
     current.onclose = () => {
       if (!live || socket !== current) return;
       files.clear();
+      offline?.();
       if (queue.length) progress?.('offline');
       transcribing = false;
       state = undefined;

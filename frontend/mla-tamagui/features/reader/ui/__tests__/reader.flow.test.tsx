@@ -19,7 +19,10 @@ it.each([
   ['reader only', isolated],
 ] as const)('Given %s, When opening /reader, Then the learner starts a blank problem', async (_, app) => {
   const session = await app.render('/reader');
-  expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Tap +');
+  expect((await screen.findByTestId('LandscapeReader')).textContent).toContain('Connect to RCA');
+  await session.tap('ReaderOpenPair');
+  expect(screen.getByTestId('ReaderAddress')).toBeTruthy();
+  await session.tap('ReaderCaptureBack');
   expect(screen.queryByTestId('ReaderExplanation')).toBeNull();
   await session.tap('ReaderStart');
   expect(screen.getByTestId('ReaderPair')).toBeTruthy();
@@ -36,6 +39,9 @@ it.each([
   await session.tap('ReaderToggle');
   expect(screen.getByTestId('ReaderToggle').getAttribute('aria-label')).toBe('Open explanation');
   expect(screen.getByTestId('ReaderCode-find').textContent).toContain('return hits');
+  await session.tap('ReaderOpenPair');
+  expect(screen.getByTestId('ReaderAddress')).toBeTruthy();
+  await session.tap('ReaderCaptureBack');
   await session.tap('ReaderToggle');
   expect(screen.getByTestId('ReaderExplanation').textContent).toContain('Two paths reach cog');
 });

@@ -95,3 +95,16 @@ it('Given a narrow native History row, when wrapping Word Break then every right
     'dp[0]=true,dp[i]=⋁0≤j<i(dp[j]∧(s[j:i]∈wordDict))'
   );
 });
+
+it('Given a full-width equation, when showing its key then only the symbols render again', async () => {
+  const { mathDocument } = await import('../mathDocument');
+  const html = mathDocument({
+    expression: 'x=1',
+    fallback: 'x = 1',
+    symbols: [{ expression: 'x', meaning: 'index', label: 'x' }],
+    termsOnly: true,
+  });
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  expect(page.querySelector('header')).toBeNull();
+  expect(page.querySelector('section')?.textContent).toContain('index');
+});

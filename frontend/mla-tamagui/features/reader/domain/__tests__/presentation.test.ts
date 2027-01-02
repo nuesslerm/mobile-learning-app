@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cues, notation, illustration, labelledPath, sourcePreview } from '../presentation';
+import { cues, nestingExample, notation, illustration, labelledPath, sourcePreview } from '../presentation';
 import { parseStream } from '../problems';
 
 it('Given a long flight problem, when folded, then show the goal, the single coupon and the rounding rule', () => {
@@ -136,4 +136,27 @@ it('Given a paid fare, when a route uses a mapping arrow, then show its price ch
 
 it('Given a nesting trace in a typewriter font, when math falls back to text, then only the brackets and result remain', () => {
   expect(notation(String.raw`$$\texttt{((()))} \to -1$$`)).toBe('((())) → -1');
+});
+
+it('Given archived nesting examples, when the trace crosses its limit, then highlight only the first excess depth', () => {
+  const lines = ['Illustration, limit = 2:\n\n(()) → d: 1,2,1,0 → peak  2\n\n((())) → d: 1,2,3 > 2 → -1'];
+  expect(nestingExample(lines)).toEqual({
+    limit: 2,
+    traces: [
+      { brackets: '(())', depths: [1, 2, 1, 0], over: false },
+      { brackets: '((()))', depths: [1, 2, 3], over: true },
+    ],
+  });
+  for (const change of ['1,3,1,0', '1,2,1', '1,2,1,0,0']) {
+    expect(nestingExample([lines[0].replace('1,2,1,0', change)])).toBeUndefined();
+  }
+  expect(nestingExample([lines[0].replace('peak  2', 'peak 3')])).toBeUndefined();
+  expect(nestingExample([lines[0].replace('> 2', '> 3')])).toBeUndefined();
+});
+
+it('Given a piecewise expression, when typesetting cannot fit then both cases stay readable', () => {
+  const text = notation(String.raw`$i=\begin{cases}0 & \text{if even}\\-1 & \text{otherwise}\end{cases}$`);
+  expect(text).toContain('if even');
+  expect(text).toContain('otherwise');
+  expect(text).not.toMatch(/cases|&|\\/);
 });

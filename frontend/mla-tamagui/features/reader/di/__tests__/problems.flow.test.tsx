@@ -95,7 +95,7 @@ it('Given an empty cache, When RCA pauses mid-sentence and mid-function, Then th
   const incomplete = { ...fixed, base_complete: true, missing: ['Example'] };
   act(() => send({ seq: 5, selected: fixed.id, answers: [done, reply, failed, incomplete] }));
   expect(screen.getByTestId('ReaderCode').textContent).toContain('yield i');
-  expect(screen.getByTestId('ReaderStatus').textContent).toContain('Retry');
+  expect(screen.getByTestId('ReaderRetry').textContent).toContain('Retry');
   const preserved: RemoteAnswer = {
     ...fixed,
     status: 'failed',
@@ -363,4 +363,48 @@ it('Given an open demo, When pairing with an empty server, Then the answer stays
   expect(submitted[0].parent).toBeUndefined();
   expect(submitted[0].sources[0].text).toContain('def find');
   expect(submitted[0].sources[1].text).toBe('Why is this shortest?');
+});
+
+it('Given one invitation, when disconnecting and reconnecting, then Reader reuses the saved pairing and waits for a new snapshot', async () => {
+  let opened = 0;
+  let closed = 0;
+  let invitations = 0;
+  const openProblems: OpenProblems = (pair, receive, _warning, _progress, _offline, deployment) => {
+    deployment?.('RCA ab1234567 · claude-sonnet-5-5 · medium');
+    expect(pair.token).toBe('stored');
+    opened++;
+    receive({ seq: opened, selected: null, answers: [] });
+    return { close: () => { closed++; }, select() {}, retry() {}, submit: async () => undefined };
+  };
+  const reader = {
+    restore: async () => undefined,
+    clipboard: async () => 'https://reader.invalid\none-use',
+    connect: async (url: string, code: string) => {
+      expect(url).toBe('https://reader.invalid');
+      expect(code).toBe('one-use');
+      invitations++;
+      return { url, token: 'stored', scope: 'device' };
+    },
+    save: () => undefined,
+    openProblems,
+  };
+  const session = await app.render('/reader', { overrides: { reader } });
+  await session.tap('ReaderOpenPair');
+  await session.tap('ReaderAddress');
+  await screen.findByTestId('ReaderConnect');
+  expect(screen.getByTestId('ReaderCapture').textContent).not.toContain('one-use');
+  await session.tap('ReaderConnect');
+  await screen.findByTestId('ReaderPick');
+  await session.tap('ReaderCaptureBack');
+  await session.tap('ReaderOpenPair');
+  expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
+  expect(screen.getByTestId('ReaderVersion').textContent).toContain('ab1234567');
+  expect(screen.queryByTestId('ReaderAddress')).toBeNull();
+  await session.tap('ReaderDisconnect');
+  expect(closed).toBe(1);
+  expect(screen.getByTestId('ReaderServer').textContent).toContain('Disconnected');
+  await session.tap('ReaderReconnect');
+  expect(screen.getByTestId('ReaderServer').textContent).toContain('Connected');
+  expect(opened).toBe(2);
+  expect(invitations).toBe(1);
 });

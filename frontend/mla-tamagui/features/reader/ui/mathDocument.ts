@@ -17,7 +17,8 @@ function math(expression: string, fallback: string) {
   return markup.includes('temml-error') ? safe : `<span>${markup}<template>${safe}</template></span>`;
 }
 
-export function mathDocument({ expression, fallback, symbols, compact }: FormulaContent) {
+export function mathDocument({ expression, fallback, symbols, compact, termsOnly }: FormulaContent) {
+  const heading = termsOnly ? '' : '<header>' + math(expression, fallback) + '</header>';
   const rows = symbols?.map(
     ({ expression, label, meaning }) =>
       `<div><b>${math(expression, label)}</b><section>${text(meaning)}</section></div>`
@@ -33,7 +34,7 @@ b { color:#98efdc; font-weight:normal; }
 span { display:block; }
 math { font-family:math; }
 </style>
-<main><header>${math(expression, fallback)}</header>${rows?.join('') ?? ''}</main>`;
+<main>${heading}${rows?.join('') ?? ''}</main>`;
 }
 
 // Measure content independently of the WebView height so the outer Reader owns scrolling.

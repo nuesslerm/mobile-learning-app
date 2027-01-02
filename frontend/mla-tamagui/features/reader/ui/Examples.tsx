@@ -1,11 +1,11 @@
 import { PlacedText } from '@lib/skin/ui';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useScreen } from './useScreen';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Formula from './Formula';
 import type { Explanation } from '../domain/answer';
-import { basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
+import { nestingExample, basinExample, formulaKey, gridExample, illustration, labelledPath, notation } from '../domain/presentation';
 import { branchingExample } from '../domain/answer';
 
 function Ownership({ owner, field }: { owner: string; field: string }) {
@@ -50,9 +50,11 @@ export function MathBlock({
   symbols,
   onMeasured,
   compact,
+  termsOnly,
 }: {
   equation: Equation;
   compact?: boolean;
+  termsOnly?: boolean;
   symbols?: Explanation['symbols'];
   onMeasured?: () => void;
 }) {
@@ -87,6 +89,7 @@ export function MathBlock({
           ...term,
           label: notation('$' + term.expression + '$'),
         }))}
+        termsOnly={termsOnly}
         compact={compact}
       />
     </View>
@@ -114,6 +117,46 @@ export function EquationButton({ equation, open }: { equation: Equation; open: (
   );
 }
 
+function DepthChart({ data }: { data: NonNullable<ReturnType<typeof nestingExample>> }) {
+  const { traces, limit } = data;
+  const maximum = Math.max(1, ...traces.flatMap((trace) => trace.depths));
+  return (
+    <View testID="ReaderDepthChart" style={styles.depthChart}>
+      <PlacedText style={styles.label}>Open brackets · limit {limit}</PlacedText>
+      {traces.map(({ brackets, depths, over }, row) => (
+        <View
+          key={row}
+          style={styles.depthRow}
+          accessible
+          accessibilityLabel={brackets + ', depths ' + depths.join(', ') +
+            (over ? ', over limit at step ' + depths.length + ', return -1' : ', peak ' + Math.max(...depths))}
+        >
+          <View style={styles.depthBars}>
+            {brackets.split('').map((mark, i) => {
+              const value = depths[i];
+              const color = value > limit ? '#ffae83' : '#84e6d1';
+              return (
+                <View key={i} style={styles.depthCell}>
+                  {value !== undefined && (
+                    <>
+                      <PlacedText style={[styles.depthNumber, { color }]}>{value}</PlacedText>
+                      <View style={[styles.depthBar, { height: 2 + 19 * value / maximum, backgroundColor: color }]} />
+                    </>
+                  )}
+                  <PlacedText style={{ color: value === undefined ? '#8a97aa' : '#eef3fa' }}>{mark}</PlacedText>
+                </View>
+              );
+            })}
+          </View>
+          <PlacedText style={[styles.depthResult, { color: over ? '#ffae83' : '#84e6d1' }]}>
+            {over ? 'Over at ' + depths.length + ' → −1' : 'Peak ' + Math.max(...depths)}
+          </PlacedText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }) {
   if (lesson.choices) {
     return (
@@ -129,6 +172,8 @@ function WorkedExample({ lesson, inset }: { lesson: Explanation; inset: number }
       </View>
     );
   }
+  const nesting = nestingExample(lesson.examples);
+  if (nesting) return <DepthChart data={nesting} />;
   const example = lesson.exampleFormula;
   if (!example)
     return lesson.examples.length ? (
@@ -156,7 +201,7 @@ function DetailFrame({
   close: () => void;
   children: React.ReactNode;
 }) {
-  const safe = useSafeAreaInsets();
+  const safe = useScreen();
   return (
     <View
       testID={id}
@@ -164,10 +209,10 @@ function DetailFrame({
       style={[
         styles.detail,
         {
-          paddingLeft: safe.left + 16,
-          paddingRight: safe.right + 8,
-          paddingTop: safe.top + 10,
-          paddingBottom: Math.max(safe.bottom, 8),
+          paddingLeft: safe.left,
+          paddingRight: safe.right,
+          paddingTop: 10,
+          paddingBottom: safe.bottom,
         },
       ]}
     >
@@ -197,12 +242,17 @@ export function DesignAnswer({ text, compact = false }: { text: string; compact?
   );
 }
 
+function detailCue(lesson: DetailProps['lesson']) {
+  return lesson.formula ? lesson.formula.cue || lesson.reading || lesson.takeaway : lesson.answer;
+}
+
 export function ExplanationDetail({ lesson, close }: DetailProps) {
-  const safe = useSafeAreaInsets();
+  const safe = useScreen();
   const formula = lesson.formula;
   const detail = useDetailMeasurement(formula, lesson.symbols);
-  const cue = formula ? formula.cue || lesson.reading || lesson.takeaway : lesson.answer;
+  const cue = detailCue(lesson);
   const mathFirst = formula && !lesson.diagram;
+  const wide = formula?.expression.includes('\\begin{cases}');
   const steps = (
     <View style={styles.steps}>
       {lesson.walkthrough.map((line, i) => (
@@ -215,31 +265,34 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
   );
   return (
     <DetailFrame id={detail.ready ? 'ReaderFullExplanation' : undefined} button="ReaderCloseExplanation" close={close}>
-      <ScrollView testID="ReaderFullBody" style={styles.body} contentContainerStyle={styles.lesson}>
-        <View style={[styles.columnText, styles.compactColumn]}>
-          {lesson.choices ? <DesignAnswer text={cue} /> : <Cue text={cue} />}
-          <WorkedExample lesson={lesson} inset={safe.left + 16} />
-          {formula?.after && <Cue text={formula.after} />}
-          {lesson.takeaway !== cue && <PlacedText style={styles.meaning}>{lesson.takeaway}</PlacedText>}
-          {mathFirst && steps}
-        </View>
-        <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
-          {lesson.guide && (
-            <>
-              <PlacedText style={styles.answer}>{lesson.guide.description}</PlacedText>
-              {lesson.guide.alternative && (
-                <>
-                  <PlacedText style={styles.label}>Name string alone → classic script</PlacedText>
-                  <PlacedText style={styles.call}>{lesson.guide.alternative}</PlacedText>
-                </>
-              )}
-              {lesson.guide.module && <PlacedText style={styles.answer}>{lesson.guide.module}</PlacedText>}
-              {lesson.guide.credentials && <PlacedText style={styles.answer}>{lesson.guide.credentials}</PlacedText>}
-            </>
-          )}
-          {!mathFirst && steps}
-          {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
-          {formula && <MathBlock onMeasured={detail.onMeasured} equation={formula} symbols={formulaKey(formula.expression, lesson.symbols)} />}
+      <ScrollView testID="ReaderFullBody" style={styles.body}>
+        {wide && formula && <MathBlock equation={formula} />}
+        <View style={styles.lesson}>
+          <View style={[styles.columnText, styles.compactColumn]}>
+            {lesson.choices ? <DesignAnswer text={cue} /> : <Cue text={cue} />}
+            <WorkedExample lesson={lesson} inset={safe.left + 16} />
+            {formula?.after && <Cue text={formula.after} />}
+            {lesson.takeaway !== cue && <PlacedText style={styles.meaning}>{lesson.takeaway}</PlacedText>}
+            {mathFirst && steps}
+          </View>
+          <View testID="ReaderFullEnd" style={[styles.columnText, styles.compactColumn]}>
+            {lesson.guide && (
+              <>
+                <PlacedText style={styles.answer}>{lesson.guide.description}</PlacedText>
+                {lesson.guide.alternative && (
+                  <>
+                    <PlacedText style={styles.label}>Name string alone → classic script</PlacedText>
+                    <PlacedText style={styles.call}>{lesson.guide.alternative}</PlacedText>
+                  </>
+                )}
+                {lesson.guide.module && <PlacedText style={styles.answer}>{lesson.guide.module}</PlacedText>}
+                {lesson.guide.credentials && <PlacedText style={styles.answer}>{lesson.guide.credentials}</PlacedText>}
+              </>
+            )}
+            {!mathFirst && steps}
+            {lesson.reading && lesson.reading !== cue && <PlacedText style={styles.answer}>{lesson.reading}</PlacedText>}
+            {formula && <MathBlock termsOnly={wide} onMeasured={detail.onMeasured} equation={formula} symbols={formulaKey(formula.expression, lesson.symbols)} />}
+          </View>
         </View>
       </ScrollView>
     </DetailFrame>
@@ -247,26 +300,30 @@ export function ExplanationDetail({ lesson, close }: DetailProps) {
 }
 
 export function FormulaDetail({ lesson, close }: DetailProps) {
-  const safe = useSafeAreaInsets();
+  const safe = useScreen();
   const equation = lesson.formula ?? lesson.exampleFormula;
   const detail = useDetailMeasurement(equation, lesson.symbols);
+  const wide = equation?.expression.includes('\\begin{cases}');
   if (!equation) return null;
   return (
     <DetailFrame id={detail.ready ? 'ReaderFormulaDetail' : undefined} button="ReaderCloseFormula" close={close}>
       <PlacedText style={styles.headingText}>How to read this formula</PlacedText>
-      <ScrollView testID="ReaderFormulaBody" style={styles.body} contentContainerStyle={styles.lesson}>
-        <View style={styles.columnText}>
-          <PlacedText style={styles.meaning}>{lesson.reading || lesson.takeaway || equation.cue}</PlacedText>
-          <WorkedExample lesson={lesson} inset={safe.left} />
-          {!lesson.reading &&
-            lesson.walkthrough.map((line, i) => (
-              <PlacedText key={i} style={styles.answer}>
-                {line}
-              </PlacedText>
-            ))}
-        </View>
-        <View testID="ReaderFormulaTerms" style={styles.columnText}>
-          <MathBlock onMeasured={detail.onMeasured} equation={equation} symbols={formulaKey(equation.expression, lesson.symbols)} />
+      <ScrollView testID="ReaderFormulaBody" style={styles.body}>
+        {wide && <MathBlock equation={equation} />}
+        <View style={styles.lesson}>
+          <View style={styles.columnText}>
+            <PlacedText style={styles.meaning}>{lesson.reading || lesson.takeaway || equation.cue}</PlacedText>
+            <WorkedExample lesson={lesson} inset={safe.left} />
+            {!lesson.reading &&
+              lesson.walkthrough.map((line, i) => (
+                <PlacedText key={i} style={styles.answer}>
+                  {line}
+                </PlacedText>
+              ))}
+          </View>
+          <View testID="ReaderFormulaTerms" style={styles.columnText}>
+            <MathBlock termsOnly={wide} onMeasured={detail.onMeasured} equation={equation} symbols={formulaKey(equation.expression, lesson.symbols)} />
+          </View>
         </View>
       </ScrollView>
     </DetailFrame>
@@ -496,6 +553,13 @@ export function Examples({ lines, inset, design }: { lines: readonly string[]; i
 }
 
 const styles = StyleSheet.create({
+  depthChart: { gap: 5 },
+  depthRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  depthBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end' },
+  depthCell: { flex: 1, alignItems: 'center', maxWidth: 32, gap: 1 },
+  depthNumber: { fontSize: 12, fontWeight: '600' },
+  depthBar: { width: '78%', borderRadius: 3 },
+  depthResult: { width: '35%', fontSize: 14, fontWeight: '600' },
   answer: { color: '#f1f5fc', fontSize: 15, lineHeight: 20 },
   basin: {
     flexDirection: 'row',

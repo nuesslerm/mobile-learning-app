@@ -69,11 +69,11 @@ function Expression({ expression, fallback, compact }: Pick<Props, 'expression' 
   });
 }
 
-export default function Formula({ expression, fallback, symbols, compact }: Props) {
+export default function Formula({ expression, fallback, symbols, compact, termsOnly }: Props) {
   return createElement(
     'div',
     { style: { color: '#f1f5fc' } },
-    createElement(Expression, { expression, fallback, compact }),
+    !termsOnly && createElement(Expression, { expression, fallback, compact }),
     ...staticRows(symbols)
   );
 }

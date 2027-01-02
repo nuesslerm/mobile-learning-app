@@ -12,7 +12,7 @@ export type Session = ReturnType<typeof useJournal>;
 export type Answer = NonNullable<Session['answer']>;
 type Mode = 'new' | 'fork' | 'continue';
 export type SettingsPanel = 'code' | 'columns' | 'defaults' | 'comments';
-type Panel = SettingsPanel | 'explanation' | 'formula' | 'sources' | 'capture' | 'retry' | 'add' | 'history';
+type Panel = SettingsPanel | 'explanation' | 'formula' | 'sources' | 'pair' | 'capture' | 'retry' | 'add' | 'history';
 
 /** Focus hides code around the answer's own steps, so every shown section needs its pseudocode. */
 function canFocus(answer: Answer, options: Options) {
@@ -41,9 +41,12 @@ export function useWorkspace(session: Session, answer: Answer) {
   const { book, path, cursor } = session;
   const motion = useControlMotion();
   const screen = useScreen();
-  const [panel, setPanel] = useState<Panel>();
+  const [manualPanel, setPanel] = useState<Panel>();
+  const [dismissed, dismiss] = useState<string>();
   const [quick, setQuick] = useState<QuickMenu>();
   const [mode, setMode] = useState<Mode>('continue');
+  const failure = session.failed[0]?.attempt;
+  const panel = manualPanel ?? (failure && failure !== dismissed && !quick ? 'retry' : undefined);
   const [expanded, setExpanded] = useState(true);
   const place = progress(book, path, cursor);
   const { steps, replies, unread } = place;
@@ -101,7 +104,8 @@ export function useWorkspace(session: Session, answer: Answer) {
       session.select(path.id, steps[to]);
     },
     close() {
-      if (panel === 'capture') session.dismissMessage();
+      if (panel === 'retry') dismiss(failure);
+      if (panel === 'capture' || panel === 'pair') session.dismissMessage();
       setPanel(undefined);
       motion.brighten();
     },

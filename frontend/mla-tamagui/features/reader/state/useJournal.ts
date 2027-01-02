@@ -36,6 +36,7 @@ import { discuss, discussionAnswer } from '../domain/discussion';
 
 type Job = {
   id: string;
+  attempt?: string;
   problem?: string;
   origin?: Origin;
   prior?: Turn;
@@ -80,6 +81,9 @@ export function useJournal() {
   const feed = useRef<ProblemFeed | undefined>(undefined);
   const remote = useRef<Snapshot | undefined>(undefined);
   const [paired, setPaired] = useState(false);
+  const [paused, setPaused] = useState<Connection>();
+  const [deployment, setDeployment] = useState('');
+  const [online, setOnline] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>();
   const [message, setMessage] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -103,6 +107,7 @@ export function useJournal() {
   }
   function unfollow() {
     if (feed.current) run({ kind: 'UnfollowProblems', feed: feed.current });
+    feed.current = undefined;
   }
   function holdRevision() {
     if (!cursor || !answer?.revisions?.length || !remote.current) return;
@@ -129,11 +134,14 @@ export function useJournal() {
   function follow(pair: Connection) {
     unfollow();
     remote.current = undefined;
+    setDeployment('');
+    setOnline(false);
     feed.current = run({
       kind: 'FollowProblems',
       pair,
       receive: (state, deltaId) => {
         if (connection.current !== pair) return;
+        if (!deltaId) setOnline(true);
         if (deltaId) {
           remote.current = state;
           current.current = project(state, current.current, deltaId);
@@ -165,6 +173,7 @@ export function useJournal() {
           .map((a) => ({
             id: a.id,
             problem: a.problem,
+            attempt: a.id + '/' + a.generation,
             pair,
             inputs: a.sources,
             order: a.sources.at(-1)?.at ?? 0,
@@ -177,6 +186,11 @@ export function useJournal() {
       },
       warning: setMessage,
       progress: setDelivery,
+      deployment: setDeployment,
+      offline: () => {
+        setDeployment('');
+        setOnline(false);
+      },
     });
   }
   useLifetime(() => {
@@ -204,13 +218,42 @@ export function useJournal() {
       readerDiscussion.reset();
     };
   });
+  function disconnect() {
+    const active = connection.current;
+    if (!active) return;
+    connection.current = undefined;
+    unfollow();
+    setPaused(active);
+    setDeployment('');
+    setOnline(false);
+    setPaired(false);
+    setJobs([]);
+    setFailed([]);
+    setMessage('');
+    setDelivery(undefined);
+    controllers.current.forEach((c) => c.abort());
+    disposers.current.forEach((f) => f());
+    readerDiscussion.reset();
+  }
+
+  function reconnect() {
+    if (!paused) return;
+    const active = { ...paused };
+    connection.current = active;
+    setPaused(undefined);
+    setPaired(true);
+    setMessage('');
+    follow(active);
+  }
+
   async function pair(url: string, code: string) {
     try {
       const next = await run({ kind: 'PairReader', host: url, code });
       controllers.current.forEach((c) => c.abort());
       disposers.current.forEach((f) => f());
       readerDiscussion.reset();
-      const firstConnection = !connection.current;
+      const firstConnection = !connection.current && !paused;
+      setPaused(undefined);
       connection.current = next;
       setPaired(true);
       setFailed([]);
@@ -335,7 +378,7 @@ export function useJournal() {
       if (!signal.aborted && (!root || current.current.turns[root]?.order === order)) {
         control.abort();
         Logger.warn('reader.generation_failed');
-        setFailed((list) => [...list, job]);
+        setFailed((list) => [...list, { ...job, attempt: id + '/' + serial() }]);
       }
     } finally {
       controllers.current.delete(id);
@@ -504,6 +547,11 @@ export function useJournal() {
     example,
     pair,
     paired,
+    deployment,
+    server: connection.current?.url ?? paused?.url,
+    online,
+    disconnect,
+    reconnect,
     text,
     paste,
     pick,

@@ -75,6 +75,9 @@ function indexText(mark: string, value: string) {
 function math(value: string) {
   const part = (x: string) => (/^[\w.]+$/.test(x) ? x : '(' + x + ')');
   return value
+    .replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g, (_, rows: string) =>
+      '\n' + rows.split('\\\\').map((row) => row.replace(/&/g, ' ')).join('\n')
+    )
     .replace(/\\\$(?=\d)/g, '$')
     .replace(/\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle|[bB]ig(?:g)?[lrm]?)(?![a-zA-Z])/g, '')
     .replace(/\\(lfloor|lceil|rfloor|rceil|left|right)(?![a-zA-Z])/g, (_, name) => symbols.get(name) ?? '')
@@ -389,4 +392,32 @@ export function constructorGuide(answer: string, rows: string[][], code: readonl
       ? 'Credentials include cookies. “omit” skips them. “include” allows them across origins.'
       : undefined,
   };
+}
+
+/** Archived answers may contain a depth trace split across math and prose. Verify each step before drawing. */
+export function nestingExample(lines: readonly string[]) {
+  const [heading, ...rows] = lines.join('\n').split(/\n+/).map((part) => part.trim()).filter(Boolean);
+  const title = /^Illustration,?\s*limit\s*=\s*(\d+):?$/i.exec(heading);
+  if (!title || !rows.length || rows.length > 3) return;
+  const limit = Number(title[1]);
+  const traces = [];
+  for (const row of rows) {
+    const match = /^([()]{1,10})\s*→\s*d:\s*([\d, ]+?)(?:\s*>\s*(\d+))?\s*→\s*(peak\s+\d+|-1)$/.exec(row);
+    if (!match) return;
+    const [, brackets, values, exceeded, result] = match;
+    const depths = [];
+    let depth = 0;
+    for (const mark of brackets) {
+      depth += mark === '(' ? 1 : -1;
+      if (depth < 0) return;
+      depths.push(depth);
+      if (depth > limit) break;
+    }
+    const over = depth > limit;
+    if (depths.join(',') !== values.replaceAll(' ', '')) return;
+    if (over ? result !== '-1' || Number(exceeded) !== limit
+      : depth !== 0 || exceeded !== undefined || result.replace(/\s+/g, ' ') !== 'peak ' + Math.max(...depths)) return;
+    traces.push({ brackets, depths, over });
+  }
+  return { limit, traces };
 }

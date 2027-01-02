@@ -1,3 +1,4 @@
+import { Action } from './Action';
 import { ToolbarOrder } from './ToolbarOrder';
 import { GlassMenu } from './GlassMenu';
 import { Icon, PlacedText } from '@lib/skin/ui';
@@ -222,7 +223,7 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
       </GlassMenu>
     );
   return (
-    <View style={styles.sheet} testID="ReadingOptions">
+    <View style={[styles.sheet, { paddingRight: Math.max(12, right) }]} testID="ReadingOptions">
       <View style={styles.handle} />
       <View style={styles.header}>
         <PlacedText style={styles.accent}>
@@ -306,6 +307,9 @@ export function Settings({ mode, options, counts, change, order, reorder, close,
         >
           <Icon name="chevron-right" size={19} color="#e3eaf6" />
         </Pressable>
+        <View style={styles.dismiss}>
+          <Action id="ReaderCloseHistory" icon="x" label="Close" press={close} />
+        </View>
       </View>
     </View>
   );
@@ -340,7 +344,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 16,
     backgroundColor: '#202836',
-    marginBottom: 26,
+    marginBottom: 12,
   },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   pressed: { backgroundColor: '#ffffff14' },
@@ -390,10 +394,10 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     backgroundColor: '#283141',
   },
+  dismiss: { borderRadius: 22, backgroundColor: '#283141', marginLeft: 4 },
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 52,
     paddingTop: 5,
     minHeight: 54,
     borderTopWidth: StyleSheet.hairlineWidth,

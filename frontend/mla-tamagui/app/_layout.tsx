@@ -119,7 +119,7 @@ function MascotOverlay({ children }: { children: ReactNode }) {
   const { item, state } = useGlobalSearchParams<{ item?: string; state?: string }>();
   const path = usePathname();
   // An isolated showcase state stands alone: what captures or crawls it must not meet the mascot.
-  if (path === '/showcase' && item && state) return null;
+  if (appConfig.initialRoute === '/reader' || path === '/reader' || (path === '/showcase' && item && state)) return null;
   if (Platform.OS !== 'ios') return children;
   return (
     <FullWindowOverlay>

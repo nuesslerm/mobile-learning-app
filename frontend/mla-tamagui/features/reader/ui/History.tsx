@@ -65,7 +65,7 @@ function RowLabel({
   );
 }
 
-export function History({ book, select }: { book: Journal; select: (id: string, at?: Position) => void }) {
+export function History({ book, select, right }: { book: Journal; right: number; select: (id: string, at?: Position) => void }) {
   const active = book.paths.find((p) => p.id === book.active)!;
   const root = active.prefix.length ? book.turns[active.prefix[0].turn].path : active.id;
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -209,6 +209,7 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
         <ScrollView
           ref={list}
           testID="ReaderHistoryPane"
+          contentInsetAdjustmentBehavior="never"
           style={styles.scroll}
           onLayout={(event) => {
             height.current = event.nativeEvent.layout.height;
@@ -219,7 +220,7 @@ export function History({ book, select }: { book: Journal; select: (id: string, 
             moved.current = true;
           }}
         >
-          <View ref={content} style={styles.list} collapsable={false}>
+          <View ref={content} style={[styles.list, { paddingRight: right }]} collapsable={false}>
             <PlacedText accessibilityRole="header" style={styles.heading}>
               History
             </PlacedText>
@@ -241,12 +242,11 @@ const styles = StyleSheet.create({
     right: 0,
     width: '50%',
   },
-  scroll: { flex: 1, marginBottom: 70 },
+  scroll: { flex: 1 },
   list: {
     paddingLeft: 9,
-    paddingRight: 60,
     paddingTop: 10,
-    paddingBottom: 12,
+    paddingBottom: 74,
     gap: 7,
   },
   heading: {

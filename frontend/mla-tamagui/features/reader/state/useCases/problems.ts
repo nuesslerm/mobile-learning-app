@@ -7,9 +7,9 @@ type Feed = { feed: ProblemFeed };
 type Opened = Parameters<OpenProblems>;
 
 /** Follows the problems of a connection. Nothing to follow when this reader answers by itself. */
-export type FollowProblems = Message<'FollowProblems', ProblemFeed | undefined> & { pair: Opened[0]; receive: Opened[1]; warning: Opened[2]; progress: Opened[3] };
-export const followProblemsHandler: Handler<FollowProblems, Pick<ReaderPorts, 'openProblems'>> = ({ pair, receive, warning, progress }, { openProblems }) =>
-  openProblems?.(pair, receive, warning, progress);
+export type FollowProblems = Message<'FollowProblems', ProblemFeed | undefined> & { pair: Opened[0]; receive: Opened[1]; warning: Opened[2]; progress: Opened[3]; offline?: Opened[4]; deployment?: Opened[5] };
+export const followProblemsHandler: Handler<FollowProblems, Pick<ReaderPorts, 'openProblems'>> = ({ pair, receive, warning, progress, offline, deployment }, { openProblems }) =>
+  openProblems?.(pair, receive, warning, progress, offline, deployment);
 
 export type UnfollowProblems = Message<'UnfollowProblems', void> & Feed;
 export const unfollowProblemsHandler: Handler<UnfollowProblems> = ({ feed }) => feed.close();

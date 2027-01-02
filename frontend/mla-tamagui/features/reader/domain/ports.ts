@@ -12,7 +12,9 @@ export type OpenProblems = (
   // The local reading position can differ from the server selection. Return the visible revision.
   receive: (state: Snapshot, deltaId?: string) => string | undefined,
   warning: (message: string) => void,
-  progress?: (stage?: Delivery) => void
+  progress?: (stage?: Delivery) => void,
+  offline?: () => void,
+  deployment?: (label: string) => void
 ) => ProblemFeed;
 
 export type Demo = {

@@ -1,5 +1,4 @@
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlacedText } from '@lib/skin/ui';
 
 import type { Explanation, ReaderAnswer } from '../domain/answer';
@@ -69,26 +68,22 @@ function ExplanationPane({
 }) {
   const { question = '', explanation } = answer;
   const summary = cues(question);
-  const firstPage = explanation?.guide || explanation?.diagram;
   const { height, fontScale } = screen;
   const lines = Math.max(1, Math.min(3, Math.floor((height / 5 - 12) / (18 * fontScale))));
-  const insets = useSafeAreaInsets();
-  const inset = besideRail ? 0 : insets.left;
-  const clearance = besideRail ? screen.right + 52 : 12;
+  const inset = besideRail ? 0 : screen.left;
+  const clearance = besideRail ? screen.right : 8;
   return (
     <ScrollView
       showsVerticalScrollIndicator
       indicatorStyle="white"
-      style={besideRail && { marginBottom: screen.bottom + 50 }}
+      contentInsetAdjustmentBehavior="never"
       testID="ReaderExplanation"
       contentOffset={{ x: 0, y: position }}
       scrollEventThrottle={100}
       onScroll={(e) => remember(e.nativeEvent.contentOffset.y)}
-      contentContainerStyle={[styles.content, { paddingLeft: 7 + inset, paddingRight: clearance }]}
+      contentContainerStyle={[styles.content, { paddingLeft: 7 + inset, paddingRight: clearance, paddingBottom: screen.bottom + 50 }]}
     >
-      <View
-        style={[styles.walkthrough, firstPage && { minHeight: height - (besideRail ? screen.bottom + 50 : 0) - 12 }]}
-      >
+      <View style={styles.walkthrough}>
         <View testID="ReaderQuestion">
           {summary.length ? (
             summary.slice(0, lines).map((text, i) => (
@@ -205,7 +200,7 @@ const formats = {
 } as const;
 
 function formatControls({ reading, setPanel }: WorkspaceState): RailGroup {
-  return reading.state.order
+  const items: RailGroup = reading.state.order
     .filter((name): name is keyof typeof formats => name in formats)
     .map((name) => {
       const { icon, panel } = formats[name];
@@ -217,6 +212,14 @@ function formatControls({ reading, setPanel }: WorkspaceState): RailGroup {
         press: () => setPanel(panel),
       };
     });
+  const settings = items.findIndex((item) => item.id === 'ReaderOptionsSettings');
+  items.splice(Math.max(0, settings), 0, {
+    id: 'ReaderOpenPair',
+    label: 'Connect to RCA',
+    icon: 'plug',
+    press: () => setPanel('pair'),
+  });
+  return items;
 }
 
 function explanationControls(w: WorkspaceState): RailGroup {
@@ -352,7 +355,8 @@ function Controls({ w }: { w: WorkspaceState }) {
 /** How far a settings menu sits above the rail's button that opened it. */
 function settingsOffset(mode: SettingsPanel, focusable: boolean, order: readonly string[]) {
   if (mode === 'comments') return focusable ? 156 : 112;
-  return 124 + (2 - order.indexOf(mode === 'columns' ? 'Columns' : 'Code')) * 44;
+  const index = order.indexOf(mode === 'columns' ? 'Columns' : 'Code');
+  return 124 + (2 - index + Number(order.indexOf('Settings') > index)) * 44;
 }
 
 function ReadingSettings({ w, mode }: { w: WorkspaceState; mode: SettingsPanel }) {
@@ -435,6 +439,7 @@ function OpenPanel({ w, chat }: { w: WorkspaceState; chat?: (thread?: string) =>
       return (
         <History
           book={session.book}
+          right={screen.right}
           select={(id, pos) => {
             session.select(id, pos);
             close();
@@ -447,12 +452,14 @@ function OpenPanel({ w, chat }: { w: WorkspaceState; chat?: (thread?: string) =>
       return <AddMenu w={w} />;
     case 'retry':
       return <Recovery session={session} close={close} />;
+    case 'pair':
     case 'capture':
       return (
         <Capture
           session={session}
           pseudo={w.reading.options.language === 'Pseudocode'}
-          mode={w.mode}
+          mode={panel === 'pair' ? 'new' : w.mode}
+          startPairing={panel === 'pair'}
           close={close}
           reset={w.expand}
           chat={chat}
@@ -491,7 +498,7 @@ export function Workspace({
       )}
       <Controls w={w} />
       <OpenPanel w={w} chat={chat} />
-      {w.sheet && panel !== 'formula' && panel !== 'explanation' && (
+      {w.sheet && panel !== 'defaults' && panel !== 'formula' && panel !== 'explanation' && (
         <View style={[styles.actions, { right: screen.right, bottom: screen.bottom }]}>
           <Glass>
             <Action id="ReaderCloseHistory" icon="x" label="Close" press={w.close} />

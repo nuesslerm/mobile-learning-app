@@ -20,6 +20,7 @@ const UNLISTED = new Map<string, string>([
   ['expo-asset', 'no assets are embedded natively: the plugin only embeds them, and the app loads its bundled files at runtime'],
   ['expo-file-system', 'no file-sharing or document-picker options in use'],
   ['expo-font', 'no `fonts` are embedded natively: the plugin only embeds them'],
+  ['expo-screen-orientation', 'Reader only observes rotation and needs no native orientation lock'],
   ['expo-system-ui', 'no plugin options in use; userInterfaceStyle is a top-level key'],
   ['expo-updates', 'configured through the top-level `updates` and `runtimeVersion` keys'],
 ]);

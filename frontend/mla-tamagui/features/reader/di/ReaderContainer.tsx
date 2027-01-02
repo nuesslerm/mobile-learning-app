@@ -51,7 +51,11 @@ function createPorts(overrides: Partial<ReaderPorts>, chat: ReaderPorts['chat'],
     pasteButton: !device && Platform.OS === 'ios',
     clipboard: async (kind, pasted) => {
       const value = pasted ?? (await clipboard());
-      return kind === 'address' && value.trim() ? connectionUrl(value.trim()) : value;
+      if (kind !== 'address' || !value.trim()) return value;
+      const [address, invite, ...rest] = value.trim().split(/\s+/);
+      if (rest.length) throw new InputError('Copy just the RCA address and invitation.');
+      const url = connectionUrl(address);
+      return invite ? url + '\n' + invite : url;
     },
     ...overrides,
   };

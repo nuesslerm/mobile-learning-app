@@ -74,31 +74,62 @@ function OpenJobs({ session: s, close }: { session: Session; close: () => void }
 function PairForm({ session: s, close, done }: { session: Session; close: () => void; done: () => void }) {
   const [host, setHost] = useState('');
   const [code, setCode] = useState('');
+  const [pending, setPending] = useState(false);
   const Paste = s.pasteButton ? PasteField : PasteAction;
   return (
     <View style={styles.pair}>
-      <Paste
+      {s.server && (
+        <>
+          <PlacedText style={styles.hint} testID="ReaderServer">
+            {s.paired ? (s.online ? 'Connected' : 'Connecting…') : 'Disconnected'} · {s.server}
+          </PlacedText>
+          {s.paired ? (
+            <Item id="ReaderDisconnect" label="Disconnect" press={s.disconnect} />
+          ) : (
+            <Item id="ReaderReconnect" label="Reconnect" press={s.reconnect} />
+          )}
+        </>
+      )}
+      {s.paired && s.online && (
+        <PlacedText style={styles.hint} testID="ReaderVersion">{s.deployment || 'RCA version unavailable'}</PlacedText>
+      )}
+      {!s.paired && !host && (
+        <PlacedText style={styles.hint}>
+          Run wf rca pair --reader on your Mac. It copies the address and a one-use code. Paste within 5 minutes.
+        </PlacedText>
+      )}
+      {!s.paired && <Paste
         id="ReaderAddress"
-        label={host || 'Paste RCA address'}
+        label={host || (s.server ? 'Paste new invitation' : 'Paste RCA invitation or address')}
         paste={(value) => {
           setCode('');
-          void s.paste('address', value).then(setHost);
+          void s.paste('address', value).then((text) => {
+            const [address, invite] = text.split('\n');
+            setHost(address);
+            setCode(invite ?? '');
+          });
         }}
-      />
-      {!!host && (
+      />}
+      {!!host && !code && (
         <Paste
           id="ReaderInvite"
-          label={code ? 'Replace pairing code' : 'Paste pairing code'}
+          label="Paste pairing code"
           paste={(value) => void s.paste('text', value).then(setCode)}
         />
       )}
       {!!host && !!code && (
         <Item
           id="ReaderConnect"
-          label="Connect"
+          label={pending ? 'Connecting…' : 'Connect'}
           press={() => {
+            if (pending) return;
+            setPending(true);
             void s.pair(host, code).then((ok) => {
-              if (!ok) return;
+              setPending(false);
+              if (!ok) {
+                setCode('');
+                return;
+              }
               if (s.paired && s.answer) close();
               done();
             });
@@ -203,9 +234,20 @@ function Header({ title, pairing, back }: { title: string; pairing: boolean; bac
   );
 }
 
+export function PairButton({ paired, open }: { paired: boolean; open: () => void }) {
+  return (
+    <Glass>
+      <Pressable testID="ReaderOpenPair" accessibilityRole="button" onPress={open} style={styles.pairButton}>
+        <PlacedText style={styles.pairLabel}>{paired ? 'RCA connection' : 'Connect to RCA'}</PlacedText>
+      </Pressable>
+    </Glass>
+  );
+}
+
 export function Capture({
   session: s,
   pseudo = false,
+  startPairing = false,
   close,
   reset,
   chat,
@@ -217,6 +259,7 @@ export function Capture({
   bottom: number;
   session: Session;
   pseudo?: boolean;
+  startPairing?: boolean;
   close: () => void;
   reset: () => void;
   chat?: (thread?: string) => void;
@@ -224,7 +267,7 @@ export function Capture({
 }) {
   const [shortcut, setShortcut] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [pairing, setPairing] = useState(false);
+  const [pairing, setPairing] = useState(startPairing);
   const [height, setHeight] = useState(s.paired ? 264 : 166);
   const start = () => {
     if (mode === 'new') reset();
@@ -260,7 +303,7 @@ export function Capture({
         title={pairing ? 'Connect to RCA' : titles[mode]}
         pairing={pairing}
         back={() => {
-          if (!pairing) return close();
+          if (!pairing || startPairing) return close();
           s.dismissMessage();
           setPairing(false);
         }}
@@ -476,6 +519,8 @@ export function Sources({ session, add }: { session: Session; add: () => void })
   );
 }
 const styles = StyleSheet.create({
+  pairButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  pairLabel: { color: '#84e6d1', fontWeight: '600', fontSize: 16 },
   pane: {
     width: '50%',
     position: 'absolute',
